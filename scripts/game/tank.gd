@@ -104,7 +104,7 @@ func _drive(delta: float, turn: float) -> void:
 		for other in field.solids:
 			if other == solid or other.fallen or not other.holds(at + Vector3.UP * 0.5):
 				continue
-			if other.kind in ["tree", "target"]:
+			if other.kind in ["tree", "target", "wire"]:
 				field.knock_down(other, position)
 			else:
 				stuck = true

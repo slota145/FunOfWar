@@ -206,6 +206,14 @@ func _check_tank() -> void:
 	for i in 60:
 		tank.step(DT, 1.0, 0.0, _far, false)
 	check(tree.fallen, "a tree falls before it")
+	var wire: RefCounted = null
+	for solid: RefCounted in _field.solids:
+		if solid.kind == "wire":
+			wire = solid
+	tank.position = wire.at + Vector3(0, 0, 5)
+	for i in 60:
+		tank.step(DT, 1.0, 0.0, _far, false)
+	check(wire.fallen and tank.position.z < wire.at.z, "barbed wire does not stop it")
 	tank.position = Vector3(0, 0, 14)
 	tank.step(DT, 0.0, 0.0, _far, false)
 	_range._on_pressed("use")

@@ -247,16 +247,20 @@ func explode(at: Vector3, power: Vector2, crater: float, hit := {}) -> void:
 	if at.y - terrain.height_at(at.x, at.z) < 0.6 and hit.get("kind", "ground") != "wall":
 		terrain.crater(at, crater)
 	for solid in solids:
-		if solid.kind in ["target", "tree"] and not solid.fallen and solid.at.distance_to(at) < crater * 2.4:
+		if solid.kind in ["target", "tree", "wire"] and not solid.fallen and solid.at.distance_to(at) < crater * 2.4:
 			knock_down(solid, at)
 
 
-## A target tips over and gets up again after a while; a tree stays down.
+## A target tips over and gets up again after a while; a tree stays down and wire is pressed flat.
 func knock_down(solid: Solid, from: Vector3) -> void:
 	if solid.fallen:
 		return
 	solid.fallen = true
 	var node := solid.node
+	if solid.kind == "wire":
+		node.create_tween().tween_property(node, "scale:y", 0.12, 0.25)
+		Sounds.at(self, "wood_break", solid.at, -8.0)
+		return
 	var before := node.basis
 	var away := solid.at - from
 	away.y = 0.0

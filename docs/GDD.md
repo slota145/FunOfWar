@@ -60,6 +60,7 @@ domem działa na telefonie autora płynnie, więc dalsze budynki mogą mieć tę
 **Przyjęte na próbę, do oceny przez autora:**
 
 - jeden gracz sam prowadzi czołg, celuje i strzela, a żołnierz stoi w tym czasie we włazie;
-- czołg powoli przebija się przez ściany i przewraca drzewa, zatrzymują go worki z piaskiem, zasieki i inne pojazdy;
+- czołg powoli przebija się przez ściany, przewraca drzewa i wgniata drut kolczasty;
+  zatrzymują go worki z piaskiem, jeże przeciwczołgowe i inne pojazdy;
 - tarcze same wstają po chwili;
 - karabin przeładowuje się po każdym strzale, amunicja na poligonie się nie kończy.

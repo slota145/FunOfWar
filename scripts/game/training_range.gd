@@ -159,7 +159,7 @@ func _add_world() -> void:
 	for i in 3:
 		_prop("sandbags_straight", Vector3(-7.5 + i * 2.05, 0, -2.5), 0.0, Vector3(1.0, 0.5, 0.23))
 	for i in 3:
-		_prop("barbed_wire", Vector3(5.6 + i * 2.0, 0, 0.5), 0.0, Vector3(1.0, 0.5, 0.35))
+		_prop("barbed_wire", Vector3(5.6 + i * 2.0, 0, 0.5), 0.0, Vector3(1.0, 0.5, 0.35), "wire")
 	_prop("hedgehog", Vector3(6.5, 0, -3.5), 0.5, Vector3(0.6, 0.6, 0.6))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
