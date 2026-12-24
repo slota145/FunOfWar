@@ -4,7 +4,7 @@ Voxelowa gra 3D w klimacie II wojny światowej (Godot 4.7, GDScript) na PC i And
 w **jednego żołnierza**: buduje zaplecze i umocnienia, zbiera surowce, produkuje broń, amunicję, działa i pojazdy,
 walczy i patrzy, jak inni walczą. Inspiracje: Men of War, Foxhole, Running with Rifles, obrona punktów z Company of Heroes.
 
-Stan: start projektu, zbieramy decyzje autora. Kodu gry jeszcze nie ma.
+**Projekt gry: `docs/GDD.md`. Plan: `docs/ROADMAP.md`** (stan etapów; gra pokazuje go w „Plan prac”).
 
 ## Ustalone z autorem
 
@@ -12,8 +12,9 @@ Stan: start projektu, zbieramy decyzje autora. Kodu gry jeszcze nie ma.
 - **Immersja przede wszystkim:** żołnierze widocznie kopią okopy, noszą skrzynie, ładują działa, a po strzale wylatuje łuska.
 - Obrona punktów i mostów: budujesz umocnienia i patrzysz, jak dają radę.
 - Gracz dorabia się coraz większej liczby pomocników: do logistyki, produkcji i walki u jego boku.
-- Voxele (wyjściowo 10 cm), niszczenie budynków, leje po wybuchach. Budynki da się zniszczyć, ale nie za łatwo.
-- Trzy widoki do przełączania: z oczu, zza pleców i z góry.
+- Szturm zaczyna się, gdy gracz kliknie, że jest gotowy: czas nie goni (odliczanie najwyżej jako opcja trudności).
+- Voxele (budynki 10 cm, teren ok. 20–25 cm), niszczenie budynków, leje po wybuchach. Budynki da się zniszczyć, ale nie za łatwo.
+- Trzy widoki do przełączania: z góry (główny), zza pleców i z oczu.
 - Lekki humor, **bez krwi**.
 - Wygodna na PC i na telefonie. Gdyby telefon był problemem, wersja na telefon może służyć tylko do testów.
 - Od początku: menu główne i aktualizacja gry z menu, jak w Your Kingdom.
@@ -31,5 +32,21 @@ Stan: start projektu, zbieramy decyzje autora. Kodu gry jeszcze nie ma.
 
 - Kod, nazwy plików i commity po angielsku, dokumenty po polsku.
 - Repozytorium jest publiczne: bez danych prywatnych, kluczy i materiałów z cudzych gier.
-- Wzór do przeniesienia: `slota145/voxel-rpg` ma działającą aktualizację na PC i Androida (`scripts/core/updater.gd`,
-  `.github/workflows/ci.yml`), a `slota145/Your-Kingdom` okno „Co nowego” (`src/ui/panels/changelog_window.gd`).
+- Statyczne typowanie wszędzie, wcięcia tabami, pliki `*.uid` i `*.import` commitujemy, `.godot/` i `build/` nie.
+- Teksty dla gracza tylko przez klucze w `translations/strings.csv` (kolumny `pl` i `en`).
+- Zmiana widoczna dla gracza: wpis w `docs/CHANGELOG.md` (gra pokazuje go w „Co nowego”).
+
+## Polecenia (Godot 4.7.2)
+
+```bash
+tests/run_tests.sh                        # testy, przed każdym commitem (Windows: tests/run_tests.ps1)
+tools/screenshot.sh [folder] [pl|en]      # zrzuty menu bez monitora -> build/screenshots; obejrzyj je po zmianie wyglądu
+tools/build.sh                            # APK, Windows, Linux i paczki aktualizacji -> build/
+```
+
+## Aktualizacje gry
+
+`scripts/core/updater.gd` (przeniesiony z `slota145/voxel-rpg`): po wypchnięciu na `main` CI publikuje wydanie `nightly`,
+a gra pobiera z niego samą paczkę `.pck`. Przy zmianie `project.godot`, `export_presets.cfg`, samego updatera albo wersji
+Godota **podbij `BASE_LEVEL`** w tym pliku (gra poprosi o pełne pobranie; CI pilnuje, żeby o tym nie zapomnieć).
+Wersję zmieniaj razem w `project.godot`, w presecie Androida (`version/name`, `version/code`) i w `docs/CHANGELOG.md`.

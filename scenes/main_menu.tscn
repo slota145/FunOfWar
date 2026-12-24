@@ -1,0 +1,165 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/menu/menu_diorama.gd" id="3"]
+
+[sub_resource type="Gradient" id="g"]
+colors = PackedColorArray(0.05, 0.05, 0.03, 0.8, 0.05, 0.05, 0.03, 0)
+
+[sub_resource type="GradientTexture2D" id="gt"]
+gradient = SubResource("g")
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Diorama" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Shade" type="TextureRect" parent="."]
+layout_mode = 1
+anchor_right = 0.6
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("gt")
+expand_mode = 1
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2")
+
+[node name="Left" type="VBoxContainer" parent="SafeArea"]
+custom_minimum_size = Vector2(430, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Title" type="Label" parent="SafeArea/Left"]
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+theme_override_font_sizes/font_size = 68
+text = "GAME_TITLE"
+
+[node name="Tagline" type="Label" parent="SafeArea/Left"]
+custom_minimum_size = Vector2(430, 0)
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "GAME_TAGLINE"
+autowrap_mode = 3
+
+[node name="Play" type="Button" parent="SafeArea/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 80)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_font_sizes/font_size = 34
+text = "MENU_PLAY"
+
+[node name="Options" type="Button" parent="SafeArea/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "MENU_OPTIONS"
+
+[node name="Changelog" type="Button" parent="SafeArea/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "MENU_CHANGELOG"
+
+[node name="Roadmap" type="Button" parent="SafeArea/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "MENU_ROADMAP"
+
+[node name="Quit" type="Button" parent="SafeArea/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "MENU_QUIT"
+
+[node name="UpdateBar" type="PanelContainer" parent="SafeArea"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+
+[node name="Rows" type="VBoxContainer" parent="SafeArea/UpdateBar"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="UpdateNote" type="Label" parent="SafeArea/UpdateBar/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+auto_translate_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="UpdateButton" type="Button" parent="SafeArea/UpdateBar/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "UPDATE_DOWNLOAD"
+
+[node name="Version" type="Label" parent="SafeArea"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+theme_type_variation = &"MutedLabel"
+
+[node name="SoonLayer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Soon" type="PanelContainer" parent="SoonLayer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="SoonLayer/Soon"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SoonNote" type="Label" parent="SoonLayer/Soon/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 2
+text = "PLAY_SOON"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="SoonOk" type="Button" parent="SoonLayer/Soon/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "PLAY_SOON_OK"
+

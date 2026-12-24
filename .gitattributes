@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.glb binary
+*.vox binary
+*.wav binary
+*.ogg binary
+*.keystore binary
+*.pck binary
+*.apk binary

@@ -1,0 +1,39 @@
+keys,pl,en
+GAME_TITLE,FUN OF WAR,FUN OF WAR
+GAME_TAGLINE,"Kop, buduj, noś skrzynie i broń mostu!","Dig, build, haul crates, hold the bridge!"
+MENU_PLAY,Graj,Play
+MENU_OPTIONS,Opcje,Options
+MENU_CHANGELOG,Co nowego,What's new
+MENU_ROADMAP,Plan prac,Roadmap
+MENU_QUIT,Wyjście,Quit
+PLAY_SOON,"Spocznij, żołnierzu! Bitwa jeszcze w budowie. Na razie chłopaki kopią okopy w tle.","At ease, soldier! The battle is still being built. For now the lads are digging in the background."
+PLAY_SOON_OK,Tak jest!,"Yes, sir!"
+VERSION,Wersja %s,Version %s
+VERSION_BUILD,Wersja %s (kompilacja %d),Version %s (build %d)
+BACK,Wstecz,Back
+OPTIONS_LANGUAGE,Język,Language
+OPTIONS_QUALITY,Grafika,Graphics
+OPTIONS_WINDOW,Okno,Window
+OPTIONS_FULLSCREEN,Pełny ekran,Full screen
+OPTIONS_UPDATES,Aktualizacje,Updates
+OPTIONS_VERSION,Wersja,Version
+QUALITY_LOW,Niska (bez cieni),Low (no shadows)
+QUALITY_MEDIUM,Średnia,Medium
+QUALITY_HIGH,Wysoka (gładkie krawędzie),High (smooth edges)
+UPDATE_CHECK,Sprawdź aktualizacje,Check for updates
+UPDATE_CHECKING,"Sprawdzam, czy jest nowa wersja...",Checking for a new version...
+UPDATE_UP_TO_DATE,Masz najnowszą wersję.,You have the latest version.
+UPDATE_AVAILABLE,Jest nowa wersja (kompilacja %d)!,A new version is available (build %d)!
+UPDATE_DOWNLOAD,Aktualizuj,Update
+UPDATE_DOWNLOADING,Pobieranie... %d%%,Downloading... %d%%
+UPDATE_READY,Pobrano! Zamknij grę i otwórz ją ponownie.,Downloaded! Close the game and open it again.
+UPDATE_CLOSE_GAME,Zamknij grę,Close the game
+UPDATE_READY_RESTART,Pobrano! Gra musi się uruchomić ponownie.,Downloaded! The game needs to restart.
+UPDATE_RESTART,Uruchom ponownie,Restart
+UPDATE_NEED_FULL,Ta wersja wymaga pobrania całej gry.,This version needs a full download.
+UPDATE_GET_FULL,Pobierz całą grę,Download the full game
+UPDATE_ERROR,Nie udało się sprawdzić aktualizacji. Sprawdź internet.,Could not check for updates. Check your internet connection.
+UPDATE_RETRY,Spróbuj ponownie,Try again
+UPDATE_ONLY_EXPORTED,Aktualizacje działają w zainstalowanej grze (nie w edytorze).,Updates work in the installed game (not in the editor).
+UPDATE_SEE_MENU,Nowa wersja czeka w menu głównym.,A new version is waiting in the main menu.
+INFO_MISSING,Brak pliku z opisem.,The document is missing.

@@ -1,0 +1,81 @@
+# Tests on every push and pull request; builds for Windows, Linux and Android (APK) after the tests pass.
+# A push to main also publishes the builds as the GitHub release "nightly", which the game updates from
+# (scripts/core/updater.gd). Builds of other branches are kept as workflow artifacts for 14 days.
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-${{ env.GODOT_VERSION }}
+          key: godot-editor-${{ env.GODOT_VERSION }}
+      - name: Install Godot
+        run: tools/ci/install_godot.sh "$GODOT_VERSION"
+      - name: Headless tests
+        run: tests/run_tests.sh godot
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the build number is the commit count
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Cache Godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-${{ env.GODOT_VERSION }}
+          key: godot-editor-${{ env.GODOT_VERSION }}
+      - name: Cache export templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-templates-${{ env.GODOT_VERSION }}-v1
+      - name: Install Godot
+        run: tools/ci/install_godot.sh "$GODOT_VERSION"
+      - name: Build Windows, Linux, Android
+        run: tools/build.sh
+      - name: Upload builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: fun-of-war-build-${{ github.run_number }}
+          retention-days: 14
+          path: |
+            build/FunOfWar.apk
+            build/FunOfWar-windows.zip
+            build/FunOfWar-linux.zip
+            build/game-*.pck
+            build/version.json
+      - name: Check the base level (updates without a full download)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: tools/ci/check_base_level.sh "https://github.com/${{ github.repository }}/releases/download/nightly/version.json" build/version.json
+      - name: Publish the "nightly" release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/ci/publish.sh

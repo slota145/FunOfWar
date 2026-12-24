@@ -1,0 +1,79 @@
+extends "res://tests/test_base.gd"
+## Main menu: every button does its job, windows open and close, the update bar follows the Updater,
+## and the diorama in the background runs a whole cycle.
+
+var _menu: Control
+
+
+func run() -> void:
+	game.set_language("pl")
+	change_scene_to_file(game.MAIN_MENU)
+	await wait_frames(3)
+	_menu = current_scene
+	_check_play()
+	await _check_window("%Options")
+	await _check_window("%Changelog")
+	await _check_window("%Roadmap")
+	await _check_options()
+	_check_update_bar()
+	_check_diorama()
+
+
+func _check_play() -> void:
+	_menu.get_node("%Play").pressed.emit()
+	check(_menu.get_node("%Soon").visible, "Play shows the note")
+	_menu.go_back()
+	check(not _menu.get_node("%Soon").visible, "back closes the note")
+
+
+func _check_window(button: String) -> void:
+	_menu.get_node(button).pressed.emit()
+	await wait_frames(2)
+	var window: Control = _menu._overlay
+	check(is_instance_valid(window) and not _menu.get_node("%SafeArea").visible, "%s opens a window" % button)
+	window.go_back()
+	await wait_frames(2)
+	check(not is_instance_valid(window) and _menu.get_node("%SafeArea").visible, "%s: back returns to the menu" % button)
+
+
+func _check_options() -> void:
+	_menu.get_node("%Options").pressed.emit()
+	await wait_frames(2)
+	var options: Control = _menu._overlay
+	options.get_node("%Language").item_selected.emit(1)
+	options.get_node("%Quality").item_selected.emit(0)
+	check(game.language() == "en" and game.quality() == "low", "language and quality changed")
+	check(not _menu.get_node("Diorama")._sun.shadow_enabled, "low quality turns the shadows off at once")
+	game.load_settings()
+	check(game.language() == "en" and game.quality() == "low", "settings survive a restart")
+	options.go_back()
+	await wait_frames(2)
+	check(_menu.get_node("%Version").text.begins_with("Version"), "menu follows the new language")
+	DirAccess.remove_absolute(game.settings_path)
+
+
+func _check_update_bar() -> void:
+	var bar: Control = _menu.get_node("%UpdateBar")
+	var button: Button = _menu.get_node("%UpdateButton")
+	check(not bar.visible, "no update bar in the editor")
+	updater.enabled = true
+	var expected := {"available": "UPDATE_DOWNLOAD", "ready": "UPDATE_RESTART", "need_full": "UPDATE_GET_FULL",
+		"error": "UPDATE_RETRY"}
+	for state: String in expected:
+		updater._set_state(state)
+		check(bar.visible and button.visible and button.text == expected[state], "update bar: %s" % state)
+	updater._set_state("downloading")
+	check(bar.visible and not button.visible, "update bar: no button while downloading")
+	updater._set_state("up_to_date")
+	check(not bar.visible, "update bar hidden when up to date")
+	updater.enabled = false
+
+
+func _check_diorama() -> void:
+	var diorama: Node3D = _menu.get_node("Diorama")
+	var shots := 10
+	for i in roundi(diorama.CYCLE * shots / 0.05):
+		diorama._process(0.05)
+	check(diorama._cases.size() == diorama.MAX_CASES, "old cases are cleaned up (%d)" % diorama._cases.size())
+	var first: Dictionary = diorama._cases[0]
+	check(first["speed"] == Vector3.ZERO and absf(first["node"].position.y) < 0.5, "cases land and lie still")
