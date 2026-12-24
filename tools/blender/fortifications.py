@@ -205,7 +205,8 @@ def barbed_wire():
         up = side.cross(d)
         for one, two in ((side, up), (up, side)):
             long, wide = (one + d * 0.45) * 0.056, two * 0.014
-            q = [p + long, p - long, p + wide + d * 0.008, p - wide - d * 0.008]
+            thick = long.cross(wide).normalized() * 0.010
+            q = [p + long, p - long, p + wide + thick, p - wide + thick]
             skin(m, [[q[0], q[1], q[2]], [q[0], q[3], q[1]], [q[0], q[2], q[3]], [q[1], q[3], q[2]]], shade(steel, 0.15), "")
     return m, grounded(m)
 

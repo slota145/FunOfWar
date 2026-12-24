@@ -4,6 +4,7 @@ Coordinates are the game's: x right, y up, -z forward, metres. Only write_glb() 
 """
 import math
 import random
+from collections import Counter
 
 import bpy
 from mathutils import Matrix, Vector
@@ -194,6 +195,11 @@ def write_glb(path, name, faces, bones=None):
                 verts.append((p, w))
             polygon.append(index[key])
         polygons.append(polygon)
+    # two solids touching with the very same face: nobody sees it, and the exporter would drop one copy and
+    # shift the normals of all later faces
+    count = Counter(frozenset(p) for p in polygons)
+    kept = [i for i, p in enumerate(polygons) if count[frozenset(p)] == 1]
+    faces, polygons = [faces[i] for i in kept], [polygons[i] for i in kept]
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([turn(p) for p, _ in verts], [], polygons)
     colors = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
