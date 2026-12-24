@@ -28,6 +28,13 @@ func _ready() -> void:
 	if Updater.pack_loaded:
 		reload_translations()
 	load_settings()
+	get_tree().node_added.connect(_on_node_added)
+
+
+## Every button in the game clicks.
+func _on_node_added(node: Node) -> void:
+	if node is BaseButton:
+		(node as BaseButton).pressed.connect(func() -> void: Sounds.flat(self, "ui_click", -8.0))
 
 
 ## Loads the translations again, from the downloaded update pack: the engine loads them at start, before the
@@ -61,6 +68,7 @@ func load_settings() -> void:
 	settings.load(settings_path)  # a missing file just means defaults
 	set_language(str(settings.get_value("game", "language", default_language())))
 	set_quality(quality())
+	set_volume(volume())
 	if fullscreen():
 		set_fullscreen(true)
 
@@ -104,6 +112,17 @@ func shadows() -> bool:
 ## Phones start with the light preset.
 static func default_quality() -> String:
 	return "low" if OS.has_feature("mobile") else "high"
+
+
+## Loudness of the whole game, 0..1.
+func volume() -> float:
+	return clampf(float(settings.get_value("sound", "volume", 0.8)), 0.0, 1.0)
+
+
+func set_volume(value: float) -> void:
+	settings.set_value("sound", "volume", clampf(value, 0.0, 1.0))
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume(), 0.001)))
+	AudioServer.set_bus_mute(0, volume() <= 0.0)
 
 
 func fullscreen() -> bool:

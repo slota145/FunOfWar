@@ -13,6 +13,7 @@ VERSION_BUILD,Wersja %s (kompilacja %d),Version %s (build %d)
 BACK,Wstecz,Back
 OPTIONS_LANGUAGE,Język,Language
 OPTIONS_QUALITY,Grafika,Graphics
+OPTIONS_VOLUME,Głośność,Volume
 OPTIONS_WINDOW,Okno,Window
 OPTIONS_FULLSCREEN,Pełny ekran,Full screen
 OPTIONS_UPDATES,Aktualizacje,Updates

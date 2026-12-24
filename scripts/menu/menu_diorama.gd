@@ -7,6 +7,10 @@ extends Node3D
 ## Length of one gun cycle and the moment of the shot in it (seconds).
 const CYCLE := 6.0
 const SHOT_AT := 4.0
+const LOAD_AT := 2.5
+## One throw of the digger and one trip of the porter there and back.
+const DIG := 2.2
+const TRIP := 12.0
 const RIVER := Vector2(4.6, 8.4)
 const BRIDGE_Z := 0.0
 const GUN_AT := Vector3(0.6, 0.0, -4.0)
@@ -48,6 +52,8 @@ func _ready() -> void:
 	_add_effects()
 	Game.quality_changed.connect(_apply_quality)
 	_apply_quality()
+	Sounds.flat(self, "amb_meadow", -14.0, true)
+	Sounds.flat(self, "amb_front", -10.0, true)
 	_process(0.0)
 
 
@@ -61,6 +67,9 @@ func _process(delta: float) -> void:
 	var now := fmod(_t, CYCLE)
 	if before < SHOT_AT and now >= SHOT_AT:
 		_fire()
+	if before < LOAD_AT and now >= LOAD_AT:
+		Sounds.at(self, "cannon_load", GUN_AT, -6.0)
+	_play_work(_t - delta, _t)
 	_pose_crew(now)
 	_pose_digger()
 	_pose_porter()
@@ -70,6 +79,7 @@ func _process(delta: float) -> void:
 		_burst_in -= delta
 		if _burst_in <= 0.0:
 			_burst.restart()
+			Sounds.at(self, "explosion_big", _burst.position, -10.0)
 	for i in _guards.size():
 		_guards[i].head.rotation.y = sin(_t * 0.5 + i * 2.0) * 0.6
 		_guards[i].body.position.y = 0.72 + sin(_t * 1.8 + i) * 0.008
@@ -365,6 +375,7 @@ func _add_effects() -> void:
 # --- the show ---
 
 func _fire() -> void:
+	Sounds.at(self, "cannon_shot", GUN_AT, -5.0)
 	_flash.position = _gun.muzzle()
 	_flash.light_energy = 8.0
 	_smoke.position = _gun.muzzle()
@@ -384,6 +395,19 @@ func _fire() -> void:
 		"speed": Vector3(_rng.randf_range(-2.6, -1.7), _rng.randf_range(1.8, 2.6), _rng.randf_range(-0.9, 0.1))})
 
 
+## The shovel bites once per throw; the porter puts his crate down at the gun, halfway through his trip.
+func _play_work(before: float, now: float) -> void:
+	if _passed(before, now, DIG, DIG * 0.25):
+		Sounds.at(self, ["dig_a", "dig_b"][_rng.randi() % 2], _digger.position, -9.0)
+	if _passed(before, now, TRIP, TRIP * 0.48):
+		Sounds.at(self, "crate_drop", _porter.position, -8.0)
+
+
+## Whether a clock repeating every period went past the given moment.
+static func _passed(before: float, now: float, period: float, moment: float) -> bool:
+	return floorf((now - moment) / period) > floorf((before - moment) / period)
+
+
 func _move_cases(delta: float) -> void:
 	for case in _cases:
 		var speed: Vector3 = case["speed"]
@@ -396,6 +420,9 @@ func _move_cases(delta: float) -> void:
 		var ground := _height(node.position.x, node.position.z) + 0.06
 		if node.position.y < ground and speed.y < 0.0:
 			node.position.y = ground
+			if not case.has("rang"):
+				case["rang"] = true
+				Sounds.at(self, "case_big", node.position, -8.0)
 			speed = Vector3(speed.x * 0.5, -speed.y * 0.4, speed.z * 0.5)
 			case["spin"] = float(case["spin"]) * 0.5
 			if speed.y < 0.5:
@@ -440,7 +467,7 @@ func _pose_crew(now: float) -> void:
 
 func _pose_digger() -> void:
 	# dig down, heave up, throw over the parapet
-	var p := fmod(_t, 2.2) / 2.2
+	var p := fmod(_t, DIG) / DIG
 	var bend := 0.0
 	var turn := 0.0
 	if p < 0.45:
@@ -462,7 +489,7 @@ func _pose_porter() -> void:
 	# to the gun with a crate, back with empty hands
 	var from := STORE + Vector3(0.3, 0, 0.2)
 	var to := GUN_AT + Vector3(-2.7, 0, 1.5)
-	var p := fmod(_t, 12.0) / 6.0
+	var p := fmod(_t, TRIP) / (TRIP * 0.5)
 	var loaded := p < 1.0
 	var k := clampf((p if loaded else p - 1.0) * 1.15 - 0.075, 0.0, 1.0)
 	var at := from.lerp(to, k) if loaded else to.lerp(from, k)

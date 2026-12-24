@@ -137,6 +137,37 @@ corner_radius_bottom_left = 5
 shadow_color = Color(1, 0.8, 0.3, 0.3)
 shadow_size = 6
 
+[sub_resource type="StyleBoxFlat" id="slider_track"]
+bg_color = Color(0.3, 0.32, 0.2, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+content_margin_top = 7.0
+content_margin_bottom = 7.0
+
+[sub_resource type="StyleBoxFlat" id="slider_fill"]
+bg_color = Color(1, 0.82, 0.35, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+content_margin_top = 7.0
+content_margin_bottom = 7.0
+
+[sub_resource type="Gradient" id="slider_dot"]
+interpolation_mode = 1
+offsets = PackedFloat32Array(0, 0.8, 0.96)
+colors = PackedColorArray(0.96, 0.93, 0.8, 1, 0.2, 0.21, 0.13, 1, 0, 0, 0, 0)
+
+[sub_resource type="GradientTexture2D" id="slider_grabber"]
+gradient = SubResource("slider_dot")
+width = 40
+height = 40
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
 [resource]
 default_font_size = 26
 Button/colors/font_color = Color(0.97, 0.94, 0.84, 1)
@@ -165,3 +196,9 @@ SelectedRow/base_type = &"Button"
 SelectedRow/styles/normal = SubResource("row_selected")
 SelectedRow/styles/hover = SubResource("row_selected")
 SelectedRow/styles/pressed = SubResource("row_selected")
+HSlider/icons/grabber = SubResource("slider_grabber")
+HSlider/icons/grabber_disabled = SubResource("slider_grabber")
+HSlider/icons/grabber_highlight = SubResource("slider_grabber")
+HSlider/styles/grabber_area = SubResource("slider_fill")
+HSlider/styles/grabber_area_highlight = SubResource("slider_fill")
+HSlider/styles/slider = SubResource("slider_track")

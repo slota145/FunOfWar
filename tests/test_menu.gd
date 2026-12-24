@@ -44,7 +44,13 @@ func _check_options() -> void:
 	options.get_node("%Quality").item_selected.emit(0)
 	check(game.language() == "en" and game.quality() == "low", "language and quality changed")
 	check(not _menu.get_node("Diorama")._sun.shadow_enabled, "low quality turns the shadows off at once")
+	options.get_node("%Volume").value = 0.0
+	check(AudioServer.is_bus_mute(0), "volume at zero mutes the game")
+	options.get_node("%Volume").value = 0.5
+	check(not AudioServer.is_bus_mute(0) and absf(AudioServer.get_bus_volume_db(0) + 6.0) < 0.1, "volume follows the slider")
+	game.save_settings()
 	game.load_settings()
+	check(is_equal_approx(game.volume(), 0.5), "volume survives a restart")
 	check(game.language() == "en" and game.quality() == "low", "settings survive a restart")
 	options.go_back()
 	await wait_frames(2)
