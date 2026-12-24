@@ -22,7 +22,6 @@ const TENT := Vector3(-9.6, 0.0, -5.6)
 const HOUSE := Vector3(15.4, 0.6, -6.4)
 ## Over the soup, in the kitchen's own space.
 const POT := Vector3(0, 1.45, -0.2)
-const MAX_CASES := 8
 ## The gun leaves the house alone below this share of its voxels.
 const RUIN := 0.85
 
@@ -46,8 +45,7 @@ var _flash: OmniLight3D
 var _smoke: CPUParticles3D
 var _dirt: CPUParticles3D
 var _burst: CPUParticles3D
-## Flying or resting cases: {"node", "speed", "spin"}; speed is zero once a case lies still.
-var _cases: Array[Dictionary] = []
+var _effects := Effects.new(_height)
 var _burst_in := -1.0
 ## The house on the far bank takes every other shell until it is a proper ruin.
 var _house: VoxelBuilding
@@ -87,7 +85,7 @@ func _process(delta: float) -> void:
 	_pose_crew(now)
 	_pose_digger()
 	_pose_porter()
-	_move_cases(delta)
+	_effects.move_cases(delta)
 	_flash.light_energy = maxf(0.0, _flash.light_energy - delta * 40.0)
 	if _burst_in > 0.0:
 		_burst_in -= delta
@@ -313,43 +311,15 @@ func _add_people() -> void:
 	_ladle = ladle.attach(self)
 
 
-func _particles(amount: int, life: float, size: float, color: Color, one_shot: bool,
-		at := Vector3.ZERO) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.position = at
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE * size
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1.0
-	if color.a < 1.0:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mesh.material = material
-	p.mesh = mesh
-	p.amount = amount
-	p.lifetime = life
-	p.one_shot = one_shot
-	p.emitting = not one_shot
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.particle_flag_rotate_y = true
-	p.angle_max = 360.0
-	var shrink := Curve.new()
-	shrink.add_point(Vector2(0, 0.5))
-	shrink.add_point(Vector2(0.3, 1))
-	shrink.add_point(Vector2(1, 0))
-	p.scale_amount_curve = shrink
-	add_child(p)
-	return p
-
-
 func _add_effects() -> void:
+	add_child(_effects)
+	_effects.set_process(false)  # stepped together with the rest of the show
 	_flash = OmniLight3D.new()
 	_flash.light_color = Color("ffbe5c")
 	_flash.light_energy = 0.0
 	_flash.omni_range = 7.0
 	add_child(_flash)
-	_smoke = _particles(26, 1.6, 0.34, Color(0.72, 0.69, 0.63, 0.8), true)
+	_smoke = Effects.particles(self, 26, 1.6, 0.34, Color(0.72, 0.69, 0.63, 0.8), true)
 	_smoke.explosiveness = 0.95
 	_smoke.direction = Vector3.RIGHT
 	_smoke.spread = 24.0
@@ -358,21 +328,21 @@ func _add_effects() -> void:
 	_smoke.damping_min = 4.0
 	_smoke.damping_max = 6.0
 	_smoke.gravity = Vector3(0, 0.7, 0)
-	_burst = _particles(40, 1.5, 0.26, Color("80603f"), true)
+	_burst = Effects.particles(self, 40, 1.5, 0.26, Color("80603f"), true)
 	_burst.explosiveness = 1.0
 	_burst.direction = Vector3.UP
 	_burst.spread = 32.0
 	_burst.initial_velocity_min = 3.0
 	_burst.initial_velocity_max = 8.0
 	_burst.gravity = Vector3(0, -9.8, 0)
-	_dirt = _particles(12, 0.8, 0.1, Color("7a5a3a"), true)
+	_dirt = Effects.particles(self, 12, 0.8, 0.1, Color("7a5a3a"), true)
 	_dirt.explosiveness = 0.9
 	_dirt.direction = Vector3(1, 1.6, 0.2)
 	_dirt.spread = 14.0
 	_dirt.initial_velocity_min = 3.0
 	_dirt.initial_velocity_max = 4.2
 	_dirt.gravity = Vector3(0, -9.8, 0)
-	var steam := _particles(14, 3.0, 0.2, Color(1, 1, 1, 0.45), false, _kitchen.to_global(POT - Vector3(0, 0.2, 0)))
+	var steam := Effects.particles(self, 14, 3.0, 0.2, Color(1, 1, 1, 0.45), false, _kitchen.to_global(POT - Vector3(0, 0.2, 0)))
 	steam.direction = Vector3.UP
 	steam.spread = 12.0
 	steam.initial_velocity_min = 0.4
@@ -391,11 +361,8 @@ func _fire() -> void:
 	_smoke.restart()
 	_burst.position = _pick_target(muzzle)
 	_burst_in = 0.35
-	if _cases.size() >= MAX_CASES:
-		(_cases.pop_front()["node"] as Node3D).queue_free()
-	var node := _place("shell_case", _barrel.to_global(Vector3(0, 0, 0.35)), -PI / 2)
-	_cases.append({"node": node, "spin": _rng.randf_range(6.0, 11.0),
-		"speed": Vector3(_rng.randf_range(-2.6, -1.7), _rng.randf_range(1.8, 2.6), _rng.randf_range(-0.9, 0.1))})
+	_effects.throw_case("shell_case", _barrel.to_global(Vector3(0, 0, 0.35)), PI / 2,
+		Vector3(_rng.randf_range(-2.6, -1.7), _rng.randf_range(1.8, 2.6), _rng.randf_range(-0.9, 0.1)))
 
 
 ## The shovel bites once per throw; the porter puts his crate down at the gun, halfway through his trip.
@@ -427,29 +394,6 @@ func _pick_target(muzzle: Vector3) -> Vector3:
 func _on_part_landed(point: Vector3, voxels: int) -> void:
 	if voxels > 60:
 		Sounds.at(self, "wall_collapse", point, -9.0)
-
-
-func _move_cases(delta: float) -> void:
-	for case in _cases:
-		var speed: Vector3 = case["speed"]
-		if speed == Vector3.ZERO:
-			continue
-		var node: Node3D = case["node"]
-		speed.y -= 9.8 * delta
-		node.position += speed * delta
-		node.rotate_object_local(Vector3.RIGHT, float(case["spin"]) * delta)
-		var ground := _height(node.position.x, node.position.z) + 0.06
-		if node.position.y < ground and speed.y < 0.0:
-			node.position.y = ground
-			if not case.has("rang"):
-				case["rang"] = true
-				Sounds.at(self, "case_big", node.position, -8.0)
-			speed = Vector3(speed.x * 0.5, -speed.y * 0.4, speed.z * 0.5)
-			case["spin"] = float(case["spin"]) * 0.5
-			if speed.y < 0.5:
-				speed = Vector3.ZERO
-				node.rotation = Vector3(0, _rng.randf() * TAU, 0)
-		case["speed"] = speed
 
 
 func _pose_crew(now: float) -> void:

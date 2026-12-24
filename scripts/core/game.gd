@@ -5,6 +5,7 @@ signal quality_changed
 
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 const OPTIONS := "res://scenes/options.tscn"
+const RANGE := "res://scenes/training_range.tscn"
 const INFO := "res://scenes/info_screen.tscn"
 
 ## Documents shown in the "What's new" and "Roadmap" windows (packed into exports, see export_presets.cfg).

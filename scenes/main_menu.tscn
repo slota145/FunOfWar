@@ -129,37 +129,3 @@ layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 8
 theme_type_variation = &"MutedLabel"
-
-[node name="SoonLayer" type="CenterContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-
-[node name="Soon" type="PanelContainer" parent="SoonLayer"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-
-[node name="Rows" type="VBoxContainer" parent="SoonLayer/Soon"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="SoonNote" type="Label" parent="SoonLayer/Soon/Rows"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(380, 0)
-layout_mode = 2
-text = "PLAY_SOON"
-horizontal_alignment = 1
-autowrap_mode = 3
-
-[node name="SoonOk" type="Button" parent="SoonLayer/Soon/Rows"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 64)
-layout_mode = 2
-size_flags_horizontal = 4
-text = "PLAY_SOON_OK"
-

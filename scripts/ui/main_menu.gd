@@ -4,7 +4,6 @@ extends Screen
 ## by itself, and the button downloads the game pack (a few MB instead of the whole app).
 
 @onready var _content: Control = %SafeArea
-@onready var _soon: Control = %Soon
 @onready var _version: Label = %Version
 @onready var _update_bar: Control = %UpdateBar
 @onready var _update_note: Label = %UpdateNote
@@ -14,8 +13,7 @@ var _overlay: Screen
 
 
 func _ready() -> void:
-	%Play.pressed.connect(_show_soon.bind(true))
-	%SoonOk.pressed.connect(_show_soon.bind(false))
+	%Play.pressed.connect(_play)
 	%Options.pressed.connect(_open_options)
 	%Changelog.pressed.connect(_open_info.bind(false))
 	%Roadmap.pressed.connect(_open_info.bind(true))
@@ -37,15 +35,16 @@ func _process(_delta: float) -> void:
 func go_back() -> void:
 	if is_instance_valid(_overlay) and not _overlay.is_queued_for_deletion():
 		return  # the overlay gets the same event and closes itself
-	if _soon.visible:
-		_show_soon(false)
-	elif OS.has_feature("mobile"):
+	if OS.has_feature("mobile"):
 		get_tree().quit()
 
 
-func _show_soon(on: bool) -> void:
-	_soon.visible = on
-	(%SoonOk if on else %Play).grab_focus()
+func _play() -> void:
+	%Play.text = "LOADING"
+	%Play.disabled = true
+	await get_tree().process_frame
+	await get_tree().process_frame  # so that the note is on the screen before the long part
+	get_tree().change_scene_to_file(Game.RANGE)
 
 
 func _open_options() -> void:

@@ -1,0 +1,279 @@
+class_name Battlefield
+extends Node3D
+## The place of a fight: ground, buildings and things that stand on it, and all that flies and explodes.
+## Walking and driving ask the voxels themselves (no physics bodies), so rubble can be climbed and a hole
+## in a wall can be walked through as soon as it appears.
+
+## Something exploded near: how strongly the picture should shake.
+signal shaken(at: Vector3, strength: float)
+
+const STEP := 0.45
+const BODY := 1.6
+const SHELL_SPEED := 85.0
+
+
+## A box standing on the ground: a prop, a tree, a target or a vehicle.
+class Solid:
+	var kind := ""
+	var node: Node3D
+	## Bottom centre, half of the size and the turn around Y.
+	var at := Vector3.ZERO
+	var half := Vector3.ONE
+	var yaw := 0.0
+	var fallen := false
+
+	func to_own(point: Vector3) -> Vector3:
+		return (point - at).rotated(Vector3.UP, -yaw)
+
+	func holds(point: Vector3, margin := 0.0) -> bool:
+		var p := to_own(point)
+		return absf(p.x) < half.x + margin and absf(p.z) < half.z + margin and p.y > -0.3 and p.y < half.y * 2.0
+
+
+var terrain := Terrain.new()
+var effects: Effects
+var buildings: Array[VoxelBuilding] = []
+var solids: Array[Solid] = []
+## Flying shells: {"node", "way", "left", "power", "crater", "from"}.
+var _shells: Array[Dictionary] = []
+
+
+func setup(chunks: int, height: Callable, kind: Callable) -> void:
+	add_child(terrain)
+	terrain.setup(chunks, height, kind)
+	effects = Effects.new(terrain.height_at)
+	add_child(effects)
+
+
+func add_building(kind: String, at: Vector3, yaw: float) -> VoxelBuilding:
+	var building := VoxelBuilding.create(kind)
+	building.solid = false  # nobody uses the physics engine here
+	building.rotation.y = yaw
+	add_child(building)
+	building.position = at
+	building.part_landed.connect(_on_part_landed)
+	buildings.append(building)
+	return building
+
+
+## [param half]: half of its size; [param node] is moved there and turned.
+func add_solid(kind: String, node: Node3D, at: Vector3, yaw: float, half: Vector3) -> Solid:
+	var solid := Solid.new()
+	solid.kind = kind
+	solid.node = node
+	solid.at = at
+	solid.yaw = yaw
+	solid.half = half
+	node.position = at
+	node.rotation.y = yaw
+	if node.get_parent() == null:
+		add_child(node)
+	solids.append(solid)
+	return solid
+
+
+# --- where one can stand ---
+
+## The cell of a building at a point, or x = -1 outside of its grid.
+func _cell(building: VoxelBuilding, point: Vector3) -> Vector3i:
+	var cell := Vector3i((building.to_local(point) / VoxelModel.VOXEL + building.model.origin).floor())
+	var size := building.grid.size
+	if cell.x < 0 or cell.z < 0 or cell.x >= size.x or cell.z >= size.z:
+		return Vector3i(-1, 0, 0)
+	return cell
+
+
+## The highest place to stand on at (x, z) for someone whose feet are at [param feet] and who can step that high.
+func floor_at(x: float, z: float, feet: float, step := STEP) -> float:
+	var out := terrain.height_at(x, z)
+	for building in buildings:
+		var cell := _cell(building, Vector3(x, feet + step, z))
+		if cell.x < 0:
+			continue
+		for y in range(mini(cell.y, building.grid.size.y - 1), -1, -1):
+			if building.grid.value(cell.x, y, cell.z):
+				out = maxf(out, building.position.y + (y + 1) * VoxelModel.VOXEL)
+				break
+	return out
+
+
+## The building whose voxel is at this point, or null.
+func wall_at(point: Vector3) -> VoxelBuilding:
+	for building in buildings:
+		var cell := _cell(building, point)
+		if cell.x >= 0 and cell.y >= 0 and cell.y < building.grid.size.y and building.grid.value(cell.x, cell.y, cell.z):
+			return building
+	return null
+
+
+## Whether walls leave no room for a body here.
+func blocked(x: float, z: float, feet: float) -> bool:
+	for building in buildings:
+		var cell := _cell(building, Vector3(x, feet + STEP + 0.05, z))
+		if cell.x < 0:
+			continue
+		for y in range(maxi(cell.y, 0), mini(cell.y + int((BODY - STEP) / VoxelModel.VOXEL), building.grid.size.y)):
+			if building.grid.value(cell.x, y, cell.z):
+				return true
+	return false
+
+
+## The building above the head of someone standing here, or null.
+func roof_over(at: Vector3) -> VoxelBuilding:
+	for building in buildings:
+		var cell := _cell(building, at + Vector3(0, 1.8, 0))
+		if cell.x < 0:
+			continue
+		for y in range(maxi(cell.y, 0), building.grid.size.y):
+			if building.grid.value(cell.x, y, cell.z):
+				return building
+	return null
+
+
+## Moves a circle out of all solids it overlaps.
+func push_out(at: Vector3, radius: float, ignore: Solid = null) -> Vector3:
+	for solid in solids:
+		if solid == ignore or solid.fallen or absf(solid.at.x - at.x) > 8.0 or absf(solid.at.z - at.z) > 8.0:
+			continue
+		var p := solid.to_own(at)
+		if p.y > solid.half.y * 2.0 or p.y < -BODY:
+			continue
+		var near := Vector3(clampf(p.x, -solid.half.x, solid.half.x), p.y, clampf(p.z, -solid.half.z, solid.half.z))
+		var away := p - near
+		if away.length() >= radius:
+			continue
+		if away.length() > 0.001:
+			p = near + away.normalized() * radius
+		elif solid.half.x - absf(p.x) < solid.half.z - absf(p.z):
+			p.x = signf(p.x) * (solid.half.x + radius)
+		else:
+			p.z = signf(p.z) * (solid.half.z + radius)
+		at = solid.at + p.rotated(Vector3.UP, solid.yaw)
+	return at
+
+
+# --- shooting ---
+
+## What a straight line meets first: {"position", "kind": "ground", "wall" or the kind of a solid, "node", "material"}
+## or {}. [param skip_roofs]: rays from above ignore roofs that are hidden.
+func cast(from: Vector3, to: Vector3, ignore: Node3D = null, skip_roofs := false) -> Dictionary:
+	var best := {}
+	var end := to
+	var ground := terrain.raycast(from, end)
+	if ground != Vector3.INF:
+		best = {"position": ground, "kind": "ground"}
+		end = ground
+	for building in buildings:
+		var start := from
+		if skip_roofs and not building.roof_visible:
+			var cut := building.position.y + building.model.cut_y * VoxelModel.VOXEL
+			if from.y > cut and end.y < cut:
+				start = from.lerp(end, (from.y - cut) / (from.y - end.y))
+		var hit := building.raycast(start, end)
+		if not hit.is_empty():
+			best = {"position": hit["position"], "kind": "wall", "node": building, "material": hit["material"]}
+			end = hit["position"]
+	for solid in solids:
+		if solid.fallen or solid.node == ignore:
+			continue
+		var box := AABB(Vector3(-solid.half.x, 0, -solid.half.z), solid.half * 2.0)
+		var met: Variant = box.intersects_segment(solid.to_own(from), solid.to_own(end))
+		if met != null:
+			end = solid.at + (met as Vector3).rotated(Vector3.UP, solid.yaw)
+			best = {"position": end, "kind": solid.kind, "node": solid.node, "solid": solid}
+	return best
+
+
+## One rifle bullet towards a point; returns what it hit.
+func bullet(from: Vector3, towards: Vector3) -> Dictionary:
+	var end := from + (towards - from).normalized() * 120.0
+	var hit := cast(from, end)
+	effects.tracer(from, hit.get("position", end))
+	if hit.is_empty():
+		return hit
+	var at: Vector3 = hit["position"]
+	var back := (from - at).normalized()
+	match hit["kind"]:
+		"ground":
+			effects.burst("dust", at, Vector3.UP)
+		"wall":
+			(hit["node"] as VoxelBuilding).explode(at, VoxelBuilding.BULLET)
+			effects.burst("dust", at, back, Color("c9b89a"))
+			Sounds.at(self, "hit_wall", at, -4.0)
+		"vehicle":
+			effects.burst("dust", at, back, Color("ffd98a"))
+			Sounds.at(self, "ricochet", at, -2.0)
+		"target":
+			knock_down(hit["solid"], from)
+		_:
+			effects.burst("dust", at, back, Color("9a7a50"))
+			Sounds.at(self, "wood_break", at, -14.0)
+	return hit
+
+
+## A tank shell. [param power] is one of VoxelBuilding's hits, [param crater] the radius of its hole in the ground.
+func shell(from: Vector3, way: Vector3, power: Vector2, crater: float, from_node: Node3D) -> void:
+	var node := SoldierRig.load_model("heavy_shell", self)
+	node.scale = Vector3.ONE * 0.8
+	node.transform = Transform3D(Basis.looking_at(way), from)
+	_shells.append({"node": node, "way": way.normalized(), "left": 160.0, "power": power, "crater": crater, "from": from_node})
+
+
+func _process(delta: float) -> void:
+	for flying: Dictionary in _shells.duplicate():
+		var node: Node3D = flying["node"]
+		var step: Vector3 = flying["way"] * SHELL_SPEED * delta
+		var hit := cast(node.position, node.position + step, flying["from"])
+		flying["left"] = float(flying["left"]) - step.length()
+		if not hit.is_empty():
+			explode(hit["position"], flying["power"], flying["crater"], hit)
+		if not hit.is_empty() or float(flying["left"]) <= 0.0:
+			node.queue_free()
+			_shells.erase(flying)
+		else:
+			node.position += step
+
+
+## A blast: a hole in the ground or in a wall, and everything light around it falls over.
+func explode(at: Vector3, power: Vector2, crater: float, hit := {}) -> void:
+	effects.flash(at + Vector3.UP * 0.5, 6.0)
+	effects.burst("blast", at)
+	effects.burst("smoke", at, Vector3.UP, Color(0.35, 0.32, 0.29, 0.8))
+	Sounds.at(self, "explosion_big", at, -2.0)
+	shaken.emit(at, crater)
+	for building in buildings:
+		if hit.get("node") == building or _cell(building, at).x >= 0:
+			building.explode(at, power)
+	if at.y - terrain.height_at(at.x, at.z) < 0.6 and hit.get("kind", "ground") != "wall":
+		terrain.crater(at, crater)
+	for solid in solids:
+		if solid.kind in ["target", "tree"] and not solid.fallen and solid.at.distance_to(at) < crater * 2.4:
+			knock_down(solid, at)
+
+
+## A target tips over and gets up again after a while; a tree stays down.
+func knock_down(solid: Solid, from: Vector3) -> void:
+	if solid.fallen:
+		return
+	solid.fallen = true
+	var node := solid.node
+	var before := node.basis
+	var away := solid.at - from
+	away.y = 0.0
+	var axis := Vector3.UP.cross(away.normalized() if away.length() > 0.01 else Vector3.FORWARD).normalized()
+	var fall := func(k: float) -> void: node.basis = Basis(axis, k * 1.5) * before
+	var tween := node.create_tween()
+	Sounds.at(self, "wood_break", solid.at, -6.0)
+	if solid.kind == "target":
+		tween.tween_method(fall, 0.0, 1.0, 0.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tween.tween_interval(3.5)
+		tween.tween_method(fall, 1.0, 0.0, 0.8)
+		tween.tween_callback(func() -> void: solid.fallen = false)
+	else:
+		tween.tween_method(fall, 0.0, 1.0, 1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+
+
+func _on_part_landed(point: Vector3, voxels: int) -> void:
+	effects.burst("smoke", point, Vector3.UP, Color(0.75, 0.70, 0.62, 0.7))
+	if voxels > 60:
+		Sounds.at(self, "wall_collapse", point, -4.0)

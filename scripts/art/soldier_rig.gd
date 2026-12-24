@@ -48,18 +48,19 @@ static func load_model(file: String, parent: Node) -> Node3D:
 
 # --- poses, each a loop in seconds ---
 
-func pose_stand(t: float) -> void:
-	_reset(rifle)
+## [param tool]: the rifle (default) or the shovel, carried across the chest.
+func pose_stand(t: float, tool := rifle) -> void:
+	_reset(tool)
 	_turn("chest", Vector3(sin(t * 1.8) * 0.012, 0, 0))
 	_turn("head", Vector3(0, sin(t * 0.6) * 0.45, 0))
 	_plant(0.0, 0.0)
-	_carry_rifle()
+	_carry(tool)
 
 
-func pose_walk(t: float) -> void:
-	_reset(rifle)
+func pose_walk(t: float, tool := rifle) -> void:
+	_reset(tool)
 	_stride(t)
-	_carry_rifle()
+	_carry(tool)
 
 
 ## Walks or stands with [param load_carried] (a child of the skeleton, about 0.8 m wide) held in both hands.
@@ -100,17 +101,29 @@ func pose_work(bend: float, yaw: float, left: Vector3, right: Vector3) -> void:
 
 
 func pose_shoot(t: float) -> void:
+	pose_aim(fmod(t, SHOOT_TIME) - SHOT_AT)
+
+
+## Aims the rifle. [param since]: seconds after the last shot, which kicks and is followed by the bolt (big = calm).
+## [param pitch] raises the barrel; with [param walk_t] >= 0 the legs walk meanwhile.
+func pose_aim(since: float, pitch := 0.0, walk_t := -1.0) -> void:
 	_reset(rifle)
-	var now := fmod(t, SHOOT_TIME)
-	var since := now - SHOT_AT
 	var kick := exp(-since * 9.0) if since >= 0.0 else 0.0
 	var working := smoothstep(0.45, 0.65, since) * (1.0 - smoothstep(1.35, 1.6, since))
-	_turn("hips", Vector3(0, -0.45, 0))
-	_turn("chest", Vector3(-0.10 + kick * 0.10, -0.12, 0))
-	_turn("head", Vector3(-0.02 + kick * 0.05, 0.57, -0.16 * (1.0 - working)))
-	_plant(0.05, 0.16)
+	var turn := 0.45
+	if walk_t >= 0.0:
+		_stride(walk_t)
+		turn = 0.0
+	_turn("hips", Vector3(0, -turn, 0))
+	_turn("chest", Vector3(-0.10 + kick * 0.10 + pitch * 0.4, turn - 0.57, 0))
+	_turn("head", Vector3(-0.02 + kick * 0.05 + pitch * 0.5, 0.57, -0.16 * (1.0 - working)))
+	if walk_t < 0.0:
+		_plant(0.05, 0.16)
 	var aim := Basis(Vector3.RIGHT, 0.10 * kick - 0.10 * working) * Basis(Vector3.FORWARD, 0.10 + 0.25 * working)
-	rifle.transform = Transform3D(aim, Vector3(0.20, 1.27 - 0.06 * working, -0.30 + 0.07 * kick))
+	var shoulder := Vector3(0.18, 1.25, 0)
+	var raised := Basis(Vector3.RIGHT, pitch)
+	rifle.transform = Transform3D(raised * aim,
+		shoulder + raised * (Vector3(0.20, 1.27 - 0.06 * working, -0.30 + 0.07 * kick) - shoulder))
 	_reach("l", rifle.transform * Vector3(0, -0.02, -0.30), Vector3(-0.5, -1, 0.1))
 	# the bolt: up to the handle, back, forward, down to the grip
 	var pull := smoothstep(0.70, 0.88, since) * (1.0 - smoothstep(1.02, 1.22, since))
@@ -170,13 +183,13 @@ func _turn(bone: String, angles: Vector3) -> void:
 	skeleton.set_bone_pose_rotation(_bones[bone], Quaternion.from_euler(angles))
 
 
-## The rifle held across the chest, moving with it.
-func _carry_rifle() -> void:
+## The rifle or the shovel held across the chest, moving with it.
+func _carry(tool: Node3D) -> void:
 	var chest := skeleton.get_bone_global_pose(_bones["chest"])
 	var muzzle := Vector3(-0.72, 0.62, -0.22).normalized()
-	rifle.transform = chest * Transform3D(Basis.looking_at(muzzle, Vector3(0.6, 0.8, 0.2)), Vector3(0.13, 0.06, -0.30))
-	_reach("r", rifle.transform * Vector3(0, -0.045, 0.05), Vector3(1, -0.6, 0.5))
-	_reach("l", rifle.transform * Vector3(0, -0.01, -0.30), Vector3(-1, -0.8, 0.2))
+	tool.transform = chest * Transform3D(Basis.looking_at(muzzle, Vector3(0.6, 0.8, 0.2)), Vector3(0.13, 0.06, -0.30))
+	_reach("r", tool.transform * Vector3(0, -0.045, 0.05), Vector3(1, -0.6, 0.5))
+	_reach("l", tool.transform * Vector3(0, -0.01, -0.30), Vector3(-1, -0.8, 0.2))
 
 
 ## Feet flat on the ground: the hips lower by [param drop] and move back by [param back]; the left foot

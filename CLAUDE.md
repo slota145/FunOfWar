@@ -53,7 +53,8 @@ tools/build.sh                            # APK, Windows, Linux i paczki aktuali
 Modele powstają z kodu w Blenderze: `tools/blender/build.sh` zapisuje je w `assets/models/` (nie edytuj ich ręcznie).
 Budynki z voxeli: `tools/buildings/*.py` -> `assets/buildings/` (niszczenie: `scripts/world/voxel_building.gd`).
 Referencje od autora: `docs/references/`. Ruchy żołnierza liczy `scripts/art/soldier_rig.gd`.
-Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
+Poligon (`scenes/training_range.tscn`, kod w `scripts/game/`) nie używa silnika fizyki: chodzenie i strzały pytają wprost voxele.
+Jego zdjęcia robi `tools/range_shot.gd`. Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
 
 ## Aktualizacje gry
 

@@ -1,0 +1,252 @@
+class_name Tank
+extends Node3D
+## A tank to drive: tracks, a turret that follows the aim, a gun, and enough weight to go through a wall.
+
+## Hatch: where the commander stands, from the ground in the middle of the tank.
+const KINDS := {
+	"medium_tank": {"speed": 7.0, "turn": 1.25, "turret": 0.9, "reload": 2.8, "power": VoxelBuilding.SHELL, "crater": 1.15,
+		"hatch": Vector3(0.36, 2.98, 0.24), "half": Vector3(1.45, 1.35, 2.5)},
+	"heavy_tank": {"speed": 4.6, "turn": 0.85, "turret": 0.6, "reload": 4.2, "power": VoxelBuilding.HEAVY_SHELL, "crater": 1.6,
+		"hatch": Vector3(0.475, 2.9, 0.07), "half": Vector3(1.75, 1.35, 2.9)},
+}
+const LOWEST := deg_to_rad(-9.0)
+const TOP := deg_to_rad(22.0)
+
+var field: Battlefield
+var rig: TankRig
+var kind := "medium_tank"
+var solid: Battlefield.Solid
+var speed := 0.0
+## Someone is inside, the engine runs.
+var crew: SoldierRig
+var turret_yaw := 0.0
+var barrel_pitch := 0.0
+var _data: Dictionary
+var _yaw := 0.0
+var _tilt := Vector2.ZERO
+var _since := 100.0
+var _wants_shot := 0.0
+var _crush := 0.0
+var _way := 0.0
+var _engine: AudioStreamPlayer3D
+var _loaded_heard := true
+var _t := 0.0
+
+
+func _init(on: Battlefield, tank_kind := "medium_tank") -> void:
+	field = on
+	kind = tank_kind
+	_data = KINDS[kind]
+	rig = TankRig.new(kind)
+	add_child(rig)
+
+
+func place(at: Vector3, yaw: float) -> void:
+	_yaw = yaw
+	var half: Vector3 = _data["half"]
+	solid = field.add_solid("vehicle", self, at, yaw, half)
+	_settle(1.0)
+
+
+## [param throttle] and [param steer] (to the right) go from -1 to 1, [param aim] is a point in the world.
+func step(delta: float, throttle: float, steer: float, aim: Vector3, trigger: bool) -> void:
+	_t += delta
+	_since += delta
+	_wants_shot = 1.2 if trigger else _wants_shot - delta
+	var top: float = _data["speed"]
+	var wanted := throttle * top * (0.55 if throttle < 0.0 else 1.0)
+	speed = move_toward(speed, wanted, delta * (5.0 if absf(wanted) > absf(speed) else 9.0))
+	var turn := -steer * float(_data["turn"]) * delta
+	_drive(delta, turn)
+	_settle(delta)
+	_aim(delta, aim)
+	if _wants_shot > 0.0 and _since >= float(_data["reload"]) and _on_target(aim):
+		_fire()
+	if not _loaded_heard and _since > float(_data["reload"]) - 1.0:
+		_loaded_heard = true
+		Sounds.at(self, "cannon_load", Vector3.UP * 2.0, -8.0)
+	if _engine:
+		var work := clampf(absf(speed) / top + absf(steer) * 0.4, 0.0, 1.0)
+		_engine.pitch_scale = lerpf(_engine.pitch_scale, 0.7 + 0.45 * work, 1.0 - exp(-delta * 4.0))
+		_engine.volume_db = lerpf(_engine.volume_db, -13.0 + 8.0 * work, 1.0 - exp(-delta * 4.0))
+	_pose_crew()
+
+
+func _drive(delta: float, turn: float) -> void:
+	var half: Vector3 = _data["half"]
+	var forward := Vector3.FORWARD.rotated(Vector3.UP, _yaw + turn)
+	var next := position + forward * speed * delta
+	var edge := field.terrain.reach() - 3.5
+	next.x = clampf(next.x, -edge, edge)
+	next.z = clampf(next.z, -edge, edge)
+	# feel around with points along the edges
+	var bumps := PackedVector3Array()
+	var stuck := false
+	var ends := PackedFloat32Array()
+	if absf(speed) > 0.05:
+		ends.append(-half.z * signf(speed))
+	var feelers := PackedVector3Array()
+	for z in ends:
+		for i in 9:
+			feelers.append(Vector3(lerpf(-half.x, half.x, i / 8.0), 0, z))
+	if turn != 0.0:
+		for x: float in [-half.x, half.x]:
+			for i in 7:
+				feelers.append(Vector3(x, 0, lerpf(-half.z, half.z, i / 6.0)))
+	var building: VoxelBuilding = null
+	for feeler in feelers:
+		var at := next + feeler.rotated(Vector3.UP, _yaw + turn)
+		for high: float in [0.75, 1.15, 1.6]:
+			var met := field.wall_at(at + Vector3.UP * high)
+			if met:
+				building = met
+				bumps.append(at + Vector3.UP * high)
+		for other in field.solids:
+			if other == solid or other.fallen or not other.holds(at + Vector3.UP * 0.5):
+				continue
+			if other.kind in ["tree", "target"]:
+				field.knock_down(other, position)
+			else:
+				stuck = true
+	if building:
+		_crush -= delta
+		if _crush <= 0.0:
+			_crush = 0.2
+			var middle := Vector3.ZERO
+			for bump in bumps:
+				middle += bump / bumps.size()
+			building.damage(bumps[randi() % bumps.size()], 0.75, 11.0)
+			building.damage(middle, 0.75, 11.0)
+			field.effects.burst("dust", middle, -forward * signf(speed), Color("c9b89a"))
+			if randf() < 0.3:
+				Sounds.at(field, "hit_wall", middle, -4.0)
+		speed = clampf(speed, -1.2, 1.2)
+		stuck = true
+	if stuck:
+		if not building:
+			speed = 0.0
+		next = position
+		turn = 0.0
+	var moved := (next - position).length() * signf(speed)
+	position = Vector3(next.x, position.y, next.z)
+	_yaw += turn
+	rig.roll(moved - turn * half.x, moved + turn * half.x)
+	_way += absf(moved) + absf(turn)
+	if _way > 0.22:
+		_way = 0.0
+		for x: float in [-1.45, -1.2, -0.95, 0.95, 1.2, 1.45]:
+			field.terrain.rut(to_global(Vector3(x * half.x / 1.45, 0, 1.2)))
+	solid.at = position
+	solid.yaw = _yaw
+
+
+## Lies down on the ground under both tracks.
+func _settle(delta: float) -> void:
+	var half: Vector3 = _data["half"]
+	var x := half.x * 0.8
+	var z := half.z * 0.68
+	var high := {}
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var sum := 0.0
+			for k: float in [0.4, 1.0]:
+				var at := position + Vector3(sx * x, 0, sz * z * k).rotated(Vector3.UP, _yaw)
+				sum += field.floor_at(at.x, at.z, position.y, 0.6)
+			high[Vector2(sx, sz)] = sum * 0.5
+	var fl: float = high[Vector2(-1, -1)]
+	var fr: float = high[Vector2(1, -1)]
+	var bl: float = high[Vector2(-1, 1)]
+	var br: float = high[Vector2(1, 1)]
+	var soft := 1.0 if delta >= 1.0 else 1.0 - exp(-delta * 7.0)
+	var kick := 0.05 * exp(-_since * 6.0) * cos(turret_yaw)
+	_tilt = _tilt.lerp(Vector2(atan2(fl + fr - bl - br, z * 1.4 * 2.0) + kick, atan2(fr + br - fl - bl, x * 4.0)), soft)
+	position.y = lerpf(position.y, (fl + fr + bl + br) * 0.25, soft)
+	basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _tilt.x) * Basis(Vector3.BACK, _tilt.y)
+
+
+## The turn and the pitch the gun needs to look at a point.
+func _wanted(aim: Vector3) -> Vector2:
+	var own := to_local(aim) - rig.turret_rest()
+	var barrel := to_local(rig.barrel_transform().origin)
+	var flat := Vector2(own.x, own.z).length()
+	return Vector2(atan2(-own.x, -own.z),
+		clampf(atan2(to_local(aim).y - barrel.y, maxf(flat - 0.8, 1.0)), LOWEST, TOP))
+
+
+func _aim(delta: float, aim: Vector3) -> void:
+	var wanted := _wanted(aim)
+	var most := float(_data["turret"]) * delta
+	turret_yaw = wrapf(turret_yaw + clampf(angle_difference(turret_yaw, wanted.x), -most, most), -PI, PI)
+	barrel_pitch = move_toward(barrel_pitch, wanted.y, most * 0.6)
+	var recoil := 0.42 * smoothstep(0.7, 0.0, _since)
+	rig.aim(turret_yaw, barrel_pitch, recoil)
+
+
+func _on_target(aim: Vector3) -> bool:
+	var wanted := _wanted(aim)
+	return absf(angle_difference(turret_yaw, wanted.x)) < 0.035 and absf(barrel_pitch - wanted.y) < 0.035
+
+
+func _fire() -> void:
+	_since = 0.0
+	_wants_shot = 0.0
+	_loaded_heard = false
+	var barrel := rig.barrel_transform()
+	var way := -barrel.basis.z.normalized()
+	var muzzle := rig.muzzle()
+	field.shell(muzzle, way, _data["power"], _data["crater"], self)
+	field.effects.flash(muzzle)
+	field.effects.burst("smoke", muzzle, way)
+	field.shaken.emit(position, 0.8)
+	Sounds.at(field, "cannon_shot", muzzle, 0.0)
+	# the empty case leaves through the hatch
+	get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
+		field.effects.throw_case("heavy_shell_case", hatch() + Vector3.UP * 0.1, _yaw, basis * Vector3(1.6, 2.6, 1.0), 0.8))
+
+
+# --- the crew ---
+
+## Top of the commander's hatch in the world; it turns with the turret.
+func hatch() -> Vector3:
+	return _hatch_place().origin
+
+
+func _hatch_place() -> Transform3D:
+	return rig.turret_transform() * Transform3D(Basis.IDENTITY, (_data["hatch"] as Vector3) - rig.turret_rest())
+
+
+func board(commander: SoldierRig) -> void:
+	crew = commander
+	if _engine == null:
+		_engine = Sounds.at(self, "tank_loop", Vector3.UP, -16.0)
+		_engine.stream = _engine.stream.duplicate()
+		(_engine.stream as AudioStreamOggVorbis).loop = true
+		_engine.play()
+	add_child(crew)
+	_pose_crew()
+
+
+func leave() -> SoldierRig:
+	var out := crew
+	crew = null
+	if out:
+		remove_child(out)
+		out.transform = Transform3D.IDENTITY
+	if _engine:
+		_engine.queue_free()
+		_engine = null
+	speed = 0.0
+	return out
+
+
+## The commander stands in the hatch up to his belt, hands on its rim.
+func _pose_crew() -> void:
+	if crew == null:
+		return
+	crew.global_transform = _hatch_place() * Transform3D(Basis.IDENTITY, Vector3(0, -0.92, 0))
+	var sway := sin(_t * 7.0) * 0.01 * absf(speed)
+	crew.pose_work(0.12 + sway, 0.0, Vector3(-0.30, 1.0, -0.24), Vector3(0.30, 1.0, -0.24))
+
+
+func ready_share() -> float:
+	return clampf(_since / float(_data["reload"]), 0.0, 1.0)

@@ -4,6 +4,9 @@ extends MarginContainer
 
 const MARGIN := 24
 
+## Left, top, right and bottom of the screen that notches cover, in viewport units.
+var insets := Vector4.ZERO
+
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_update)
@@ -11,7 +14,7 @@ func _ready() -> void:
 
 
 func _update() -> void:
-	var insets := Vector4(0, 0, 0, 0)  # left, top, right, bottom in viewport units
+	insets = Vector4.ZERO
 	var screen := Vector2(DisplayServer.screen_get_size())
 	if OS.has_feature("mobile") and screen.x > 0 and screen.y > 0:
 		var safe := Rect2(DisplayServer.get_display_safe_area())

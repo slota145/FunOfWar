@@ -10,20 +10,12 @@ func run() -> void:
 	change_scene_to_file(game.MAIN_MENU)
 	await wait_frames(3)
 	_menu = current_scene
-	_check_play()
 	await _check_window("%Options")
 	await _check_window("%Changelog")
 	await _check_window("%Roadmap")
 	await _check_options()
 	_check_update_bar()
 	_check_diorama()
-
-
-func _check_play() -> void:
-	_menu.get_node("%Play").pressed.emit()
-	check(_menu.get_node("%Soon").visible, "Play shows the note")
-	_menu.go_back()
-	check(not _menu.get_node("%Soon").visible, "back closes the note")
 
 
 func _check_window(button: String) -> void:
@@ -80,8 +72,8 @@ func _check_diorama() -> void:
 	var shots := 10
 	for i in roundi(diorama.CYCLE * shots / 0.05):
 		diorama._process(0.05)
-	check(diorama._cases.size() == diorama.MAX_CASES, "old cases are cleaned up (%d)" % diorama._cases.size())
-	var first: Dictionary = diorama._cases[0]
+	check(diorama._effects.cases.size() == shots, "every shot leaves a case (%d)" % diorama._effects.cases.size())
+	var first: Dictionary = diorama._effects.cases[0]
 	check(first["speed"] == Vector3.ZERO and absf(first["node"].position.y) < 0.5, "cases land and lie still")
 	diorama._house.flush()
 	check(diorama._house.integrity() < 1.0, "shells break the house (%.2f left)" % diorama._house.integrity())

@@ -11,11 +11,13 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Styl modeli wybrany: low poly; żołnierz z ruchami, broń ręczna, działo i skrzynia
 - [x] Nowe modele w makiecie menu
 
-## M1 – Piaskownica
+## M1 – Poligon
 
-- [ ] Kawałek terenu z voxeli: kopanie okopów i leje po wybuchach
-- [ ] Budynek, który niszczy się po kawałku, ale nie za łatwo
-- [ ] Żołnierz gracza, widok z góry, sterowanie na PC i dotykiem
+- [x] Kawałek terenu z voxeli: kopanie okopów i leje po wybuchach
+- [x] Budynek, który niszczy się po kawałku, ale nie za łatwo
+- [x] Żołnierz gracza, trzy widoki (z góry, zza pleców, z oczu), sterowanie na PC i dotykiem
+- [x] Wsiadanie do czołgu i jazda czołgiem (życzenie autora)
+- [ ] Próba poligonu na telefonie autora: płynność i wygoda sterowania
 - [ ] Pomiar płynności na telefonie autora z tłumem żołnierzy; dopiero po nim ustalamy wielkość map
 
 ## M2 – Zaplecze
@@ -35,7 +37,6 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [ ] Produkcja broni, amunicji, dział i pojazdów
 - [ ] Meldunki zwiadu, złom z wraków
 - [ ] Pomocnicy z imionami i charakterem, kuchnia polowa i morale
-- [ ] Widok zza pleców i z oczu
 
 ## Później
 

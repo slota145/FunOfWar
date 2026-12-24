@@ -67,7 +67,7 @@ class Tank(Model):
         start = len(self.parts)
         yield
         for part in self.parts[start:]:
-            weights = [{bone.replace("wheel_r", "wheel_l"): k for bone, k in w.items()} for w in part.weights]
+            weights = [{bone.replace("_r_", "_l_"): k for bone, k in w.items()} for w in part.weights]
             self.parts.append(Part([Vector((-v.x, v.y, v.z)) for v in part.verts],
                                    [tuple(reversed(f)) for f in part.faces], part.colors, weights))
 
@@ -139,9 +139,9 @@ class Tank(Model):
     def pipe(self, points, radius, color, sides=6):
         self.tube(points, radius, color, self.bone, sides)
 
-    def spike(self, base, tip, color):
+    def spike(self, base, tip, color, bone=None):
         """A pyramid on four points, open at the bottom because that is always buried."""
-        self.add(base + [tip], [(3, 2, 1, 0), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], color, self.bone)
+        self.add(base + [tip], [(3, 2, 1, 0), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], color, bone or self.bone)
         del self.parts[-1].faces[0], self.parts[-1].colors[0]
 
     def rivets(self, points, r=0.05, up=(0, 1, 0), color=None):
@@ -232,9 +232,15 @@ class Tank(Model):
               covered=True):
         """A belt around circles [(z, y, radius)], listed from the front wheel along the ground and back over the top.
         pads: "bars" across the belt or "chevrons"; horns: a guide tooth on every horns-th link;
-        covered: a mudguard hides the upper run from above."""
+        covered: a mudguard hides the upper run from above.
+        Every link has a bone at its first joint ("track_r_0", ...), numbered along the belt: the game rolls the track
+        by moving each of them towards the next one."""
         path = _belt(circles)
         joints = _even(path, count)
+        links = ["track_r_%d" % i for i in range(count)]
+        for i, (p, _) in enumerate(joints):
+            self.bones[links[i]] = ("hull", (0, p.y, p.x))
+            self.bones[links[i].replace("_r_", "_l_")] = ("hull", (0, p.y, p.x))
         ends = min(c[0] for c in circles), max(c[0] for c in circles)
         ring, faces, colors = [], [], []
         kinds = []
@@ -247,7 +253,7 @@ class Tank(Model):
                 b, j = (a + 1) % 4, (i + 1) % count
                 faces.append((i * 4 + a, i * 4 + b, j * 4 + b, j * 4 + a))
                 colors.append(shade(color, -0.30))
-        self.add(ring, faces, colors, self.bone)
+        self.add(ring, faces, colors, [{links[i // 4]: 1.0} for i in range(len(ring))], jitter=0)
         belt = self.parts[-1]
         for k in reversed(range(len(faces))):  # nobody sees the side against the hull or the top under the mudguard
             if (k % 4 == 3 and kinds[k // 4] != "end") or (covered and k % 4 == 2 and kinds[k // 4] == "top"):
@@ -262,7 +268,7 @@ class Tank(Model):
             if pads == "bars" or kinds[i] == "top":
                 rings = [[spot(x0 - 0.02, a, h), spot(x1 + 0.02, a, h), spot(x1 + 0.02, b, h), spot(x0 - 0.02, b, h)]
                          for a, b, h in ((0.10, 0.90, thick * 0.6), (0.24, 0.76, thick + pad))]
-                self.loft(rings, shade(color, 0.07), self.bone)
+                self.loft(rings, shade(color, 0.07), links[i], jitter=0)
                 if kinds[i] == "top":  # only the outer end shows
                     part = self.parts[-1]
                     part.faces, part.colors = [part.faces[k] for k in (0, 1, 2)], part.colors[:3]
@@ -272,11 +278,11 @@ class Tank(Model):
                     rings += [spot(x0 - 0.02, lo + 0.30, h), spot(middle, lo, h), spot(x1 + 0.02, lo + 0.30, h),
                               spot(x1 + 0.02, hi + 0.30, h), spot(middle, hi, h), spot(x0 - 0.02, hi + 0.30, h)]
                 self.add(rings, [(j, (j + 1) % 6, 6 + (j + 1) % 6, 6 + j) for j in range(6)]
-                         + [(6, 7, 10, 11), (7, 8, 9, 10), (5, 4, 1, 0), (4, 3, 2, 1)], shade(color, 0.07), self.bone)
+                         + [(6, 7, 10, 11), (7, 8, 9, 10), (5, 4, 1, 0), (4, 3, 2, 1)], shade(color, 0.07), links[i], jitter=0)
             if horns and i % horns == 0 and up.y < -0.5:
                 base = [spot(middle - 0.10, 0.25, 0.01), spot(middle + 0.10, 0.25, 0.01), spot(middle + 0.10, 0.75, 0.01),
                         spot(middle - 0.10, 0.75, 0.01)]
-                self.spike([Vector(b) for b in base], Vector(spot(middle, 0.5, -0.17)), color)
+                self.spike([Vector(b) for b in base], Vector(spot(middle, 0.5, -0.17)), color, links[i])
 
     # --- fittings ---
 
@@ -402,14 +408,15 @@ class Tank(Model):
         bones = {bone: (parent, tuple(c * scale for c in at)) for bone, (parent, at) in self.bones.items()}
         faces = []
         groups = [("hull",), ("turret", "barrel")] + [(bone,) for bone in bones if bone.startswith("wheel")]
+        moves_with = lambda p: "hull" if next(iter(p.weights[0])).startswith("track") else next(iter(p.weights[0]))
         for group in groups:  # shadows are baked only from parts that move together
             seen = []
             for bone in group:
                 part_faces = Model({})
-                part_faces.parts = [p for p in self.parts if bone in p.weights[0]]
+                part_faces.parts = [p for p in self.parts if moves_with(p) == bone]
                 seen += _visible(part_faces.parts)
             together = Model({})
-            together.parts = [p for bone in group for p in self.parts if bone in p.weights[0]]
+            together.parts = [p for bone in group for p in self.parts if moves_with(p) == bone]
             flat = [(part, color) for part in together.parts for color in part.colors]
             for (points, colors, weights), (_, color), keep in zip(low_poly_faces(together), flat, seen):
                 if keep:  # a corner's shadow would smear over a whole big face, so big faces get less of it

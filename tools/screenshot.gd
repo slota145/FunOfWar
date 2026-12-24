@@ -31,9 +31,7 @@ func _run() -> void:
 		await _shot(out, shots[at])
 	menu.get_node("%UpdateBar").show()
 	menu.get_node("%UpdateNote").text = menu.tr("UPDATE_AVAILABLE") % 42
-	menu._show_soon(true)
 	await _shot(out, "3_menu_panels")
-	menu._show_soon(false)
 	for step: Array in [["%Options", "4_options"], ["%Changelog", "5_changelog"], ["%Roadmap", "6_roadmap"]]:
 		menu.get_node(step[0]).pressed.emit()
 		await _shot(out, step[1])

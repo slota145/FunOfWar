@@ -6,8 +6,7 @@ MENU_OPTIONS,Opcje,Options
 MENU_CHANGELOG,Co nowego,What's new
 MENU_ROADMAP,Plan prac,Roadmap
 MENU_QUIT,Wyjście,Quit
-PLAY_SOON,"Spocznij, żołnierzu! Bitwa jeszcze w budowie. Na razie chłopaki kopią okopy w tle.","At ease, soldier! The battle is still being built. For now the lads are digging in the background."
-PLAY_SOON_OK,Tak jest!,"Yes, sir!"
+LOADING,Szykujemy poligon...,Preparing the range...
 VERSION,Wersja %s,Version %s
 VERSION_BUILD,Wersja %s (kompilacja %d),Version %s (build %d)
 BACK,Wstecz,Back
@@ -38,3 +37,19 @@ UPDATE_RETRY,Spróbuj ponownie,Try again
 UPDATE_ONLY_EXPORTED,Aktualizacje działają w zainstalowanej grze (nie w edytorze).,Updates work in the installed game (not in the editor).
 UPDATE_SEE_MENU,Nowa wersja czeka w menu głównym.,A new version is waiting in the main menu.
 INFO_MISSING,Brak pliku z opisem.,The document is missing.
+HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   Esc: pauza","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   Esc: pause"
+HINT_SHOVEL,"WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   Esc: pauza","WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   Esc: pause"
+HINT_TANK,"W, S: jazda   |   A, D: skręt   |   Lewy przycisk: ognia!   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   Left button: fire!   |   F: get out   |   V: view   |   Esc: pause"
+PROMPT_TANK,F: wsiądź do czołgu,F: get in the tank
+TOUCH_FIRE,Ognia!,Fire!
+TOUCH_SHOVEL,Łopata,Shovel
+TOUCH_RIFLE,Karabin,Rifle
+TOUCH_ENTER,Wsiądź,Get in
+TOUCH_LEAVE,Wysiądź,Get out
+TOUCH_VIEW,Widok,View
+TOUCH_MENU,Pauza,Pause
+FRAMES,%d kl./s,%d fps
+PAUSE_TITLE,"Przerwa na kawę","Coffee break"
+PAUSE_RESUME,Do roboty!,Back to work!
+PAUSE_AGAIN,Poligon od nowa,Restart the range
+PAUSE_MENU,Menu główne,Main menu

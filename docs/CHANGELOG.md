@@ -2,6 +2,11 @@
 
 ## Poprawki do 0.1.0
 
+- **Poligon! Przycisk „Graj” wreszcie działa.** Chodzisz swoim żołnierzem, strzelasz do tarcz, kopiesz okopy łopatą
+  i wchodzisz do domu, stodoły i szopy. Wroga jeszcze nie ma, więc przegrać się nie da.
+- **Czołgi do jazdy:** podejdź do średniego albo ciężkiego i wsiądź. Dowódca wygląda z włazu, gąsienice zostawiają
+  koleiny, pociski robią leje, a uparty kierowca przejedzie nawet przez ścianę domu.
+- **Trzy widoki:** z góry, zza pleców i z oczu. Sterowanie na klawiaturę z myszą i na dotyk.
 - **Nowa makieta w menu:** prawdziwi żołnierze, działo, ciężarówka, namiot i kuchnia polowa z kucharzem w czapie.
   Za rzeką stoi dom, który co drugi strzał obrywa pociskiem i **sypie się po kawałku**.
 - **Dźwięki!** W menu słychać łąkę, daleki front, działo, spadającą łuskę, kopanie i kliknięcia przycisków.

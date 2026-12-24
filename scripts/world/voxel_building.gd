@@ -304,6 +304,11 @@ func door_count() -> int:
 	return _doors.size()
 
 
+## The hinge of a door in the world, or Vector3.INF once the door is gone.
+func door_place(number: int) -> Vector3:
+	return _doors[number].global_position if _doors[number] else Vector3.INF
+
+
 ## Swings a door inwards or shuts it.
 func set_door_open(number: int, open: bool, seconds := 0.35) -> void:
 	var door := _doors[number]

@@ -49,3 +49,17 @@ Coraz więcej ludzi do logistyki, produkcji i walki u boku gracza. Mają imiona,
 - Budynki z voxeli 10 cm, teren z voxeli ok. 20–25 cm.
 - Ludzie, broń, działa i pojazdy: **low poly** (decyzja autora po porównaniu z voxelami). Referencje: `docs/references/`.
   Gotowe modele: żołnierz, karabin, pistolet maszynowy, karabin maszynowy, łopata, działo, pocisk, łuska, skrzynia.
+
+## Poligon
+
+Miejsce do sprawdzania gry bez wroga i bez przegranej (przycisk „Graj”, dopóki nie ma prawdziwej bitwy).
+
+**Ustalone z autorem:** gracz może **wsiąść do czołgu i sam nim jeździć**. Menu z dokładnymi modelami i sypiącym się
+domem działa na telefonie autora płynnie, więc dalsze budynki mogą mieć tę samą dokładność.
+
+**Przyjęte na próbę, do oceny przez autora:**
+
+- jeden gracz sam prowadzi czołg, celuje i strzela, a żołnierz stoi w tym czasie we włazie;
+- czołg powoli przebija się przez ściany i przewraca drzewa, zatrzymują go worki z piaskiem, zasieki i inne pojazdy;
+- tarcze same wstają po chwili;
+- karabin przeładowuje się po każdym strzale, amunicja na poligonie się nie kończy.
