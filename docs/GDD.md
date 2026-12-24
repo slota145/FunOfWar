@@ -24,8 +24,10 @@ Zmyślone nazwy i flagi, ale z mrugnięciem okiem: po hełmach i czołgach wiado
 prawdziwych reżimów. Humor lekki, sytuacyjny.
 
 Autor przewiduje **wybór strony** przez gracza: każda ma własny sprzęt tej samej klasy (ciężarówka, czołg średni i ciężki,
-ciężkie działo przeciwlotnicze). Nasi: oliwkowi, obłe kształty w stylu alianckim. Druga strona: szaroniebiescy,
+ciężkie działo stacjonarne). Nasi: oliwkowi, obłe kształty w stylu alianckim. Druga strona: szaroniebiescy,
 kanciaste kształty w stylu niemieckim.
+Ciężkie działa wyglądają jak przeciwlotnicze, ale strzelają do celów naziemnych. Strzelanie do samolotów dostaną
+dopiero wtedy, gdy autor zdecyduje się na lotnictwo.
 
 ## Gracz
 
