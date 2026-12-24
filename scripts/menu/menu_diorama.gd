@@ -9,36 +9,50 @@ const CYCLE := 6.0
 const SHOT_AT := 4.0
 const LOAD_AT := 2.5
 ## One throw of the digger and one trip of the porter there and back.
-const DIG := 2.2
+const DIG := SoldierRig.DIG_TIME
 const TRIP := 12.0
 const RIVER := Vector2(4.6, 8.4)
 const BRIDGE_Z := 0.0
 const GUN_AT := Vector3(0.6, 0.0, -4.0)
 const TRENCH_X := 0.8
 const STORE := Vector3(-5.4, 0.0, -1.2)
+const KITCHEN := Vector3(-4.3, 0.0, 3.4)
+const TRUCK := Vector3(-3.4, 0.0, -7.6)
+const TENT := Vector3(-9.6, 0.0, -5.6)
+const HOUSE := Vector3(15.4, 0.6, -6.4)
+## Over the soup, in the kitchen's own space.
+const POT := Vector3(0, 1.45, -0.2)
 const MAX_CASES := 8
+## The gun leaves the house alone below this share of its voxels.
+const RUIN := 0.85
 
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var _camera := Camera3D.new()
 var _sun := DirectionalLight3D.new()
-var _gun: FieldGunModel
-var _gunner: SoldierModel
-var _loader: SoldierModel
-var _digger: SoldierModel
-var _porter: SoldierModel
-var _guards: Array[SoldierModel] = []
-var _shell: MeshInstance3D
-var _load_crate: MeshInstance3D
+var _barrel: Node3D
+var _gunner: SoldierRig
+var _loader: SoldierRig
+var _digger: SoldierRig
+var _porter: SoldierRig
+var _cook: SoldierRig
+var _guards: Array[SoldierRig] = []
+var _shell: Node3D
+var _load_crate: Node3D
+var _ladle: MeshInstance3D
+var _kitchen: Node3D
 var _flash: OmniLight3D
 var _smoke: CPUParticles3D
 var _dirt: CPUParticles3D
 var _burst: CPUParticles3D
-var _case_mesh: ArrayMesh
 ## Flying or resting cases: {"node", "speed", "spin"}; speed is zero once a case lies still.
 var _cases: Array[Dictionary] = []
 var _burst_in := -1.0
+## The house on the far bank takes every other shell until it is a proper ruin.
+var _house: VoxelBuilding
+var _hits_house := false
+var _dirt_seen := 0.0
 
 
 func _ready() -> void:
@@ -80,9 +94,11 @@ func _process(delta: float) -> void:
 		if _burst_in <= 0.0:
 			_burst.restart()
 			Sounds.at(self, "explosion_big", _burst.position, -10.0)
+			if _hits_house:
+				_house.explode(_burst.position, VoxelBuilding.SHELL)
 	for i in _guards.size():
-		_guards[i].head.rotation.y = sin(_t * 0.5 + i * 2.0) * 0.6
-		_guards[i].body.position.y = 0.72 + sin(_t * 1.8 + i) * 0.008
+		_guards[i].pose_stand(_t + i * 2.3)
+	_pose_cook()
 	var sway := Vector3(sin(_t * 0.13) * 0.5, sin(_t * 0.19) * 0.15, 0)
 	_camera.look_at_from_position(Vector3(-6.2, 6.0, 9.6) + sway, Vector3(-1.2, 0.6, -1.4))
 
@@ -129,10 +145,15 @@ func _height(x: float, z: float) -> float:
 	if x > RIVER.x - 1.0 and x < RIVER.y + 1.0:
 		var depth := minf(x - (RIVER.x - 1.0), (RIVER.y + 1.0) - x)
 		return h - clampf(depth, 0.0, 1.6)
+	if absf(x - HOUSE.x) < 4.5 and absf(z - HOUSE.z) < 5.5:
+		return HOUSE.y
 	if x > RIVER.y:
 		return h + (x - RIVER.y) * 0.12
 	if Vector2(x - GUN_AT.x, z - GUN_AT.z).length() < 2.6 or absf(z - BRIDGE_Z) < 1.0:
 		return 0.0
+	for flat: Vector3 in [KITCHEN, TRUCK, TENT]:
+		if Vector2(x - flat.x, z - flat.z).length() < (4.5 if flat == TENT else 3.0):
+			return 0.0
 	if z > 1.6 and z < 9.0:
 		var off := absf(x - _trench_centre(z))
 		if off < 0.6:
@@ -190,116 +211,106 @@ func _add_scenery() -> void:
 			s.box(Vector3(3.9 + i * 1.3, 0.4, BRIDGE_Z + z), Vector3(0.11, 0.75, 0.11), wood.darkened(0.1))
 			if i in [1, 2, 3]:
 				s.box(Vector3(3.9 + i * 1.3, -1.0, BRIDGE_Z + z * 0.8), Vector3(0.22, 1.9, 0.22), wood.darkened(0.3))
-	# sandbags in front of the gun (a gap for the barrel) and by the bridge
-	for row in 3:
-		for i in 9:
-			var z := GUN_AT.z - 2.0 + i * 0.5 + (0.25 if row % 2 else 0.0)
-			if absf(z - GUN_AT.z) > 0.55 or row == 0:
-				_sandbag(s, Vector3(GUN_AT.x + 1.7, 0.12 + row * 0.21, z), PI / 2)
-		for i in 4:
-			_sandbag(s, Vector3(2.7, 0.12 + row * 0.21, -1.55 - i * 0.5 + row * 0.12), PI / 2)
-	# barbed wire and stakes on the bank
-	for i in 9:
-		var at := Vector3(3.3, 0.0, 2.0 + i * 0.85)
-		s.box(at + Vector3(0, 0.4, 0), Vector3(0.07, 0.95, 0.07), wood.darkened(0.25), Basis(Vector3.RIGHT, 0.6))
-		s.box(at + Vector3(0, 0.4, 0), Vector3(0.07, 0.95, 0.07), wood.darkened(0.25), Basis(Vector3.RIGHT, -0.6))
-	s.box(Vector3(3.3, 0.42, 5.4), Vector3(0.02, 0.02, 7.2), Color("4b4b48"))
-	s.box(Vector3(3.3, 0.68, 5.4), Vector3(0.02, 0.02, 7.2), Color("4b4b48"))
-	# the store: a tent and crates
-	var canvas := Color("8b8654")
-	var tent := STORE + Vector3(-2.2, 0, -2.2)
-	for x: float in [-1.0, 1.0]:
-		s.box(tent + Vector3(0.72 * x, 0.85, 0), Vector3(0.06, 2.25, 3.2), canvas.darkened(0.08 if x > 0 else 0.0),
-			Basis(Vector3.BACK, 0.7 * x))
-	s.box(tent + Vector3(0, 0.85, -1.5), Vector3(1.5, 1.6, 0.05), canvas.darkened(0.3), Basis.IDENTITY, 0.1)
-	for at: Vector3 in [Vector3(0, 0.2, 0), Vector3(0.05, 0.2, -0.7), Vector3(0, 0.6, -0.3), Vector3(-0.8, 0.2, -0.2)]:
-		_crate(s, STORE + at + Vector3(-0.6, 0, -0.4))
-	for i in 3:
-		_crate(s, GUN_AT + Vector3(-1.9, 0.2 + 0.4 * (i / 2), 1.25 + 0.75 * (i % 2)))
-	# the field kitchen
-	var kitchen := Vector3(-4.6, 0, 3.6)
-	s.prism(kitchen + Vector3(0, 0.35, 0), 0.42, 0.5, 0.6, 10, Color("4a4d44"))
-	s.prism(kitchen + Vector3(0, 0.9, 0), 0.44, 0.44, 0.08, 10, Color("b5652f"))
-	s.prism(kitchen + Vector3(0.55, 0.3, 0), 0.08, 0.08, 1.6, 6, Color("33362b"))
-	for i in 3:
-		s.prism(kitchen + Vector3(cos(i * 2.1) * 0.35, 0, sin(i * 2.1) * 0.35), 0.05, 0.05, 0.4, 5, Color("33362b"))
-	# the far bank and the edges: trees
-	for i in 34:
-		var at := Vector3(_rng.randf_range(11.0, 22.0), 0, _rng.randf_range(-14.0, 8.0))
-		if i > 25:
-			at = Vector3(_rng.randf_range(-14.0, 2.0), 0, _rng.randf_range(-14.0, -9.5))
-		at.y = _height(at.x, at.z) - 0.1
-		_tree(s, at, _rng.randf_range(0.8, 1.4))
 	s.attach(self)
-
-
-func _sandbag(s: LowPoly, at: Vector3, turn: float) -> void:
-	s.box(at, Vector3(0.52, 0.22, 0.3), Color("b9a273").darkened(_rng.randf_range(0.0, 0.16)),
-		Basis(Vector3.UP, turn + _rng.randf_range(-0.12, 0.12)), 0.86)
-
-
-func _crate(s: LowPoly, at: Vector3) -> void:
-	s.box(at, Vector3(0.7, 0.36, 0.42), Color("7b7343"))
-	for x: float in [-0.24, 0.24]:
-		s.box(at + Vector3(x, 0, 0), Vector3(0.07, 0.39, 0.45), Color("5f5733"))
-
-
-func _tree(s: LowPoly, at: Vector3, size: float) -> void:
-	var green := Color("56703a").lerp(Color("7d7f3e"), _rng.randf())
-	s.prism(at, 0.16 * size, 0.12 * size, 1.0 * size, 6, Color("5d4430"))
+	for z: float in [-1.42, 1.42]:
+		_place("sandbags_straight", GUN_AT + Vector3(1.75, 0, z), PI / 2)
+	_place("sandbags_straight", Vector3(2.8, 0, -2.0), PI / 2)
+	for i in 4:
+		var at := Vector3(3.2, 0, 2.6 + i * 2.0)
+		at.y = _height(at.x, at.z)
+		_place("barbed_wire", at, PI / 2)
+	for at: Vector3 in [Vector3(-0.6, 0, -0.4), Vector3(-0.55, 0, -1.0), Vector3(-0.6, 0.34, -0.7), Vector3(-1.5, 0, -0.6)]:
+		_place("ammo_crate", STORE + at, _rng.randf_range(-0.12, 0.12))
 	for i in 3:
-		s.prism(at + Vector3(0, (0.8 + i * 0.75) * size, 0), (1.05 - i * 0.25) * size, 0.12 * size * (2 - i),
-			1.05 * size, 7, green.lightened(i * 0.05), Basis(Vector3.UP, i * 0.7))
+		_place("ammo_crate", GUN_AT + Vector3(-1.9, 0.34 * (i / 2), 1.2 + 0.55 * (i % 2)), 0.1 * i)
+	_place("big_tent", TENT, 0.5)
+	for part: String in ["truck", "truck_cover"]:
+		_place(part, TRUCK, -2.1)
+	_kitchen = _place("field_kitchen", KITCHEN, -2.0)
+	var bones: Skeleton3D = _kitchen.find_children("*", "Skeleton3D")[0]
+	bones.set_bone_pose_rotation(bones.find_bone("lid"), Quaternion(Vector3.RIGHT, 1.7))
+	_house = VoxelBuilding.create("house")
+	_house.rotation.y = PI / 2
+	add_child(_house)
+	_house.position = HOUSE
+	_house.part_landed.connect(_on_part_landed)
+	_add_trees()
 
 
-func _soldier(at: Vector3, look_at_point: Vector3) -> SoldierModel:
-	var soldier := SoldierModel.new()
+func _place(model: String, at: Vector3, turn: float) -> Node3D:
+	var node := SoldierRig.load_model(model, self)
+	node.position = at
+	node.rotation.y = turn
+	return node
+
+
+## Trees on the far bank and behind the camp: one draw call per kind.
+func _add_trees() -> void:
+	var kinds := {"tree_spruce": [] as Array[Transform3D], "tree_birch": [] as Array[Transform3D],
+		"tree_oak": [] as Array[Transform3D]}
+	for i in 40:
+		var at := Vector3(_rng.randf_range(10.5, 22.0), 0, _rng.randf_range(-14.0, 9.0))
+		if i > 29:
+			at = Vector3(_rng.randf_range(-14.0, 2.5), 0, _rng.randf_range(-14.5, -11.0))
+		var clear := Vector2(at.x - HOUSE.x, at.z - HOUSE.z)
+		if absf(clear.x) < 6.0 and absf(clear.y) < 7.0:
+			continue
+		at.y = _height(at.x, at.z) - 0.1
+		var kind: String = ["tree_spruce", "tree_spruce", "tree_birch", "tree_spruce", "tree_oak"][i % 5]
+		kinds[kind].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(
+			Vector3.ONE * _rng.randf_range(0.5, 0.8)), at))
+	for kind: String in kinds:
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = _mesh_of(kind)
+		many.instance_count = kinds[kind].size()
+		for i in many.instance_count:
+			many.set_instance_transform(i, kinds[kind][i])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		node.material_override = LowPoly.material()
+		add_child(node)
+
+
+static func _mesh_of(model: String) -> Mesh:
+	var scene: Node = (load("res://assets/models/%s.glb" % model) as PackedScene).instantiate()
+	var mesh := (scene.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).mesh
+	scene.free()
+	return mesh
+
+
+func _soldier(body: String, at: Vector3, look_at_point: Vector3) -> SoldierRig:
+	var soldier := SoldierRig.new(body)
 	add_child(soldier)
 	soldier.position = at
-	soldier.rotation.y = atan2(at.x - look_at_point.x, at.z - look_at_point.z)
+	soldier.rotation.y = _towards(at, look_at_point)
 	return soldier
 
 
+## The turn of someone at [param at] who looks at [param point].
+static func _towards(at: Vector3, point: Vector3) -> float:
+	return atan2(at.x - point.x, at.z - point.z)
+
+
 func _add_people() -> void:
-	_gun = FieldGunModel.new()
-	add_child(_gun)
-	_gun.position = GUN_AT
-	_gun.rotation.y = -PI / 2
-	_gunner = _soldier(GUN_AT + Vector3(-0.45, 0, -0.62), GUN_AT + Vector3(9, 0, -0.62))
-	_loader = _soldier(GUN_AT + Vector3(-1.0, 0, 0.75), GUN_AT + Vector3(-0.4, 0, 0))
-	var shell := LowPoly.new()
-	shell.prism(Vector3(0, 0, 0.2), 0.055, 0.055, 0.4, 7, Color("c99a3c"), Basis(Vector3.RIGHT, -PI / 2))
-	shell.prism(Vector3(0, 0, -0.2), 0.05, 0.0, 0.2, 7, Color("4c5233"), Basis(Vector3.RIGHT, -PI / 2))
-	_shell = shell.attach(_loader.body, Vector3(0, 0.3, -0.48))
-	_shell.rotation.y = PI / 2
-
-	_digger = _soldier(Vector3(_trench_centre(4.4), -1.0, 4.4), Vector3(_trench_centre(4.4), 0, 8.0))
-	var shovel := LowPoly.new()
-	shovel.box(Vector3(0, 0, -0.2), Vector3(0.05, 0.05, 1.2), Color("8a6a43"))
-	shovel.box(Vector3(0, -0.02, -0.92), Vector3(0.26, 0.04, 0.32), Color("6d7070"))
-	shovel.attach(_digger.body, Vector3(0, 0.18, -0.35)).rotation.x = -0.5
-
-	_porter = _soldier(STORE, GUN_AT)
-	var crate := LowPoly.new()
-	_crate(crate, Vector3.ZERO)
-	_load_crate = crate.attach(_porter.body, Vector3(0, 0.22, -0.46))
-
-	for post: Array in [[Vector3(2.0, 0, -1.9), Vector3(12, 0, -1.0)], [Vector3(_trench_centre(2.6), -0.6, 2.6), Vector3(12, 0, 3)],
-			[Vector3(_trench_centre(7.4), -0.6, 7.4), Vector3(12, 0, 7)]]:
-		var guard := _soldier(post[0], post[1])
-		guard.arm_r.rotation = Vector3(1.0, 0, -0.35)
-		guard.arm_l.rotation = Vector3(1.35, 0, 0.45)
-		var rifle := LowPoly.new()
-		rifle.box(Vector3(0, 0, 0.12), Vector3(0.06, 0.1, 0.6), Color("7a5230"))
-		rifle.box(Vector3(0, 0.03, -0.45), Vector3(0.035, 0.035, 0.7), Color("33362b"))
-		rifle.attach(guard.body, Vector3(0.1, 0.34, -0.45))
-		_guards.append(guard)
-	# the cook, stirring the soup
-	var cook := _soldier(Vector3(-5.5, 0, 3.6), Vector3(-4.6, 0, 3.6))
-	cook.position.y = _height(-5.5, 3.6)
-	cook.arm_r.rotation.x = 1.2
-	cook.arm_l.rotation.x = 0.4
-	_guards.append(cook)
+	_place("gun_carriage", GUN_AT, -PI / 2)
+	_barrel = _place("gun_barrel", GUN_AT + Vector3(0, 0.88, 0), -PI / 2)
+	_gunner = _soldier("soldier", GUN_AT + Vector3(-0.65, 0, -0.52), GUN_AT + Vector3(9, 0, -0.52))
+	_loader = _soldier("carrier", GUN_AT + Vector3(-0.85, 0, 0.62), GUN_AT)
+	_shell = _place("shell", GUN_AT, -PI / 2)
+	_digger = _soldier("engineer", Vector3(_trench_centre(4.4), -1.0, 4.4), Vector3(_trench_centre(4.4), 0, 8.0))
+	_porter = _soldier("mechanic", STORE, GUN_AT)
+	_load_crate = SoldierRig.load_model("ammo_crate", _porter.skeleton)
+	for post: Array in [["soldier", Vector3(2.0, 0, -1.9), Vector3(12, 0, -1.0)],
+			["machine_gunner", Vector3(_trench_centre(2.6), -0.6, 2.6), Vector3(12, 0, 3)],
+			["medic", Vector3(_trench_centre(7.4), -0.6, 7.4), Vector3(12, 0, 7)]]:
+		_guards.append(_soldier(post[0], post[1], post[2]))
+	_guards[1].take("machine_gun")
+	_cook = _soldier("cook", _kitchen.to_global(Vector3(-0.3, 0, -1.0)), _kitchen.to_global(POT))
+	var ladle := LowPoly.new()
+	ladle.prism(Vector3(0, -0.45, 0), 0.018, 0.018, 0.6, 5, Color("8a6a43"))
+	ladle.prism(Vector3(0, -0.52, 0), 0.05, 0.07, 0.08, 7, Color("7d8080"))
+	_ladle = ladle.attach(self)
 
 
 func _particles(amount: int, life: float, size: float, color: Color, one_shot: bool,
@@ -361,36 +372,28 @@ func _add_effects() -> void:
 	_dirt.initial_velocity_min = 3.0
 	_dirt.initial_velocity_max = 4.2
 	_dirt.gravity = Vector3(0, -9.8, 0)
-	var steam := _particles(14, 3.0, 0.2, Color(1, 1, 1, 0.45), false, Vector3(-4.05, 2.0, 3.6))
+	var steam := _particles(14, 3.0, 0.2, Color(1, 1, 1, 0.45), false, _kitchen.to_global(POT - Vector3(0, 0.2, 0)))
 	steam.direction = Vector3.UP
 	steam.spread = 12.0
 	steam.initial_velocity_min = 0.4
 	steam.initial_velocity_max = 0.8
 	steam.gravity = Vector3(0.15, 0.1, 0)
-	var case_shape := LowPoly.new()
-	case_shape.prism(Vector3(0, -0.2, 0), 0.06, 0.05, 0.4, 7, Color("d9a944"))
-	_case_mesh = case_shape.commit()
 
 
 # --- the show ---
 
 func _fire() -> void:
 	Sounds.at(self, "cannon_shot", GUN_AT, -5.0)
-	_flash.position = _gun.muzzle()
+	var muzzle := _barrel.to_global(Vector3(0, 0, -2.3))
+	_flash.position = muzzle
 	_flash.light_energy = 8.0
-	_smoke.position = _gun.muzzle()
+	_smoke.position = muzzle
 	_smoke.restart()
-	var target := Vector3(_rng.randf_range(12.0, 15.0), 0, _rng.randf_range(-9.0, -3.0))
-	target.y = _height(target.x, target.z)
-	_burst.position = target
+	_burst.position = _pick_target(muzzle)
 	_burst_in = 0.35
 	if _cases.size() >= MAX_CASES:
 		(_cases.pop_front()["node"] as Node3D).queue_free()
-	var node := MeshInstance3D.new()
-	node.mesh = _case_mesh
-	add_child(node)
-	node.position = _gun.breech()
-	node.rotation.z = PI / 2
+	var node := _place("shell_case", _barrel.to_global(Vector3(0, 0, 0.35)), -PI / 2)
 	_cases.append({"node": node, "spin": _rng.randf_range(6.0, 11.0),
 		"speed": Vector3(_rng.randf_range(-2.6, -1.7), _rng.randf_range(1.8, 2.6), _rng.randf_range(-0.9, 0.1))})
 
@@ -408,6 +411,24 @@ static func _passed(before: float, now: float, period: float, moment: float) -> 
 	return floorf((now - moment) / period) > floorf((before - moment) / period)
 
 
+func _pick_target(muzzle: Vector3) -> Vector3:
+	_hits_house = not _hits_house and _house.integrity() > RUIN
+	if _hits_house:
+		var aim := HOUSE + Vector3(0, _rng.randf_range(0.8, 5.5), _rng.randf_range(-4.0, 4.0))
+		var found := _house.raycast(muzzle, aim)
+		if not found.is_empty():
+			return found["position"]
+		_hits_house = false
+	var ground := Vector3(_rng.randf_range(10.5, 12.0), 0, _rng.randf_range(-11.0, -2.0))
+	ground.y = _height(ground.x, ground.z)
+	return ground
+
+
+func _on_part_landed(point: Vector3, voxels: int) -> void:
+	if voxels > 60:
+		Sounds.at(self, "wall_collapse", point, -9.0)
+
+
 func _move_cases(delta: float) -> void:
 	for case in _cases:
 		var speed: Vector3 = case["speed"]
@@ -416,7 +437,7 @@ func _move_cases(delta: float) -> void:
 		var node: Node3D = case["node"]
 		speed.y -= 9.8 * delta
 		node.position += speed * delta
-		node.rotate_z(float(case["spin"]) * delta)
+		node.rotate_object_local(Vector3.RIGHT, float(case["spin"]) * delta)
 		var ground := _height(node.position.x, node.position.z) + 0.06
 		if node.position.y < ground and speed.y < 0.0:
 			node.position.y = ground
@@ -427,80 +448,74 @@ func _move_cases(delta: float) -> void:
 			case["spin"] = float(case["spin"]) * 0.5
 			if speed.y < 0.5:
 				speed = Vector3.ZERO
-				node.rotation = Vector3(0, node.rotation.y + _rng.randf() * PI, PI / 2)
+				node.rotation = Vector3(0, _rng.randf() * TAU, 0)
 		case["speed"] = speed
 
 
 func _pose_crew(now: float) -> void:
 	# the barrel jumps back at once and slides home slowly
 	var since := now - SHOT_AT
-	_gun.barrel.position.z = 0.0 if since < 0.0 else 0.45 * maxf(0.0, 1.0 - since / 0.7)
-	_gunner.body.rotation.x = -0.35
-	_gunner.reach(1.3)
-	_gunner.arm_r.rotation.x = 1.3 + (0.35 if absf(since) < 0.15 else 0.0)
+	var recoil := 0.0 if since < 0.0 else 0.4 * maxf(0.0, 1.0 - since / 0.7)
+	_barrel.position = GUN_AT + Vector3(-recoil, 0.88, 0)
+	# the gunner turns the aiming wheel and pulls the trigger
+	var wheel := _gunner.to_local(GUN_AT + Vector3(-0.17, 0.80, -0.265))
+	var round_it := Vector3(0, sin(_t * 5.0), cos(_t * 5.0)) * (0.07 if now < 3.0 else 0.0)
+	var pull := Vector3(0, 0, 0.12 if absf(since) < 0.15 else 0.0)
+	_gunner.pose_work(0.42, 0.0, Vector3(-0.10, 0.86, -0.42), wheel + round_it + pull)
 	# the loader: turns to the crates, bends, brings the shell, pushes it in, covers his ears
-	var to_gun := atan2(-0.6, 0.75)
-	var to_crates := PI / 2 + 0.7
-	var bend := 0.0
-	var arms := 0.3
-	var turn := to_gun
-	if now < 0.8:
-		turn = lerp_angle(to_gun, to_crates, smoothstep(0.0, 0.8, now))
-	elif now < 1.8:
-		turn = to_crates
-		bend = sin((now - 0.8) * PI) * 0.9
-		arms = 1.1
-	elif now < 2.6:
-		turn = lerp_angle(to_crates, to_gun, smoothstep(1.8, 2.6, now))
-		arms = 1.1
-	elif now < 3.2:
-		bend = sin((now - 2.6) / 0.6 * PI) * 0.35
-		arms = 1.4
-	elif now < 4.6:
-		arms = lerpf(1.4, 2.75, smoothstep(3.2, 3.6, now))
-		bend = 0.2
-	_loader.rotation.y = turn
-	_loader.body.rotation.x = -bend
-	_loader.reach(arms)
-	_shell.visible = now > 1.3 and now < 2.9
+	var crates := _towards(_loader.position, GUN_AT + Vector3(-1.9, 0, 1.2))
+	var gun := _towards(_loader.position, GUN_AT + Vector3(-0.35, 0, 0))
+	var to_crates := smoothstep(0.0, 0.7, now) * (1.0 - smoothstep(1.8, 2.4, now))
+	var bend := smoothstep(0.6, 1.2, now) * (1.0 - smoothstep(1.3, 1.8, now)) * 0.9
+	var push := smoothstep(LOAD_AT, LOAD_AT + 0.5, now) * (1.0 - smoothstep(3.1, 3.4, now))
+	var ears := smoothstep(3.2, 3.6, now) * (1.0 - smoothstep(4.6, 5.0, now))
+	_loader.rotation.y = lerp_angle(gun, crates, to_crates)
+	var held := _loader.to_global(Vector3(0, 1.0 - bend * 0.45, -0.40 - bend * 0.12))
+	_shell.position = held.lerp(GUN_AT + Vector3(-0.18, 0.88, 0), push)
+	_shell.visible = now > 1.25 and now < LOAD_AT + 0.5
+	var hands: Array[Vector3] = []
+	for x: float in [-1.0, 1.0]:
+		var at := _loader.to_local(_shell.position + Vector3(-0.12, -0.03, 0)) + Vector3(0.05 * x, 0, 0)
+		if not _shell.visible:
+			at = Vector3(0.22 * x, 0.95 - bend * 0.4, -0.36)
+		hands.append(at.lerp(Vector3(0.25 * x, 1.47, -0.03), ears))
+	_loader.pose_work(bend + push * 0.45 + ears * 0.12, 0.0, hands[0], hands[1])
 
 
 func _pose_digger() -> void:
-	# dig down, heave up, throw over the parapet
-	var p := fmod(_t, DIG) / DIG
-	var bend := 0.0
-	var turn := 0.0
-	if p < 0.45:
-		bend = sin(p / 0.45 * PI * 0.5) * 0.85
-	elif p < 0.65:
-		var k := smoothstep(0.45, 0.65, p)
-		bend = lerpf(0.85, -0.1, k)
-		turn = k * 0.9
-	else:
-		turn = 0.9 * (1.0 - smoothstep(0.75, 1.0, p))
-	_digger.body.rotation = Vector3(-bend, turn, 0)
-	_digger.reach(0.95)
-	if p >= 0.6 and not _dirt.emitting and p < 0.65:
-		_dirt.position = _digger.position + Vector3(0.4, 1.3, 0.6)
+	_digger.pose_dig(_t)
+	# the soil leaves the blade halfway through the swing
+	if _passed(_dirt_seen, _t, DIG, DIG * 0.62):
+		_dirt.position = _digger.to_global(Vector3(-0.6, 1.3, -0.5))
 		_dirt.restart()
+	_dirt_seen = _t
 
 
 func _pose_porter() -> void:
 	# to the gun with a crate, back with empty hands
-	var from := STORE + Vector3(0.3, 0, 0.2)
-	var to := GUN_AT + Vector3(-2.7, 0, 1.5)
+	var from := STORE + Vector3(0.4, 0, 0.3)
+	var to := GUN_AT + Vector3(-2.8, 0, 1.5)
 	var p := fmod(_t, TRIP) / (TRIP * 0.5)
 	var loaded := p < 1.0
 	var k := clampf((p if loaded else p - 1.0) * 1.15 - 0.075, 0.0, 1.0)
 	var at := from.lerp(to, k) if loaded else to.lerp(from, k)
 	at.y = _height(at.x, at.z)
-	_porter.position.x = at.x
-	_porter.position.z = at.z
-	_porter.position.y = at.y
-	var way := (to - from) if loaded else (from - to)
-	_porter.rotation.y = lerp_angle(_porter.rotation.y, atan2(-way.x, -way.z), 0.15)
-	var moving := k > 0.0 and k < 1.0
-	_porter.stride(_t * 8.0, 0.55 if moving else 0.0, not loaded)
-	if loaded:
-		_porter.reach(1.05)
+	_porter.position = at
+	_porter.rotation.y = lerp_angle(_porter.rotation.y, _towards(from, to) if loaded else _towards(to, from), 0.15)
+	var walking := k > 0.0 and k < 1.0
 	_load_crate.visible = loaded
+	if loaded:
+		_porter.pose_carry(_t, _load_crate, walking)
+	elif walking:
+		_porter.pose_stroll(_t)
+	else:
+		_porter.pose_work(0.5, 0.0, Vector3(-0.3, 0.7, -0.4), Vector3(0.3, 0.7, -0.4))
+
+
+## The cook stirs the soup.
+func _pose_cook() -> void:
+	var pot := _kitchen.to_global(POT) + Vector3(cos(_t * 2.4), 0, sin(_t * 2.4)) * 0.09
+	_ladle.position = pot
+	_ladle.rotation = Vector3(0.12 * sin(_t * 2.4), 0, 0.12 * cos(_t * 2.4))
+	var hand := _cook.to_local(pot)
+	_cook.pose_work(0.18, 0.0, Vector3(-0.24, 0.95, -0.24), hand)

@@ -1,6 +1,7 @@
 class_name SoldierRig
 extends Node3D
-## A low-poly soldier from tools/blender/soldier.py or soldiers.py with his rifle or shovel, facing -Z. Poses are computed from time:
+## A low-poly soldier from tools/blender/soldier.py or soldiers.py with his rifle or shovel, facing -Z.
+## Poses are computed from time:
 ## the tool moves, and the hands and feet follow it (two-bone reach), so the grip never slips.
 
 ## Bone lengths; the reach goes to the palm, not to the wrist.
@@ -30,6 +31,12 @@ func _init(body := "soldier") -> void:
 	shovel.hide()
 
 
+## Swaps the rifle for another gun from assets/models; all of them have the origin at the grip.
+func take(gun: String) -> void:
+	rifle.queue_free()
+	rifle = load_model(gun, skeleton)
+
+
 ## A model from assets/models with the shared vertex-colour material.
 static func load_model(file: String, parent: Node) -> Node3D:
 	var model: Node3D = (load("res://assets/models/%s.glb" % file) as PackedScene).instantiate()
@@ -51,18 +58,45 @@ func pose_stand(t: float) -> void:
 
 func pose_walk(t: float) -> void:
 	_reset(rifle)
-	var p := TAU * t / WALK_TIME
-	skeleton.set_bone_pose_position(_bones["hips"], Vector3(0, 0.685 + 0.022 * cos(p * 2.0), 0))
-	_turn("hips", Vector3(-0.05, sin(p) * 0.10, cos(p) * 0.03))
-	_turn("chest", Vector3(-0.05, -sin(p) * 0.18, 0))
-	_turn("head", Vector3(0.08, sin(p) * 0.08, 0))
-	for side: String in ["l", "r"]:
-		var q := p if side == "l" else p + PI
-		var bend := 0.12 + 0.85 * pow(maxf(0.0, cos(q)), 1.5)
-		_turn("thigh_" + side, Vector3(0.52 * sin(q) + 0.12, 0, 0))
-		_turn("shin_" + side, Vector3(-bend, 0, 0))
-		_turn("foot_" + side, Vector3(bend - 0.42 * sin(q) - 0.12 + 0.1 * cos(q), 0, 0))
+	_stride(t)
 	_carry_rifle()
+
+
+## Walks or stands with [param load_carried] (a child of the skeleton, about 0.8 m wide) held in both hands.
+func pose_carry(t: float, load_carried: Node3D, walking: bool) -> void:
+	_reset(null)
+	if walking:
+		_stride(t)
+	else:
+		_plant(0.02, 0.05)
+	_turn("chest", Vector3(0.08, 0, 0))
+	var bob := skeleton.get_bone_global_pose(_bones["hips"]).origin.y
+	load_carried.position = Vector3(0, bob + 0.10, -0.50)
+	for side: String in ["l", "r"]:
+		var x := -1.0 if side == "l" else 1.0
+		_reach(side, load_carried.position + Vector3(0.37 * x, 0.06, 0.04), Vector3(x, -0.6, 0.6))
+
+
+## Walks with empty hands swinging.
+func pose_stroll(t: float) -> void:
+	_reset(null)
+	_stride(t)
+	var p := TAU * t / WALK_TIME
+	for side: String in ["l", "r"]:
+		var swing := -sin(p) if side == "l" else sin(p)
+		_turn("arm_" + side, Vector3(swing * 0.45, 0, 0.16 if side == "r" else -0.16))
+		_turn("forearm_" + side, Vector3(0.25 + swing * 0.15, 0, 0))
+
+
+## Works with both hands at the given points (in the soldier's own space), the body bent and turned.
+func pose_work(bend: float, yaw: float, left: Vector3, right: Vector3) -> void:
+	_reset(null)
+	_turn("hips", Vector3(-bend * 0.45, yaw * 0.3, 0))
+	_turn("chest", Vector3(-bend * 0.75, yaw * 0.5, 0))
+	_turn("head", Vector3(bend * 0.35, yaw * 0.2, 0))
+	_plant(0.03 + bend * 0.16, 0.10, bend * 0.10)
+	_reach("l", left, Vector3(-1, -0.6, 0.3))
+	_reach("r", right, Vector3(1, -0.6, 0.3))
 
 
 func pose_shoot(t: float) -> void:
@@ -111,6 +145,20 @@ func pose_dig(t: float) -> void:
 
 
 # --- joints ---
+
+func _stride(t: float) -> void:
+	var p := TAU * t / WALK_TIME
+	skeleton.set_bone_pose_position(_bones["hips"], Vector3(0, 0.685 + 0.022 * cos(p * 2.0), 0))
+	_turn("hips", Vector3(-0.05, sin(p) * 0.10, cos(p) * 0.03))
+	_turn("chest", Vector3(-0.05, -sin(p) * 0.18, 0))
+	_turn("head", Vector3(0.08, sin(p) * 0.08, 0))
+	for side: String in ["l", "r"]:
+		var q := p if side == "l" else p + PI
+		var bend := 0.12 + 0.85 * pow(maxf(0.0, cos(q)), 1.5)
+		_turn("thigh_" + side, Vector3(0.52 * sin(q) + 0.12, 0, 0))
+		_turn("shin_" + side, Vector3(-bend, 0, 0))
+		_turn("foot_" + side, Vector3(bend - 0.42 * sin(q) - 0.12 + 0.1 * cos(q), 0, 0))
+
 
 func _reset(tool_shown: Node3D) -> void:
 	skeleton.reset_bone_poses()

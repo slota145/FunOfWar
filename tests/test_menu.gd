@@ -83,3 +83,5 @@ func _check_diorama() -> void:
 	check(diorama._cases.size() == diorama.MAX_CASES, "old cases are cleaned up (%d)" % diorama._cases.size())
 	var first: Dictionary = diorama._cases[0]
 	check(first["speed"] == Vector3.ZERO and absf(first["node"].position.y) < 0.5, "cases land and lie still")
+	diorama._house.flush()
+	check(diorama._house.integrity() < 1.0, "shells break the house (%.2f left)" % diorama._house.integrity())
