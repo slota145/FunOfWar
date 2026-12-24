@@ -89,10 +89,16 @@ func dig(at: Vector3, radius: float, deepest := DEEPEST - 1) -> int:
 	return dug
 
 
+## Raises or lowers one column by so many voxels at once (for places that are dug before the game starts).
+func shift(x: float, z: float, by: int) -> void:
+	_change(_index(x, z), by, SOIL)
+
+
 ## Throws up to [param count] voxels of soil on a heap, the lowest columns first.
+## Holes stay open.
 func pile(at: Vector3, radius: float, count: int) -> void:
 	var free: Array = _disc(at, radius)
-	free = free.filter(func(i: int) -> bool: return _tops[i] - _first[i] < HIGHEST - 1)
+	free = free.filter(func(i: int) -> bool: return _tops[i] >= _first[i] and _tops[i] - _first[i] < HIGHEST - 1)
 	free.sort_custom(func(a: int, b: int) -> bool: return _tops[a] < _tops[b])
 	for i: int in free.slice(0, count):
 		_change(i, 1, SOIL)

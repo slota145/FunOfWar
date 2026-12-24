@@ -5,6 +5,8 @@ extends Control
 ## or looks around (other views). Fingers are followed here, because Godot's buttons only know the first one.
 
 signal pressed(what: String)
+## Drawing on the ground: "down", "move" or "up" at a place on the screen.
+signal drawn(phase: String, place: Vector2)
 
 const STICK_SIZE := 90.0
 const LOOK_BY_MOUSE := 0.0028
@@ -24,10 +26,11 @@ const BUTTONS: Array[Array] = [
 	["wire", "PLAN_WIRE", Vector2(255, 110), 66.0, "choose"],
 	["trench", "PLAN_TRENCH", Vector2(405, 110), 66.0, "choose"],
 	["remove", "TOUCH_REMOVE", Vector2(255, 250), 56.0, "choose"],
-	["cancel", "TOUCH_CANCEL", Vector2(105, 255), 56.0, "choose place"],
-	["put", "TOUCH_PUT", Vector2(105, 120), 74.0, "place"],
-	["turn", "TOUCH_TURN", Vector2(255, 78), 52.0, "place"],
-	["view", "TOUCH_VIEW", Vector2(60, -60), 46.0, ""],
+	["cancel", "TOUCH_BACK", Vector2(105, 270), 56.0, "choose draw"],
+	["accept", "TOUCH_ACCEPT", Vector2(105, 120), 74.0, "draw"],
+	["undo", "TOUCH_UNDO", Vector2(255, 78), 52.0, "draw"],
+	["turn", "TOUCH_TURN", Vector2(375, 72), 52.0, "draw"],
+	["view", "TOUCH_VIEW", Vector2(60, -60), 46.0, "play"],
 	["menu", "TOUCH_MENU", Vector2(170, -60), 46.0, ""],
 ]
 
@@ -37,9 +40,12 @@ var move := Vector2.ZERO
 var trigger := false
 ## The button for work is held down.
 var using := false
-## "play", "choose" (what to build) or "place" (where).
+## "play", "choose" (what to build) or "draw" (where).
 var mode := "play"
 var can_remove := false
+## There are ghosts to accept or take back, and one of them has a front.
+var has_ghosts := false
+var can_turn := false
 ## Radians to turn the view by since the last take_look().
 var _look := Vector2.ZERO
 ## Where the player aims on the screen; without a finger there it is Vector2.INF.
@@ -139,13 +145,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
 		if click.button_index == MOUSE_BUTTON_LEFT:
 			_aim_finger = 0 if click.pressed and mode == "play" else -1  # only clicks that no panel took
-			if click.pressed and mode == "place":
-				pressed.emit("put")
+			if mode == "draw":
+				drawn.emit("down" if click.pressed else "up", click.position)
 		elif click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and mode != "play":
 			pressed.emit("cancel")
 		elif click.pressed and click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			pressed.emit("closer" if click.button_index == MOUSE_BUTTON_WHEEL_UP else "farther")
 	elif event is InputEventMouseMotion:
+		if mode == "draw" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			drawn.emit("move", (event as InputEventMouseMotion).position)
 		if not touch and not from_above:
 			_look += (event as InputEventMouseMotion).screen_relative * LOOK_BY_MOUSE
 	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
@@ -167,6 +175,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("remove")
 			KEY_R:
 				pressed.emit("turn")
+			KEY_Z, KEY_BACKSPACE:
+				pressed.emit("undo")
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				pressed.emit("accept")
 			KEY_B:
 				pressed.emit("build" if mode == "play" else "cancel")
 			KEY_H:
@@ -189,6 +201,8 @@ func _on_touch(event: InputEvent) -> void:
 				_stick_from = _stick_now - (_stick_now - _stick_from).limit_length(STICK_SIZE * 1.3)
 		elif drag.index == _aim_finger and from_above:
 			aim_at = drag.position
+			if mode == "draw":
+				drawn.emit("move", drag.position)
 		elif drag.index == _aim_finger or _held.get(drag.index, "") == "fire":
 			_look += drag.relative * LOOK_BY_TOUCH  # one can aim with the finger that shoots
 		return
@@ -198,6 +212,8 @@ func _on_touch(event: InputEvent) -> void:
 		if tap.index == _stick_finger:
 			_stick_finger = -1
 		if tap.index == _aim_finger:
+			if mode == "draw":
+				drawn.emit("up", tap.position)
 			_aim_finger = -1
 			aim_at = Vector2.INF
 		return
@@ -207,7 +223,10 @@ func _on_touch(event: InputEvent) -> void:
 			if button[0] != "fire":
 				pressed.emit(button[0])
 			return
-	if _stick_finger < 0 and tap.position.x < size.x * 0.38 and tap.position.y > size.y * 0.30:
+	var for_stick := tap.position.x < size.x * 0.38 and tap.position.y > size.y * 0.30
+	if mode == "draw":  # nearly the whole screen is for drawing
+		for_stick = tap.position.distance_to(_stick_home()) < STICK_SIZE * 1.5
+	if _stick_finger < 0 and for_stick:
 		_stick_finger = tap.index
 		_stick_from = tap.position
 		_stick_now = tap.position
@@ -215,6 +234,8 @@ func _on_touch(event: InputEvent) -> void:
 		_aim_finger = tap.index
 		if from_above:
 			aim_at = tap.position
+		if mode == "draw":
+			drawn.emit("down", tap.position)
 
 
 func _shown(button: String) -> bool:
@@ -226,9 +247,17 @@ func _shown(button: String) -> bool:
 			return can_use
 		"remove":
 			return can_remove
+		"accept", "undo":
+			return has_ghosts
+		"turn":
+			return can_turn
 		"tool", "build", "order":
 			return has_tools
 	return true
+
+
+func _stick_home() -> Vector2:
+	return Vector2(insets.x + 150.0, size.y - insets.w - 150.0)
 
 
 func _place(button: Array) -> Vector2:
@@ -252,7 +281,7 @@ func _draw() -> void:
 
 
 func _draw_touch() -> void:
-	var from := _stick_from if _stick_finger >= 0 else Vector2(insets.x + 150.0, size.y - insets.w - 150.0)
+	var from := _stick_from if _stick_finger >= 0 else _stick_home()
 	var now := (_stick_now - _stick_from).limit_length(STICK_SIZE) if _stick_finger >= 0 else Vector2.ZERO
 	draw_circle(from, STICK_SIZE, Color(GREEN, 0.40), true, -1.0, true)
 	draw_arc(from, STICK_SIZE, 0, TAU, 48, Color(CREAM, 0.45), 3.0, true)
@@ -270,6 +299,8 @@ func _draw_touch() -> void:
 			words = tr(use_text)
 		elif button[0] == "tool":
 			words = tr(tool_text)
+		elif button[0] == "cancel" and has_ghosts:
+			words = tr("TOUCH_CANCEL")
 		var letters := 22
 		while letters > 13 and _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > radius * 1.75:
 			letters -= 1

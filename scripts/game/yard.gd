@@ -11,7 +11,8 @@ const NAMES := {"wood": "ITEM_WOOD", "bags": "ITEM_BAGS"}
 const CHOPS := 6
 const LOGS := 3
 const SCOOPS := 3
-## What can be planned. "need": pieces of "item"; "strokes": of work for each piece; "half": of its size.
+## What can be planned. "need": pieces of "item"; "strokes": of work for each piece; "half": of its usual size.
+## Long lines are made of such pieces, each a little stretched or shortened.
 const PLANS := {
 	"sandbags": {"name": "PLAN_SANDBAGS", "item": "bags", "need": 4, "strokes": 3, "toil": "pat", "model": "sandbags_straight",
 		"solid": "prop", "half": Vector3(1.0, 0.5, 0.23)},
@@ -28,6 +29,9 @@ class Plan:
 	var kind := ""
 	var at := Vector3.ZERO
 	var yaw := 0.0
+	var half := Vector3.ONE
+	## The entry of Yard.lines that it is a part of, or {}.
+	var line := {}
 	var got := 0
 	var strokes := 0
 	var node: Node3D
@@ -43,7 +47,6 @@ class Plan:
 
 	func far(point: Vector3) -> float:
 		var p := to_own(point)
-		var half: Vector3 = data()["half"]
 		return Vector2(maxf(absf(p.x) - half.x, 0.0), maxf(absf(p.z) - half.z, 0.0)).length()
 
 	func lacks() -> int:
@@ -57,6 +60,8 @@ class Plan:
 var field: Battlefield
 var stock := {"wood": 0, "bags": 0}
 var plans: Array[Plan] = []
+## Fortifications as they were drawn, planned or finished: {"kind", "a", "b", "front": direction}.
+var lines: Array[Dictionary] = []
 ## Things on the ground: {"kind", "node", "at"}.
 var loose: Array[Dictionary] = []
 var pile_at := {}
@@ -79,7 +84,7 @@ func place(wood: Vector3, bags: Vector3, sand: Vector3) -> void:
 		var node := Node3D.new()
 		pile_at[kind] = wood if kind == "wood" else bags
 		_piles[kind] = field.add_solid("prop", node, pile_at[kind], 0.0, Vector3(1.0, 0.45, 0.6))
-		_signs[kind] = _sign(node, Vector3(0, 1.45, 0))
+		_signs[kind] = make_sign(node, Vector3(0, 1.45, 0))
 		for i in 15:
 			var item := make_item(kind)
 			@warning_ignore("integer_division")
@@ -92,7 +97,7 @@ func place(wood: Vector3, bags: Vector3, sand: Vector3) -> void:
 				item.rotation.y = PI / 2 if spot == 4 else 0.0
 				item.scale = Vector3.ONE * 0.9
 			node.add_child(item)
-	_sign(self, sand + Vector3(0, 1.2, 0)).text = tr("SIGN_SAND")
+	make_sign(self, sand + Vector3(0, 1.2, 0)).text = tr("SIGN_SAND")
 	_refresh()
 
 
@@ -115,7 +120,7 @@ static func make_item(kind: String) -> Node3D:
 	return node
 
 
-static func _sign(parent: Node3D, at: Vector3) -> Label3D:
+static func make_sign(parent: Node3D, at: Vector3) -> Label3D:
 	var label := Label3D.new()
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -146,14 +151,18 @@ func give(kind: String, count: int) -> void:
 # --- plans ---
 
 ## Whether a fortification fits here.
-func fits(kind: String, at: Vector3, yaw: float) -> bool:
+func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 	var half: Vector3 = PLANS[kind]["half"]
+	if long > 0.0:
+		half.x = long * 0.5
+	# ends may touch a neighbour, and trenches may even cross
+	var reach := half.x - (0.0 if kind == "trench" else 0.35)
 	var edge := field.terrain.reach() - 3.0
 	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(sand_at) < 3.0:
 		return false
 	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		for z: float in [-1.0, 0.0, 1.0]:
-			var p := at + Vector3(x * half.x, 0, z * half.z).rotated(Vector3.UP, yaw)
+			var p := at + Vector3(x * reach, 0, z * half.z).rotated(Vector3.UP, yaw)
 			var ground := field.terrain.height_at(p.x, p.z)
 			if field.blocked(p.x, p.z, ground):
 				return false
@@ -161,14 +170,60 @@ func fits(kind: String, at: Vector3, yaw: float) -> bool:
 				if not solid.fallen and solid.holds(Vector3(p.x, solid.at.y + 0.1, p.z), 0.05):
 					return false
 			for plan in plans:
-				if plan.far(p) < 0.05:
+				if not (kind == "trench" and plan.kind == kind) and plan.far(p) < 0.05:
 					return false
 	return true
 
 
-func add_plan(kind: String, at: Vector3, yaw: float) -> Plan:
+## A direction across the way from [param a] to [param b].
+static func front_of(a: Vector3, b: Vector3, side: float) -> Vector3:
+	var way := b - a
+	return Vector3(way.z, 0, -way.x).normalized() * side
+
+
+## Divides a line into pieces that people build one by one: {"at", "yaw" (the front is at -Z), "long"}.
+static func pieces(kind: String, a: Vector3, b: Vector3, side: float) -> Array[Dictionary]:
+	var way := Vector3(b.x - a.x, 0, b.z - a.z)
+	var usual: float = Vector3(PLANS[kind]["half"]).x * 2.0
+	var count := maxi(1, ceili(way.length() / usual - 0.25))
+	var ahead := front_of(a, b, side)
+	var out: Array[Dictionary] = []
+	for i in count:
+		out.append({"at": a + way * ((i + 0.5) / count), "yaw": atan2(-ahead.x, -ahead.z), "long": way.length() / count})
+	return out
+
+
+## Plans a whole line, piece after piece.
+func add_line(kind: String, a: Vector3, b: Vector3, side: float) -> Dictionary:
+	var line := {"kind": kind, "a": a, "b": b, "front": front_of(a, b, side)}
+	lines.append(line)
+	for piece in pieces(kind, a, b, side):
+		add_plan(kind, piece["at"], piece["yaw"], piece["long"]).line = line
+	changed.emit()
+	return line
+
+
+## Gives up what is not finished yet of a line.
+func remove_line(plan: Plan) -> void:
+	var line := plan.line
+	var whole := lines.size() > 0 and not line.is_empty()
+	for one: Plan in plans.duplicate():
+		if one == plan or whole and is_same(one.line, line):
+			remove_plan(one)
+	if whole and not line.get("built", false):
+		for i in lines.size():
+			if is_same(lines[i], line):
+				lines.remove_at(i)
+				break
+	changed.emit()
+
+
+func add_plan(kind: String, at: Vector3, yaw: float, long := 0.0) -> Plan:
 	var plan := Plan.new()
 	plan.kind = kind
+	plan.half = PLANS[kind]["half"]
+	if long > 0.0:
+		plan.half.x = long * 0.5
 	plan.at = Vector3(at.x, field.terrain.height_at(at.x, at.z), at.z)
 	plan.yaw = yaw
 	plan.node = Node3D.new()
@@ -177,9 +232,11 @@ func add_plan(kind: String, at: Vector3, yaw: float) -> Plan:
 	plan.node.rotation.y = yaw
 	plan.ghost = make_ghost(kind)
 	plan.node.add_child(plan.ghost)
+	fit_ghost(plan.ghost, kind, plan.half.x * 2.0, ghost_look(Color(0.75, 0.92, 1.0, 0.32)))
 	if plan.data()["model"] != "":
 		plan.model = SoldierRig.load_model(plan.data()["model"], plan.node)
-	plan.label = _sign(plan.node, Vector3(0, 1.5, 0))
+		plan.model.scale.x = plan.half.x / Vector3(plan.data()["half"]).x
+	plan.label = make_sign(plan.node, Vector3(0, 1.5, 0))
 	plans.append(plan)
 	_show(plan)
 	return plan
@@ -194,25 +251,68 @@ func remove_plan(plan: Plan) -> void:
 	changed.emit()
 
 
-## The see-through picture of something to be built.
-static func make_ghost(kind: String, good := true) -> Node3D:
-	var holder := Node3D.new()
+static func ghost_look(color: Color, on_top := false) -> StandardMaterial3D:
 	var look := StandardMaterial3D.new()
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.albedo_color = Color(0.75, 0.92, 1.0, 0.32) if good else Color(1.0, 0.35, 0.25, 0.4)
-	if PLANS[kind]["model"] == "":
-		var node := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(PLANS[kind]["half"]) * 2.0
-		node.mesh = box
-		holder.add_child(node)
+	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	look.no_depth_test = on_top
+	look.albedo_color = color
+	return look
+
+
+## The see-through picture of one piece of something to be built. A trench also shows its bank of soil in front
+## and an arrow towards the enemy.
+static func make_ghost(kind: String) -> Node3D:
+	var holder := Node3D.new()
+	var body := Node3D.new()
+	body.name = "Body"
+	holder.add_child(body)
+	if PLANS[kind]["model"] != "":
+		SoldierRig.load_model(PLANS[kind]["model"], body)
 	else:
-		SoldierRig.load_model(PLANS[kind]["model"], holder)
+		var half: Vector3 = PLANS[kind]["half"]
+		_ghost_box(body, Vector3(half.x * 2.0, 0.24, half.z * 2.0), Vector3(0, 0.08, 0))
+		var bank := _ghost_box(holder, Vector3(half.x * 2.0, 0.4, 0.55), Vector3(0, 0.25, -1.1))
+		bank.name = "Bank"
+		bank.material_override = ghost_look(Color(0.62, 0.42, 0.22, 0.7))
+		var arrow := MeshInstance3D.new()
+		arrow.name = "Arrow"
+		var points := PackedVector3Array()
+		for p: Vector2 in [Vector2(0, -2.6), Vector2(0.42, -1.95), Vector2(-0.42, -1.95), Vector2(-0.14, -1.95), Vector2(0.14, -1.95),
+				Vector2(0.14, -0.9), Vector2(-0.14, -1.95), Vector2(0.14, -0.9), Vector2(-0.14, -0.9)]:
+			points.append(Vector3(p.x, 0.5, p.y))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		arrow.mesh = mesh
+		arrow.material_override = ghost_look(Color(1.0, 0.82, 0.35, 0.95), true)
+		holder.add_child(arrow)
 	for mesh: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = look
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
+
+
+static func _ghost_box(parent: Node3D, size: Vector3, at: Vector3) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	node.mesh = box
+	node.position = at
+	parent.add_child(node)
+	return node
+
+
+## Stretches the picture of a piece to its length and colours it.
+static func fit_ghost(ghost: Node3D, kind: String, long: float, look: StandardMaterial3D) -> void:
+	var body: Node3D = ghost.get_node("Body")
+	body.scale.x = long / (Vector3(PLANS[kind]["half"]).x * 2.0)
+	if ghost.has_node("Bank"):
+		(ghost.get_node("Bank") as Node3D).scale.x = body.scale.x
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = look
 
 
 func share(plan: Plan) -> float:
@@ -227,9 +327,10 @@ func share(plan: Plan) -> float:
 
 static func _trench_points(plan: Plan) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+	var steps := maxi(1, ceili(plan.half.x * 2.0 / 0.45))
+	for i in steps + 1:
 		for z: float in [-0.3, 0.3]:
-			out.append(plan.at + Vector3(x, 0, z).rotated(Vector3.UP, plan.yaw))
+			out.append(plan.at + Vector3(lerpf(-plan.half.x, plan.half.x, float(i) / steps), 0, z).rotated(Vector3.UP, plan.yaw))
 	return out
 
 
@@ -243,7 +344,7 @@ func _show(plan: Plan) -> void:
 	if plan.model:
 		# it grows out of the ground row by row
 		plan.model.visible = plan.strokes > 0
-		plan.model.position.y = -(1.0 - done) * float(plan.data()["half"].y) * 2.0
+		plan.model.position.y = -(1.0 - done) * plan.half.y * 2.0
 	if done >= 0.999:
 		_finish(plan)
 	changed.emit()
@@ -252,10 +353,17 @@ func _show(plan: Plan) -> void:
 func _finish(plan: Plan) -> void:
 	plans.erase(plan)
 	built += 1
+	if not plan.line.is_empty():
+		plan.line["built"] = true
+	if plan.kind == "trench":
+		# tidy up the odd columns left between the bites
+		for p in _trench_points(plan):
+			while field.terrain.dig(p, 0.42, TRENCH_DEPTH) > 0:
+				pass
 	if plan.model:
 		var node := plan.model
 		plan.node.remove_child(node)
-		field.add_solid(plan.data()["solid"], node, plan.at, plan.yaw, plan.data()["half"])
+		field.add_solid(plan.data()["solid"], node, plan.at, plan.yaw, plan.half)
 	plan.node.queue_free()
 	Sounds.at(field, "crate_drop", plan.at, -4.0)
 
@@ -424,7 +532,7 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 	var toil: String = plan.data()["toil"]
 	if plan.kind != "trench":
 		var side := plan.to_own(man.position)
-		var spot := plan.at + Vector3(clampf(side.x, -0.8, 0.8), 0, 0).rotated(Vector3.UP, plan.yaw)
+		var spot := plan.at + Vector3(clampf(side.x, 0.2 - plan.half.x, plan.half.x - 0.2), 0, 0).rotated(Vector3.UP, plan.yaw)
 		if man.toil(delta, toil, spot):
 			plan.strokes += 1
 			Sounds.at(field, "hammer" if toil == "hammer" else "sandbag", spot, -7.0)
@@ -444,7 +552,18 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 		var front := Vector3(0, 0, -1).rotated(Vector3.UP, plan.yaw)
 		field.effects.burst("dirt", man.position + Vector3.UP, front + Vector3.UP)
 		var rim := plan.at + Vector3(plan.to_own(at).x, 0, -1.1).rotated(Vector3.UP, plan.yaw)
-		@warning_ignore("integer_division")
-		field.terrain.pile(rim, 0.4, dug / 2)
+		if _free_of_trenches(rim, plan.line):
+			@warning_ignore("integer_division")
+			field.terrain.pile(rim, 0.4, dug / 2)
 		_show(plan)
 	return not plan in plans
+
+
+## Whether soil may land here without filling another trench.
+func _free_of_trenches(at: Vector3, own: Dictionary) -> bool:
+	at.y = 0.0
+	for line in lines:
+		if line["kind"] == "trench" and not is_same(line, own) \
+				and Geometry3D.get_closest_point_to_segment(at, line["a"], line["b"]).distance_to(at) < 1.0:
+			return false
+	return true

@@ -34,19 +34,26 @@ func _run() -> void:
 	await _shot("1_yard", 0.5)
 	soldier.position = _range._on_ground(Vector3(-13, 0, 8))
 	var yard: Node3D = _range.yard
-	yard.add_plan("sandbags", Vector3(-17, 0, 6), 0.0)
-	yard.add_plan("wire", Vector3(-16.5, 0, 3.5), 0.0)
-	yard.add_plan("trench", Vector3(-12.5, 0, 5.6), 0.0)
-	_range._on_pressed("build")
-	_range._on_pressed("sandbags")
-	await _shot("2_planning", 0.2)
 	controls.touch = true
-	await _shot("3_planning_touch", 0.1)
-	_range._on_pressed("cancel")
+	controls.aim_at = Vector2.INF
 	_range._on_pressed("build")
-	await _shot("4_choosing_touch", 0.1)
+	_range._on_pressed("trench")
+	await _shot("2_drawing", 1.5)
+	_drag(Vector3(-9.3, 0, 3.9), Vector3(-13, 0, 5.5))
+	_drag(Vector3(-13, 0, 5.5), Vector3(-17.5, 0, 3.6))
+	_drag(Vector3(-15.5, 0, 8.2), Vector3(-15.5, 0, 4.7))
+	_drag(Vector3(-20, 0, 9), Vector3(-19, 0, 14))
+	await _shot("3_ghosts", 0.1)
+	_range._on_pressed("undo")
+	_range._on_pressed("accept")
 	_range._on_pressed("cancel")
-	await _shot("5_helper_works", 24.0)
+	_range._on_pressed("wire")
+	_drag(Vector3(-19, 0, 0.3), Vector3(-9, 0, 0.3))
+	await _shot("4_wire", 0.1)
+	_range._on_pressed("accept")
+	_range._on_pressed("cancel")
+	_range._on_pressed("cancel")
+	await _shot("5_helper_works", 100.0)
 	controls.touch = false
 	var tree: RefCounted = null
 	for solid: RefCounted in _range.field.solids:
@@ -63,12 +70,19 @@ func _run() -> void:
 	quit()
 
 
+func _drag(from: Vector3, to: Vector3) -> void:
+	for k: float in [0.0, 0.3, 1.0]:
+		var at: Vector3 = _range._on_ground(from.lerp(to, k))
+		_range._on_drawn("down" if k == 0.0 else "move", _range.camera.unproject_position(at))
+	_range._on_drawn("up", _range.camera.unproject_position(_range._on_ground(to)))
+
+
 ## Plays on for some seconds, then takes a picture.
 func _shot(name: String, seconds: float) -> void:
 	for i in roundi(seconds / DT):
 		_range._process(DT)
 		_range.field.effects._process(DT)
-		if i % 20 == 0:
+		if i % 60 == 0:
 			await process_frame
 	_range.controls.queue_redraw()
 	for i in 3:

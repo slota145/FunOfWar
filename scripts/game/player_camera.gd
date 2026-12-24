@@ -12,6 +12,7 @@ var pitch := -0.1
 var zoom := 1.0
 var _centre := Vector3.INF
 var _shake := 0.0
+var _higher := 1.0
 
 
 func _init(on: Battlefield) -> void:
@@ -28,8 +29,10 @@ func look(by: Vector2) -> void:
 	pitch = clampf(pitch - by.y, -1.1, 0.9)
 
 
-## [param at]: feet of the soldier or the middle of the tank; [param eyes]: where the eyes are.
-func follow(delta: float, at: Vector3, eyes: Vector3, big: bool) -> void:
+## [param at]: feet of the soldier or the middle of the tank; [param eyes]: where the eyes are;
+## [param higher]: how many times higher than usual the view from above is.
+func follow(delta: float, at: Vector3, eyes: Vector3, big: bool, higher := 1.0) -> void:
+	_higher = lerpf(_higher, higher, 1.0 - exp(-delta * 8.0))
 	if _centre == Vector3.INF or _centre.distance_to(at) > 20.0:
 		_centre = at
 	_centre = _centre.lerp(at, 1.0 - exp(-delta * 10.0))
@@ -37,7 +40,7 @@ func follow(delta: float, at: Vector3, eyes: Vector3, big: bool) -> void:
 	match view:
 		TOP:
 			fov = 42.0
-			var away := (19.0 if big else 14.0) * zoom
+			var away := (19.0 if big else 14.0) * maxf(zoom, zoom * _higher)
 			transform = Transform3D(Basis.IDENTITY, _centre + Vector3(0, away * 0.84, away * 0.56))
 			look_at(_centre + Vector3(0, 0.6, -0.8))
 		BEHIND:

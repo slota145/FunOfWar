@@ -33,7 +33,7 @@ func _init(man: PlayerSoldier, at: Yard, map: PathMap, boss: Node3D) -> void:
 	ways = map
 	leader = boss
 	home = man.position
-	_label = Yard._sign(body, Vector3(0, 2.1, 0))
+	_label = Yard.make_sign(body, Vector3(0, 2.1, 0))
 	_label.font_size = 40
 	_label.text = body.tr(NAME)
 
@@ -152,7 +152,7 @@ func _spot() -> Vector3:
 	if job["do"] in ["build", "deliver"]:
 		var plan: Yard.Plan = job["target"]
 		var side := signf(plan.to_own(body.position).z)
-		return at + Vector3(0, 0, (side if side != 0.0 else 1.0) * (float(plan.data()["half"].z) + 0.6)).rotated(Vector3.UP, plan.yaw)
+		return at + Vector3(0, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.6)).rotated(Vector3.UP, plan.yaw)
 	return at
 
 

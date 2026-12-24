@@ -36,7 +36,10 @@ kucharz, czołgista, magazynier) i własną broń. Odznaki z referencji pomijamy
 - Jeden żołnierz. Trafiony na dobre robi „puf”, zostaje hełm, a on budzi się w **lazarecie** na zapleczu z plastrem
   na nosie. Traci czas i to, co niósł.
 - Kamera główna: **z góry**. Do tego zza pleców i z oczu.
-- Budowanie: gracz stawia plan w terenie, pomocnicy przynoszą materiały i budują, a gracz może im pomóc.
+- **Rysowanie umocnień (pomysł autora):** gracz przeciąga palcem od początku do końca odcinka. Zostaje „duch”, którego można
+  przesunąć, odwrócić albo cofnąć, a w życie wchodzi dopiero po zatwierdzeniu. Okop pokazuje przód i tył. Nowe odcinki
+  doklejają się do istniejących i zaplanowanych.
+- Budowanie: gracz zatwierdza plan w terenie, pomocnicy przynoszą materiały i budują, a gracz może im pomóc.
 
 ## Pomocnicy
 
@@ -74,7 +77,7 @@ a umocnienia rosną kawałek po kawałku.
 **Przyjęte na próbę, do oceny przez autora:**
 
 - dwa surowce: drewno (drzewo rąbane siekierą albo przewrócone czołgiem daje 3 kłody) i worki (3 łopaty piasku);
-- worki z piaskiem kosztują 4 worki, zasieki 2 kłody (drut na razie gratis), okop samą pracę;
+- każde ok. 2 m muru to 4 worki, każde ok. 2 m zasieków to 2 kłody (drut na razie gratis), okop to sama praca;
 - pomocnik Zenek dostaje rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sam po niego idzie;
 - jedna osoba niesie jedną rzecz i idzie wtedy wolniej, a strzelać nie może.
 

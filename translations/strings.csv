@@ -71,17 +71,21 @@ BENCH_NOTE,"Kopiują się też szczegóły dla twórców: model urządzenia, sys
 BENCH_COPY,Kopiuj wyniki,Copy the results
 BENCH_COPIED,Skopiowane!,Copied!
 BENCH_AGAIN,Jeszcze raz,Once more
-HINT_CHOOSE,"1: worki z piaskiem (4 worki)   |   2: zasieki (2 drewna)   |   3: okop (sama łopata)   |   B: wróć","1: sandbags (4 bags)   |   2: barbed wire (2 wood)   |   3: trench (just a shovel)   |   B: back"
-HINT_PLACE,"Lewy przycisk: postaw plan   |   R: obróć   |   Prawy przycisk: koniec","Left button: place the plan   |   R: turn   |   Right button: done"
+HINT_CHOOSE,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 drewna na 2 m)   |   3: okop (sama łopata)   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 wood per 2 m)   |   3: trench (just a shovel)   |   B: back"
+HINT_DRAW,"Przeciągnij od początku do końca umocnienia. Złote kółka: tu dokleisz kolejne.","Drag from one end of the line to the other. Golden discs: join the next one here."
+HINT_GHOST,"Enter: zatwierdź   |   Ciągnij za środek: przesuń   |   Z: cofnij   |   R: odwróć przód okopu   |   Prawy przycisk: anuluj","Enter: accept   |   Drag the middle: move   |   Z: undo   |   R: turn a trench round   |   Right button: cancel"
+PLAN_LONG,%.1f m,%.1f m
 HINT_REMOVE,X: usuń plan obok,X: remove the plan next to you
 PROMPT_USE,F: %s,F: %s
 PROMPT_HOLD,Trzymaj F: %s,Hold F: %s
 TOUCH_BUILD,Buduj,Build
 TOUCH_ORDER,Rozkaz,Order
 TOUCH_REMOVE,Usuń plan,Remove
-TOUCH_CANCEL,Koniec,Done
-TOUCH_PUT,Postaw,Place
-TOUCH_TURN,Obróć,Turn
+TOUCH_CANCEL,Anuluj,Cancel
+TOUCH_BACK,Wróć,Back
+TOUCH_ACCEPT,Zatwierdź,Accept
+TOUCH_UNDO,Cofnij,Undo
+TOUCH_TURN,Odwróć,Turn
 PLAN_SANDBAGS,Worki,Sandbags
 PLAN_WIRE,Zasieki,Wire
 PLAN_TRENCH,Okop,Trench
@@ -110,3 +114,5 @@ MOOD_PICK,Zbiera drewno,Collects wood
 MOOD_CHOP,Rozmawia z drzewem siekierą,Reasons with a tree
 MOOD_FILL,Pakuje piasek do worka,Bags some sand
 MOOD_DROP,Odkłada,Puts it down
+PLAN_FRONT,PRZÓD,FRONT
+PLAN_BACK,TYŁ,BACK

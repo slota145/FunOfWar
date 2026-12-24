@@ -4,7 +4,9 @@
 
 - **Zaplecze na poligonie!** Przy obozie są stosy drewna i worków oraz piaskownica (służbowa). Rąbiesz drzewa siekierą,
   napełniasz worki łopatą i nosisz wszystko w rękach.
-- **Budowanie:** wybierasz worki z piaskiem, zasieki albo okop, stawiasz plan i budujesz go kawałek po kawałku.
+- **Budowanie:** przeciągasz palcem od początku do końca, a na ziemi zostaje „duch” umocnienia. Ducha możesz przesunąć,
+  odwrócić albo cofnąć. Dopiero „Zatwierdź” zamienia go w plan do budowy.
+- **Okopy pokazują, gdzie mają przód,** a nowe odcinki doklejają się do gotowych, zaplanowanych i dopiero rysowanych.
 - **Zenek, Twój pierwszy pomocnik,** sam przynosi materiał i buduje Twoje plany. Zna trzy rozkazy: „buduj”, „zbieraj”
   i „za mną”.
 - Drzewo przewrócone czołgiem albo wybuchem też zamienia się w drewno.
