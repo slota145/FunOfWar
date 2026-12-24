@@ -39,4 +39,5 @@ Coraz więcej ludzi do logistyki, produkcji i walki u boku gracza. Mają imiona,
 
 - PC: ok. 60–100 żołnierzy naraz. Telefon: mniej, według pomiaru.
 - Budynki z voxeli 10 cm, teren z voxeli ok. 20–25 cm.
-- Ludzie i broń: **low poly** (pomysł autora, do potwierdzenia po obejrzeniu makiety w menu).
+- Ludzie i broń: **low poly** (pomysł autora) albo z voxeli 5 cm: autor wybiera z porównania
+  (`tools/compare_soldiers.gd`).

@@ -54,11 +54,11 @@ func prism(base: Vector3, bottom: float, top: float, height: float, sides: int, 
 	for i in sides:
 		var j := (i + 1) % sides
 		if top > 0.0:
-			triangle(high[i], high[j], low[j], color)
-			triangle(high_mid, high[j], high[i], color)
+			triangle(high[i], low[j], high[j], color)
+			triangle(high_mid, high[i], high[j], color)
 		if bottom > 0.0:
-			triangle(high[i], low[j], low[i], color)
-			triangle(low_mid, low[i], low[j], color)
+			triangle(high[i], low[i], low[j], color)
+			triangle(low_mid, low[j], low[i], color)
 
 
 ## A box centred on [param centre]; [param taper] scales the top face.
