@@ -27,6 +27,9 @@ walczy i patrzy, jak inni walczą. Inspiracje: Men of War, Foxhole, Running with
 - **Pytania i wybory zadawaj w ankietach** (opcje do kliknięcia, krótki opis każdej, rekomendacja na pierwszym miejscu).
 - Bądź partnerem w tworzeniu gry: proponuj pomysły, ale wyraźnie oddzielaj je od ustaleń i nie dodawaj funkcji bez zgody.
 - Bądź szczery: jeśli pomysł (także autora) jest ryzykowny albo zbyt pracochłonny, powiedz to i zaproponuj lepszą opcję.
+- **Wydania bez pytania (decyzja autora):** gotowe i przetestowane zmiany widoczne w grze wypychaj sam na `main`
+  i napisz autorowi, co się zmieniło.
+- Autor chętnie robi referencje w Gemini: przed nowymi modelami daj mu gotowe prompty po angielsku.
 - Nową decyzję autora zapisz od razu w dokumentach, w tym samym commicie co zmiana.
 
 ## Konwencje
