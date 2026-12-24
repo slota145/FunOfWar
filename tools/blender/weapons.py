@@ -198,4 +198,5 @@ def main():
         write_glb(os.path.join(OUT, name + ".glb"), name, low_poly_faces(model))
 
 
-main()
+if __name__ == "__main__":
+    main()
