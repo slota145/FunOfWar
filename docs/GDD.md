@@ -28,6 +28,8 @@ ciężkie działo stacjonarne). Nasi: oliwkowi, obłe kształty w stylu aliancki
 kanciaste kształty w stylu niemieckim.
 Ciężkie działa wyglądają jak przeciwlotnicze, ale strzelają do celów naziemnych. Strzelanie do samolotów dostaną
 dopiero wtedy, gdy autor zdecyduje się na lotnictwo.
+Każda strona ma też żołnierzy w tych samych rolach (na froncie cekaemista, saper, sanitariusz, oficer; na zapleczu mechanik,
+kucharz, czołgista, magazynier) i własną broń. Odznaki z referencji pomijamy, bo kraje są zmyślone.
 
 ## Gracz
 
