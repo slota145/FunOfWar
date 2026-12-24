@@ -44,6 +44,12 @@ tools/screenshot.sh [folder] [pl|en]      # zrzuty menu bez monitora -> build/sc
 tools/build.sh                            # APK, Windows, Linux i paczki aktualizacji -> build/
 ```
 
+## Modele
+
+Modele powstają z kodu w Blenderze: `tools/blender/build.sh` zapisuje je w `assets/models/` (nie edytuj ich ręcznie).
+Referencje od autora: `docs/references/`. Ruchy żołnierza liczy `scripts/art/soldier_rig.gd`.
+Porównanie stylów: `tools/showcase/film.sh <folder>` (ok. 3 min, uruchamiaj w tle).
+
 ## Aktualizacje gry
 
 `scripts/core/updater.gd` (przeniesiony z `slota145/voxel-rpg`): po wypchnięciu na `main` CI publikuje wydanie `nightly`,
