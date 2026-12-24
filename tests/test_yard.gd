@@ -8,6 +8,7 @@ var _field: Node3D
 var _yard: Node3D
 var _soldier: Node3D
 var _helper: RefCounted
+var _lazy := 0.0
 
 
 func run() -> void:
@@ -117,9 +118,12 @@ func _check_plans() -> void:
 
 func _work(limit: float, done: Callable) -> float:
 	var t := 0.0
+	_lazy = 0.0
 	while t < limit and not done.call():
 		_helper.step(DT)
 		t += DT
+		if _helper.mood == "MOOD_IDLE":
+			_lazy += DT
 		if roundi(t / DT) % 25 == 0:
 			await process_frame
 	return t
@@ -133,6 +137,7 @@ func _check_helper_builds() -> void:
 	var trench: RefCounted = _yard.add_plan("trench", Vector3(-19, 0, 6.0), 0.0)
 	var t: float = await _work(400.0, func() -> bool: return _yard.plans.is_empty())
 	check(_yard.plans.is_empty() and _yard.built == 3, "the helper builds three fortifications by himself (%.0f s)" % t)
+	check(_lazy < 2.0, "and does not idle meanwhile (%.1f s)" % _lazy)
 	check(_field.solids.size() == solids + 2, "bags and wire stand on the field")
 	check(_field.terrain.change_at(trench.at.x, trench.at.z) < -0.9, "the trench is a metre deep")
 	check(_yard.stock["bags"] == 2 and _yard.stock["wood"] == 2, "made of what was in the piles %s" % str(_yard.stock))

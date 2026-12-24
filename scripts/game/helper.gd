@@ -64,8 +64,7 @@ func step(delta: float) -> void:
 	if _at_job():
 		_way.clear()
 		if yard.act(body, job, delta):
-			job = {}
-			_rest = 0.15
+			job = {}  # the next one follows at once
 	elif not _walk(delta, _spot()):
 		_avoid[_name_of(job)] = _t + 15.0
 		job = {}
