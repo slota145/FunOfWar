@@ -102,7 +102,9 @@ def wire(m, points, radius, color, bone="", sides=3, **kw):
     rings = []
     for i, p in enumerate(points):
         along = (points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]).normalized()
-        side = along.cross(Vector((0, 1, 0)) if abs(along.y) < 0.9 else Vector((0, 0, 1))).normalized()
+        if i == 0:
+            side = along.cross(Vector((0, 1, 0)) if abs(along.y) < 0.9 else Vector((0, 0, 1)))
+        side = (side - along * side.dot(along)).normalized()  # carried along, so that the wire does not twist
         up = side.cross(along)
         rings.append([p + (side * math.cos(math.tau * k / sides + math.pi / 2)
                            + up * math.sin(math.tau * k / sides + math.pi / 2)) * radius for k in range(sides)])
