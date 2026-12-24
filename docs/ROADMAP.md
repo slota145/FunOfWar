@@ -18,7 +18,8 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Żołnierz gracza, trzy widoki (z góry, zza pleców, z oczu), sterowanie na PC i dotykiem
 - [x] Wsiadanie do czołgu i jazda czołgiem (życzenie autora)
 - [ ] Próba poligonu na telefonie autora: płynność i wygoda sterowania
-- [ ] Pomiar płynności na telefonie autora z tłumem żołnierzy; dopiero po nim ustalamy wielkość map
+- [x] Test wielkich bitew w menu: mierzy sprzęt i daje wyniki do skopiowania (pomysł autora)
+- [ ] Wyniki testu z telefonu autora; dopiero po nim ustalamy wielkość map
 
 ## M2 – Zaplecze
 

@@ -36,7 +36,7 @@ var _t := 0.0
 func _init(on: Battlefield, tank_kind := "medium_tank") -> void:
 	field = on
 	kind = tank_kind
-	_data = KINDS[kind]
+	_data = KINDS[kind.trim_prefix("enemy_")]
 	rig = TankRig.new(kind)
 	add_child(rig)
 
@@ -218,7 +218,7 @@ func _hatch_place() -> Transform3D:
 func board(commander: SoldierRig) -> void:
 	crew = commander
 	if _engine == null:
-		_engine = Sounds.at(self, "tank_loop", Vector3.UP, -16.0)
+		_engine = Sounds.at(self, "tank_loop", Vector3.UP, -16.0, true)
 		_engine.stream = _engine.stream.duplicate()
 		(_engine.stream as AudioStreamOggVorbis).loop = true
 		_engine.play()

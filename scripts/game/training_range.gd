@@ -24,7 +24,7 @@ var _aim := Vector3.ZERO
 var _facing := Vector3.FORWARD
 var _boarding := false
 var _noise := FastNoiseLite.new()
-var _sun := DirectionalLight3D.new()
+var _sun: DirectionalLight3D
 var _hidden: VoxelBuilding
 var _doors_in := 0.0
 var _options: Screen
@@ -44,7 +44,7 @@ func _ready() -> void:
 	add_child(field)
 	move_child(field, 0)
 	field.setup(CHUNKS, _height, _kind)
-	_add_light()
+	_sun = field.add_light()
 	_add_world()
 	soldier = PlayerSoldier.new(field)
 	field.add_child(soldier)
@@ -98,35 +98,6 @@ func _kind(x: float, z: float) -> int:
 
 func _on_ground(at: Vector3) -> Vector3:
 	return Vector3(at.x, field.terrain.height_at(at.x, at.z), at.z)
-
-
-func _add_light() -> void:
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("5f8fbd")
-	sky.sky_horizon_color = Color("d8e2dc")
-	sky.ground_horizon_color = Color("b9c2a0")
-	sky.ground_bottom_color = Color("6d7a45")
-	var environment := Environment.new()
-	environment.sky = Sky.new()
-	environment.sky.sky_material = sky
-	environment.background_mode = Environment.BG_SKY
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("b4c3d8")
-	environment.ambient_light_energy = 0.55
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.fog_enabled = true
-	environment.fog_light_color = Color("cfd8cc")
-	environment.fog_density = 0.002
-	environment.fog_sky_affect = 0.0
-	var world := WorldEnvironment.new()
-	world.environment = environment
-	add_child(world)
-	_sun.light_color = Color("fff0d0")
-	_sun.light_energy = 1.2
-	_sun.rotation_degrees = Vector3(-50, -38, 0)
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_max_distance = 60.0
-	add_child(_sun)
 
 
 func _apply_quality() -> void:

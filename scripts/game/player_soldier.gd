@@ -11,7 +11,7 @@ const DIG_PACE := 1.7
 const REACH := 1.5
 
 var field: Battlefield
-var rig := SoldierRig.new("soldier")
+var rig: SoldierRig
 var tool := "rifle"
 ## Rifles are up all the time in the views from behind and from the eyes.
 var always_aims := false
@@ -27,8 +27,10 @@ var _bolt_heard := true
 var _step := 0.0
 
 
-func _init(on: Battlefield) -> void:
+## [param look]: the name of a soldier in assets/models.
+func _init(on: Battlefield, look := "soldier") -> void:
 	field = on
+	rig = SoldierRig.new(look)
 	add_child(rig)
 
 

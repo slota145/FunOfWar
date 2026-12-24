@@ -64,3 +64,13 @@ domem działa na telefonie autora płynnie, więc dalsze budynki mogą mieć tę
   zatrzymują go worki z piaskiem, jeże przeciwczołgowe i inne pojazdy;
 - tarcze same wstają po chwili;
 - karabin przeładowuje się po każdym strzale, amunicja na poligonie się nie kończy.
+
+## Test wielkich bitew
+
+**Pomysł autora:** test w menu pokazuje coraz większe bitwy, wszystko mierzy i daje wyniki do skopiowania.
+
+- Bitwy od 10 do 300 żołnierzy, do 8 czołgów, z wybuchami; kończą się wcześniej, gdy sprzęt spada poniżej 15 klatek.
+- Potem największa bitwa jeszcze raz, za każdym razem z jedną zmianą (cienie, mniej pikseli, żołnierze jak posągi,
+  żołnierze ukryci, bez strzałów, kamera z gry), żeby było wiadomo, co najwięcej kosztuje. Na koniec sypie się dom.
+- Raport nie zawiera danych gracza, tylko opis sprzętu i liczby. Nic nie wysyła się samo.
+- Żołnierze w teście nie myślą jeszcze jak prawdziwe wojsko, więc prawdziwa bitwa będzie trochę cięższa.

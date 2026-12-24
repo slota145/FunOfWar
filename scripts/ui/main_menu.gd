@@ -13,7 +13,8 @@ var _overlay: Screen
 
 
 func _ready() -> void:
-	%Play.pressed.connect(_play)
+	%Play.pressed.connect(_go.bind(%Play, Game.RANGE))
+	%BattleTest.pressed.connect(_go.bind(%BattleTest, Game.BATTLE_TEST))
 	%Options.pressed.connect(_open_options)
 	%Changelog.pressed.connect(_open_info.bind(false))
 	%Roadmap.pressed.connect(_open_info.bind(true))
@@ -39,12 +40,12 @@ func go_back() -> void:
 		get_tree().quit()
 
 
-func _play() -> void:
-	%Play.text = "LOADING"
-	%Play.disabled = true
+func _go(button: Button, scene: String) -> void:
+	button.text = "LOADING"
+	button.disabled = true
 	await get_tree().process_frame
 	await get_tree().process_frame  # so that the note is on the screen before the long part
-	get_tree().change_scene_to_file(Game.RANGE)
+	get_tree().change_scene_to_file(scene)
 
 
 func _open_options() -> void:

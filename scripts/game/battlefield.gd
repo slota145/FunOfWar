@@ -45,6 +45,38 @@ func setup(chunks: int, height: Callable, kind: Callable) -> void:
 	add_child(effects)
 
 
+## Sky, haze and the sun, which is returned.
+func add_light() -> DirectionalLight3D:
+	var sun := DirectionalLight3D.new()
+	var sky := ProceduralSkyMaterial.new()
+	sky.sky_top_color = Color("5f8fbd")
+	sky.sky_horizon_color = Color("d8e2dc")
+	sky.ground_horizon_color = Color("b9c2a0")
+	sky.ground_bottom_color = Color("6d7a45")
+	var environment := Environment.new()
+	environment.sky = Sky.new()
+	environment.sky.sky_material = sky
+	environment.background_mode = Environment.BG_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("b4c3d8")
+	environment.ambient_light_energy = 0.55
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.fog_enabled = true
+	environment.fog_light_color = Color("cfd8cc")
+	environment.fog_density = 0.002
+	environment.fog_sky_affect = 0.0
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	add_child(world)
+	sun.light_color = Color("fff0d0")
+	sun.light_energy = 1.2
+	sun.rotation_degrees = Vector3(-50, -38, 0)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 60.0
+	add_child(sun)
+	return sun
+
+
 func add_building(kind: String, at: Vector3, yaw: float) -> VoxelBuilding:
 	var building := VoxelBuilding.create(kind)
 	building.solid = false  # nobody uses the physics engine here

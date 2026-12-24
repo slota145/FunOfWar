@@ -50,7 +50,7 @@ alignment = 1
 [node name="Title" type="Label" parent="SafeArea/Left"]
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
-theme_override_font_sizes/font_size = 68
+theme_override_font_sizes/font_size = 60
 text = "GAME_TITLE"
 
 [node name="Tagline" type="Label" parent="SafeArea/Left"]
@@ -67,6 +67,13 @@ layout_mode = 2
 size_flags_horizontal = 0
 theme_override_font_sizes/font_size = 34
 text = "MENU_PLAY"
+
+[node name="BattleTest" type="Button" parent="SafeArea/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "MENU_BATTLE_TEST"
 
 [node name="Options" type="Button" parent="SafeArea/Left"]
 unique_name_in_owner = true

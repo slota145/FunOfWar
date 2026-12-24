@@ -6,7 +6,7 @@ MENU_OPTIONS,Opcje,Options
 MENU_CHANGELOG,Co nowego,What's new
 MENU_ROADMAP,Plan prac,Roadmap
 MENU_QUIT,Wyjście,Quit
-LOADING,Szykujemy poligon...,Preparing the range...
+LOADING,Szykujemy pole...,Preparing the field...
 VERSION,Wersja %s,Version %s
 VERSION_BUILD,Wersja %s (kompilacja %d),Version %s (build %d)
 BACK,Wstecz,Back
@@ -53,3 +53,22 @@ PAUSE_TITLE,"Przerwa na kawę","Coffee break"
 PAUSE_RESUME,Do roboty!,Back to work!
 PAUSE_AGAIN,Poligon od nowa,Restart the range
 PAUSE_MENU,Menu główne,Main menu
+MENU_BATTLE_TEST,Test wielkich bitew,Big battle test
+BENCH_ABOUT,"Na pole wychodzą coraz większe bitwy, a gra mierzy, ile udźwignie Twój sprzęt. Trwa to około dwóch minut. Odłóż telefon i nic nie klikaj, wojsko poradzi sobie samo. Na koniec skopiujesz wyniki jednym przyciskiem.","Bigger and bigger battles take the field while the game measures what your device can carry. It takes about two minutes. Put the phone down and touch nothing, the troops will manage. At the end one button copies the results."
+BENCH_START,Do boju!,Charge!
+BENCH_STOP,Przerwij,Stop
+BENCH_STAGE,Bitwa %d z %d: %d żołnierzy,Battle %d of %d: %d soldiers
+BENCH_VARIANT,Szukamy winnego: próba %d z %d,Looking for the culprit: try %d of %d
+BENCH_HOUSE,Na koniec dom idzie w drzazgi,"Finally, a house goes to pieces"
+BENCH_VERDICT,"Płynnie: do %d żołnierzy. Da się grać: do %d.","Smooth: up to %d soldiers. Playable: up to %d."
+BENCH_COL_MEN,Żołnierze,Soldiers
+BENCH_COL_FPS,Klatki na sekundę,Frames per second
+BENCH_COL_LOW,W najgorszych chwilach,At the worst moments
+BENCH_COL_MARK,Ocena,Verdict
+BENCH_SMOOTH,płynnie,smooth
+BENCH_PLAYABLE,da się grać,playable
+BENCH_SLOW,pokaz slajdów,slide show
+BENCH_NOTE,"Kopiują się też szczegóły dla twórców: model urządzenia, system, procesor, karta graficzna, pamięć i ekran.","Details for the makers are copied too: device model, system, processor, graphics chip, memory and screen."
+BENCH_COPY,Kopiuj wyniki,Copy the results
+BENCH_COPIED,Skopiowane!,Copied!
+BENCH_AGAIN,Jeszcze raz,Once more

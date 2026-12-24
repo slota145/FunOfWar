@@ -2,6 +2,8 @@
 
 ## Poprawki do 0.1.0
 
+- **Test wielkich bitew w menu:** na pole wychodzi coraz więcej żołnierzy i czołgów, a gra mierzy, ile udźwignie Twój
+  sprzęt. Na koniec skopiujesz wyniki jednym przyciskiem i wyślesz twórcom.
 - **Poligon! Przycisk „Graj” wreszcie działa.** Chodzisz swoim żołnierzem, strzelasz do tarcz, kopiesz okopy łopatą
   i wchodzisz do domu, stodoły i szopy. Wroga jeszcze nie ma, więc przegrać się nie da.
 - **Czołgi do jazdy:** podejdź do średniego albo ciężkiego i wsiądź. Dowódca wygląda z włazu, gąsienice zostawiają
