@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://i3hxj5oyy6x8"
-path="res://.godot/imported/rifle_low.glb-790fb60581db23a302cb2aec7558e412.scn"
+uid="uid://dmks4goj18bhb"
+path="res://.godot/imported/shell.glb-1623721cc50a1dbd17a50f3d0ae235e1.scn"
 
 [deps]
 
-source_file="res://assets/models/rifle_low.glb"
-dest_files=["res://.godot/imported/rifle_low.glb-790fb60581db23a302cb2aec7558e412.scn"]
+source_file="res://assets/models/shell.glb"
+dest_files=["res://.godot/imported/shell.glb-1623721cc50a1dbd17a50f3d0ae235e1.scn"]
 
 [params]
 

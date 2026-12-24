@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://wdapwo470h62"
-path="res://.godot/imported/soldier_low.glb-43a0d542a7529592db9ef406b000167c.scn"
+uid="uid://bcbluu51x2my0"
+path="res://.godot/imported/gun_barrel.glb-74471b7d6ed5e37b7c07f9d2dfa7a72f.scn"
 
 [deps]
 
-source_file="res://assets/models/soldier_low.glb"
-dest_files=["res://.godot/imported/soldier_low.glb-43a0d542a7529592db9ef406b000167c.scn"]
+source_file="res://assets/models/gun_barrel.glb"
+dest_files=["res://.godot/imported/gun_barrel.glb-74471b7d6ed5e37b7c07f9d2dfa7a72f.scn"]
 
 [params]
 

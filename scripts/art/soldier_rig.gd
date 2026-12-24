@@ -1,9 +1,7 @@
 class_name SoldierRig
 extends Node3D
-## The soldier from tools/blender/soldier.py with his rifle or shovel, facing -Z. Poses are computed from time:
+## The low-poly soldier from tools/blender/soldier.py with his rifle or shovel, facing -Z. Poses are computed from time:
 ## the tool moves, and the hands and feet follow it (two-bone reach), so the grip never slips.
-
-enum Style { LOW_POLY, VOXEL }
 
 ## Bone lengths; the reach goes to the palm, not to the wrist.
 const UPPER_ARM := 0.235
@@ -15,51 +13,29 @@ const SHOOT_TIME := 3.4
 const DIG_TIME := 2.4
 const WALK_TIME := 0.95
 
-static var _voxel_material: StandardMaterial3D
-
 var skeleton: Skeleton3D
 var rifle: Node3D
 var shovel: Node3D
 var _bones := {}
 
 
-func _init(style: Style) -> void:
-	var suffix := "low" if style == Style.LOW_POLY else "voxel"
-	var look := LowPoly.material() if style == Style.LOW_POLY else voxel_material()
-	var model := _load("soldier_" + suffix, look, self)
+func _init() -> void:
+	var model := load_model("soldier", self)
 	skeleton = model.find_children("*", "Skeleton3D")[0]
 	for i in skeleton.get_bone_count():
 		_bones[skeleton.get_bone_name(i)] = i
-	rifle = _load("rifle_" + suffix, look, skeleton)
-	shovel = _load("shovel_" + suffix, look, skeleton)
+	rifle = load_model("rifle", skeleton)
+	shovel = load_model("shovel", skeleton)
 	shovel.hide()
 
 
-static func _load(file: String, look: Material, parent: Node3D) -> Node3D:
+## A model from assets/models with the shared vertex-colour material.
+static func load_model(file: String, parent: Node) -> Node3D:
 	var model: Node3D = (load("res://assets/models/%s.glb" % file) as PackedScene).instantiate()
 	parent.add_child(model)
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D"):
-		mesh.material_override = look
+		mesh.material_override = LowPoly.material()
 	return model
-
-
-## Vertex colours times a small tile, where each cube has its own shade and a soft edge.
-static func voxel_material() -> StandardMaterial3D:
-	if _voxel_material == null:
-		var cubes := 16
-		var pixels := 8
-		var image := Image.create_empty(cubes * pixels, cubes * pixels, false, Image.FORMAT_RGB8)
-		for y in cubes * pixels:
-			for x in cubes * pixels:
-				var shade := 0.93 + 0.07 * float(hash(Vector2i(x / pixels, y / pixels)) % 100) / 100.0
-				if x % pixels == 0 or y % pixels == 0:
-					shade *= 0.92
-				image.set_pixel(x, y, Color(shade, shade, shade))
-		image.generate_mipmaps()
-		_voxel_material = LowPoly.material().duplicate()
-		_voxel_material.albedo_texture = ImageTexture.create_from_image(image)
-		_voxel_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	return _voxel_material
 
 
 # --- poses, each a loop in seconds ---

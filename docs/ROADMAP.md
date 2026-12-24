@@ -7,7 +7,9 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 
 - [x] Menu główne z makietą w tle, opcje, „Co nowego”, „Plan prac”
 - [x] Aktualizacja gry z menu na PC i Androidzie
-- [ ] Pierwsze wydanie do pobrania i sprawdzenie aktualizacji na telefonie autora
+- [x] Pierwsze wydanie do pobrania i sprawdzenie aktualizacji u autora
+- [x] Styl modeli wybrany: low poly; żołnierz z ruchami, broń ręczna, działo i skrzynia
+- [ ] Nowe modele w makiecie menu
 
 ## M1 – Piaskownica
 

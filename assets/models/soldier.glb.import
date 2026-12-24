@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cij4umfwmbxuw"
-path="res://.godot/imported/shovel_low.glb-122e536ef8785125e3ac692c654d11c4.scn"
+uid="uid://dgm30idvek375"
+path="res://.godot/imported/soldier.glb-7a2b8a4ccdd94986a297a82d4d8ca919.scn"
 
 [deps]
 
-source_file="res://assets/models/shovel_low.glb"
-dest_files=["res://.godot/imported/shovel_low.glb-122e536ef8785125e3ac692c654d11c4.scn"]
+source_file="res://assets/models/soldier.glb"
+dest_files=["res://.godot/imported/soldier.glb-7a2b8a4ccdd94986a297a82d4d8ca919.scn"]
 
 [params]
 

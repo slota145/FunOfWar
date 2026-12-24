@@ -22,9 +22,8 @@ def shade(color, k):
 class Part:
     """verts, faces (counter-clockwise from outside), a colour per face, weights {bone: w} per vertex."""
 
-    def __init__(self, verts, faces, colors, plain, weights, voxel):
-        self.verts, self.faces, self.colors, self.weights, self.voxel = verts, faces, colors, weights, voxel
-        self.plain = plain  # colours without the low-poly shade differences
+    def __init__(self, verts, faces, colors, weights):
+        self.verts, self.faces, self.colors, self.weights = verts, faces, colors, weights
 
 
 class Model:
@@ -34,20 +33,18 @@ class Model:
         self.parts = []
         self.rng = random.Random(seed)
 
-    def add(self, verts, faces, color, weights, jitter=0.05, voxel=0.0):
-        """color: one, or a list per face. weights: a bone name, or a list per vertex.
-        voxel: how far (in voxels) the voxel version may grow this part, so thin things survive; None = left out."""
+    def add(self, verts, faces, color, weights, jitter=0.05):
+        """color: one, or a list per face. weights: a bone name, or a list per vertex."""
         verts = [Vector(v) for v in verts]
         if isinstance(weights, str):
             weights = [{weights: 1.0}] * len(verts)
         colors = color if isinstance(color, list) else [color] * len(faces)
-        plain = colors
         colors = [shade(c, self.rng.uniform(-jitter, jitter)) for c in colors]
         # outward faces: the signed volume tells the winding
         volume = sum(verts[f[0]].dot(verts[f[i]].cross(verts[f[i + 1]])) for f in faces for i in range(1, len(f) - 1))
         if volume < 0:
             faces = [tuple(reversed(f)) for f in faces]
-        self.parts.append(Part(verts, faces, colors, plain, weights, voxel))
+        self.parts.append(Part(verts, faces, colors, weights))
 
     def loft(self, rings, color, weights, bottom=None, **kw):
         """Skin over rings (lists of points, equal counts), closed at both ends.
@@ -133,7 +130,7 @@ def oval(y, rx, rz, x=0.0, z=0.0, sides=12, square=2.0, phase=0.5):
 
 
 def low_poly_faces(model, occlusion=0.55):
-    """[(points, colours per corner, weights per corner, uvs)] with soft shadows in the corners."""
+    """[(points, colours per corner, weights per corner)] with soft shadows in the corners."""
     verts, faces = [], []
     for part in model.parts:
         base = len(verts)
@@ -151,128 +148,7 @@ def low_poly_faces(model, occlusion=0.55):
             for p in points:
                 start = p.lerp(middle, 0.12) + normal * 0.003
                 colors.append(tuple(c * (1 - occlusion * _covered(tree, start, normal, rays)) for c in color))
-            out.append((points, colors, [part.weights[i] for i in face], [(0, 0)] * len(points)))
-    return out
-
-
-def voxel_faces(model, size, paint=None, occlusion=0.55, tile=16):
-    """The same model cut into cubes, one grid per bone so the limbs can bend; equal neighbours are merged.
-    paint(cells) may recolour or add cells: {(x, y, z): colour} of each bone."""
-    grids = {}
-    for part in model.parts:
-        if part.voxel is None:
-            continue
-        tree = BVHTree.FromPolygons(part.verts, part.faces)
-        low = [math.floor(min(v[a] for v in part.verts) / size) - 1 for a in range(3)]
-        high = [math.ceil(max(v[a] for v in part.verts) / size) + 1 for a in range(3)]
-        for x in range(low[0], high[0]):
-            for y in range(low[1], high[1]):
-                for z in range(low[2], high[2]):
-                    p = Vector((x + 0.5, y + 0.5, z + 0.5)) * size
-                    at, normal, face, distance = tree.find_nearest(p)
-                    if distance > part.voxel * size and not _inside(tree, p):
-                        continue
-                    total = {}
-                    for i in part.faces[face]:
-                        near = 1.0 / (0.01 + (part.verts[i] - p).length)
-                        for bone, w in part.weights[i].items():
-                            total[bone] = total.get(bone, 0) + w * near
-                    top = max(total.values())
-                    for bone, w in total.items():
-                        if w > top * 0.55:  # near a joint the cube belongs to both bones
-                            grids.setdefault(bone, {})[(x, y, z)] = part.plain[face]
-    for bone in grids:
-        grids[bone] = _without_crumbs(grids[bone])
-    if paint:
-        paint(grids)
-    solid = set().union(*grids.values())
-    out = []
-    for bone, cells in grids.items():
-        out += _greedy(cells, solid, size, bone, occlusion, tile)
-    return out
-
-
-def _inside(tree, p):
-    """An odd number of walls on the way out; three directions, because a ray may slip along an edge."""
-    votes = 0
-    for way in (Vector((0.123, 0.987, 0.101)).normalized(), Vector((-0.911, 0.147, 0.386)).normalized(),
-                Vector((0.271, -0.302, 0.914)).normalized()):
-        walls, start = 0, p
-        while True:
-            at = tree.ray_cast(start, way)[0]
-            if at is None:
-                break
-            walls += 1
-            start = at + way * 1e-5
-        votes += walls % 2
-    return votes >= 2
-
-
-def _without_crumbs(cells, smallest=6):
-    """Drops loose cubes that touch nothing."""
-    left, out = set(cells), {}
-    while left:
-        group, queue = set(), [left.pop()]
-        while queue:
-            c = queue.pop()
-            group.add(c)
-            for a in range(3):
-                for s in (-1, 1):
-                    n = c[:a] + (c[a] + s,) + c[a + 1:]
-                    if n in left:
-                        left.remove(n)
-                        queue.append(n)
-        if len(group) >= smallest:
-            out.update({c: cells[c] for c in group})
-    return out
-
-
-def _greedy(cells, solid, size, bone, occlusion, tile):
-    out = []
-    weights = {bone: 1.0}
-    for axis in range(3):
-        u, v = (axis + 1) % 3, (axis + 2) % 3
-        for step in (-1, 1):
-            layers = {}
-            for cell, color in cells.items():
-                beside = list(cell)
-                beside[axis] += step
-                if tuple(beside) in cells:
-                    continue
-                dark = 0  # how many cubes lean over this face: a cheap, blocky soft shadow
-                for du in (-1, 0, 1):
-                    for dv in (-1, 0, 1):
-                        near = list(beside)
-                        near[u] += du
-                        near[v] += dv
-                        dark += tuple(near) in solid
-                level = 0 if dark < 2 else 1 if dark < 5 else 2
-                look = tuple(round(c * (1 - occlusion * 0.32 * level), 3) for c in color)
-                layers.setdefault(cell[axis], {})[(cell[u], cell[v])] = look
-            for level, layer in layers.items():
-                while layer:
-                    a, b = min(layer)
-                    look = layer[(a, b)]
-                    w = 1
-                    while layer.get((a + w, b)) == look:
-                        w += 1
-                    h = 1
-                    while all(layer.get((a + i, b + h)) == look for i in range(w)):
-                        h += 1
-                    for i in range(w):
-                        for j in range(h):
-                            del layer[(a + i, b + j)]
-                    points, uvs = [], []
-                    for i, j in ((0, 0), (w, 0), (w, h), (0, h)):
-                        p = [0, 0, 0]
-                        p[axis] = level + (1 if step > 0 else 0)
-                        p[u], p[v] = a + i, b + j
-                        points.append(Vector(p) * size)
-                        uvs.append(((a + i) / tile, (b + j) / tile))
-                    if step < 0:
-                        points.reverse()
-                        uvs.reverse()
-                    out.append((points, [look] * 4, [weights] * 4, uvs))
+            out.append((points, colors, [part.weights[i] for i in face]))
     return out
 
 
@@ -309,7 +185,7 @@ def write_glb(path, name, faces, bones=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     turn = lambda p: (p[0], -p[2], p[1])  # the game's axes -> Blender's
     verts, index, polygons = [], {}, []
-    for points, _, weights, _ in faces:
+    for points, _, weights in faces:
         polygon = []
         for p, w in zip(points, weights):
             key = (round(p.x, 5), round(p.y, 5), round(p.z, 5), tuple(sorted(w.items())))
@@ -321,12 +197,10 @@ def write_glb(path, name, faces, bones=None):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([turn(p) for p, _ in verts], [], polygons)
     colors = mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
-    layer = mesh.uv_layers.new(name="UVMap")
     corner = 0
-    for _, look, _, uvs in faces:
-        for c, uv in zip(look, uvs):
+    for _, look, _ in faces:
+        for c in look:
             colors.data[corner].color = (*c, 1.0)
-            layer.data[corner].uv = uv
             corner += 1
     mesh.materials.append(bpy.data.materials.new(name))
     body = bpy.data.objects.new(name, mesh)

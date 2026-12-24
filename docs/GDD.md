@@ -39,6 +39,5 @@ Coraz więcej ludzi do logistyki, produkcji i walki u boku gracza. Mają imiona,
 
 - PC: ok. 60–100 żołnierzy naraz. Telefon: mniej, według pomiaru.
 - Budynki z voxeli 10 cm, teren z voxeli ok. 20–25 cm.
-- Ludzie i broń: low poly albo voxele 2,5 cm, **do wyboru przez autora**. Oba modele są zrobione według referencji autora
-  (`docs/references/`), a film porównawczy robi `tools/showcase/film.sh`. Z planszy broni gotowe są karabin i łopata,
-  reszta (pistolet maszynowy, karabin maszynowy, działo, pocisk, skrzynia) po wyborze stylu.
+- Ludzie, broń, działa i pojazdy: **low poly** (decyzja autora po porównaniu z voxelami). Referencje: `docs/references/`.
+  Gotowe modele: żołnierz, karabin, pistolet maszynowy, karabin maszynowy, łopata, działo, pocisk, łuska, skrzynia.

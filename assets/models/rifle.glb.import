@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://6m2k2s3dyuaf"
-path="res://.godot/imported/soldier_voxel.glb-21f6bc52873cc34350a1a5b7ac5445e0.scn"
+uid="uid://bgrb3j2cdb4ln"
+path="res://.godot/imported/rifle.glb-81243bc6d79d22e6828b5910416f220b.scn"
 
 [deps]
 
-source_file="res://assets/models/soldier_voxel.glb"
-dest_files=["res://.godot/imported/soldier_voxel.glb-21f6bc52873cc34350a1a5b7ac5445e0.scn"]
+source_file="res://assets/models/rifle.glb"
+dest_files=["res://.godot/imported/rifle.glb-81243bc6d79d22e6828b5910416f220b.scn"]
 
 [params]
 

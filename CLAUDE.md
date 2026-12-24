@@ -14,6 +14,7 @@ walczy i patrzy, jak inni walczą. Inspiracje: Men of War, Foxhole, Running with
 - Gracz dorabia się coraz większej liczby pomocników: do logistyki, produkcji i walki u jego boku.
 - Szturm zaczyna się, gdy gracz kliknie, że jest gotowy: czas nie goni (odliczanie najwyżej jako opcja trudności).
 - Voxele (budynki 10 cm, teren ok. 20–25 cm), niszczenie budynków, leje po wybuchach. Budynki da się zniszczyć, ale nie za łatwo.
+- Ludzie, broń i pojazdy są **low poly**, nie z voxeli.
 - Trzy widoki do przełączania: z góry (główny), zza pleców i z oczu.
 - Lekki humor, **bez krwi**.
 - Wygodna na PC i na telefonie. Gdyby telefon był problemem, wersja na telefon może służyć tylko do testów.
@@ -48,7 +49,7 @@ tools/build.sh                            # APK, Windows, Linux i paczki aktuali
 
 Modele powstają z kodu w Blenderze: `tools/blender/build.sh` zapisuje je w `assets/models/` (nie edytuj ich ręcznie).
 Referencje od autora: `docs/references/`. Ruchy żołnierza liczy `scripts/art/soldier_rig.gd`.
-Porównanie stylów: `tools/showcase/film.sh <folder>` (ok. 3 min, uruchamiaj w tle).
+Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
 
 ## Aktualizacje gry
 
