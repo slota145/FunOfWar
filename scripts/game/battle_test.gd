@@ -10,6 +10,8 @@ const CHUNKS := 9
 const TOO_SLOW := 15.0
 const SMOOTH := 50.0
 const PLAYABLE := 30.0
+## A change of the picture may choke the first frames, so at least so many pass before measuring.
+const SETTLE_FRAMES := 12
 ## The largest battle again, each time with one thing changed; "again" at the end shows a device slowing down from heat.
 const VARIANTS: Array[String] = ["base", "shadows", "pixels", "statues", "hidden", "quiet", "closeup", "again"]
 
@@ -46,6 +48,8 @@ var _noise := FastNoiseLite.new()
 var _index := -1
 var _t := 0.0
 var _clock := 0
+var _settling := 0
+var _measured := 0.0
 var _boom := 0.0
 var _variant := ""
 var _vsync := DisplayServer.VSYNC_ENABLED
@@ -213,6 +217,8 @@ func _begin() -> void:
 	_t = 0.0
 	_boom = 0.0
 	_clock = 0
+	_settling = 0
+	_measured = 0.0
 	_frames.clear()
 	_sums = {}
 
@@ -261,10 +267,12 @@ func _process(delta: float) -> void:
 	if _variant != "statues":
 		_fight(delta)
 	_place_camera()
-	if _t > settle and frame > 0.0:
+	_settling += 1
+	if _t > settle and _settling > SETTLE_FRAMES:
+		_measured += frame / 1000.0
 		_sample(frame)
 	_show_progress()
-	if _t >= settle + (measure_variant if stage == "variant" else measure):
+	if _measured >= (measure_variant if stage == "variant" else measure):
 		_store()
 
 
@@ -347,7 +355,7 @@ func _summary() -> Dictionary:
 	out["worst"] = sorted[-1] if not sorted.is_empty() else 0.0
 	for key: String in ["men", "tanks", "cpu", "gpu", "calls", "tris"]:
 		out[key] = float(_sums.get(key, 0.0)) / count
-	out["memory"] = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	out["memory"] = float(OS.get_memory_info().get("available", 0)) / 1048576.0
 	out["video"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
 	return out
 
@@ -446,7 +454,7 @@ func report() -> String:
 			RenderingServer.get_video_adapter_api_version()],
 		"screen: %dx%d (view %dx%d) %.0f Hz | interrupted: %s" % [window.x, window.y, view.x, view.y,
 			DisplayServer.screen_get_refresh_rate(), _interrupted],
-		"columns: men/tanks | fps, 1% low, worst ms | ms: frame, men, tanks, render cpu, gpu | calls, k tris | MB ram, video",
+		"columns: men/tanks | fps, 1% low, worst ms | ms: frame, men, tanks, render cpu, gpu | calls, k tris | MB free ram, video",
 	])
 	for one in results:
 		lines.append(_line("%d/%d" % [one["men_count"], one["tank_count"]], one))
