@@ -23,6 +23,10 @@ Najpierw robimy obronę punktu lub mostu, potem kontrataki i ruchomy front.
 Zmyślone nazwy i flagi, ale z mrugnięciem okiem: po hełmach i czołgach wiadomo, kto jest kim. Bez krwi i bez symboli
 prawdziwych reżimów. Humor lekki, sytuacyjny.
 
+Autor przewiduje **wybór strony** przez gracza: każda ma własny sprzęt tej samej klasy (ciężarówka, czołg średni i ciężki,
+ciężkie działo przeciwlotnicze). Nasi: oliwkowi, obłe kształty w stylu alianckim. Druga strona: szaroniebiescy,
+kanciaste kształty w stylu niemieckim.
+
 ## Gracz
 
 - Jeden żołnierz. Trafiony na dobre robi „puf”, zostaje hełm, a on budzi się w **lazarecie** na zapleczu z plastrem
