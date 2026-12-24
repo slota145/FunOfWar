@@ -12,19 +12,34 @@ const LOOK_BY_TOUCH := 0.006
 const CREAM := Color("f7f0d6")
 const GREEN := Color(0.30, 0.33, 0.20, 0.72)
 const GOLD := Color("ffd15a")
-## Name, text, place from the bottom right corner (or from the top right one when y is negative), radius.
+## Name, text, place from the bottom right corner (or from the top right one when y is negative), radius,
+## and the mode in which it is there ("" = always).
 const BUTTONS: Array[Array] = [
-	["fire", "TOUCH_FIRE", Vector2(105, 120), 74.0],
-	["tool", "TOUCH_SHOVEL", Vector2(255, 78), 52.0],
-	["use", "TOUCH_ENTER", Vector2(90, 270), 56.0],
-	["view", "TOUCH_VIEW", Vector2(60, -60), 46.0],
-	["menu", "TOUCH_MENU", Vector2(170, -60), 46.0],
+	["fire", "TOUCH_FIRE", Vector2(105, 120), 74.0, "play"],
+	["tool", "TOUCH_SHOVEL", Vector2(255, 78), 52.0, "play"],
+	["use", "TOUCH_ENTER", Vector2(90, 270), 56.0, "play"],
+	["build", "TOUCH_BUILD", Vector2(375, 72), 48.0, "play"],
+	["order", "TOUCH_ORDER", Vector2(485, 72), 48.0, "play"],
+	["sandbags", "PLAN_SANDBAGS", Vector2(105, 110), 66.0, "choose"],
+	["wire", "PLAN_WIRE", Vector2(255, 110), 66.0, "choose"],
+	["trench", "PLAN_TRENCH", Vector2(405, 110), 66.0, "choose"],
+	["remove", "TOUCH_REMOVE", Vector2(255, 250), 56.0, "choose"],
+	["cancel", "TOUCH_CANCEL", Vector2(105, 255), 56.0, "choose place"],
+	["put", "TOUCH_PUT", Vector2(105, 120), 74.0, "place"],
+	["turn", "TOUCH_TURN", Vector2(255, 78), 52.0, "place"],
+	["view", "TOUCH_VIEW", Vector2(60, -60), 46.0, ""],
+	["menu", "TOUCH_MENU", Vector2(170, -60), 46.0, ""],
 ]
 
 var touch := OS.has_feature("mobile")
 ## x to the right, y forward.
 var move := Vector2.ZERO
 var trigger := false
+## The button for work is held down.
+var using := false
+## "play", "choose" (what to build) or "place" (where).
+var mode := "play"
+var can_remove := false
 ## Radians to turn the view by since the last take_look().
 var _look := Vector2.ZERO
 ## Where the player aims on the screen; without a finger there it is Vector2.INF.
@@ -67,10 +82,12 @@ func _process(_delta: float) -> void:
 	if touch:
 		var by := (_stick_now - _stick_from) / STICK_SIZE if _stick_finger >= 0 else Vector2.ZERO
 		move = Vector2(by.x, -by.y).limit_length() if by.length() > 0.15 else Vector2.ZERO
-		trigger = _held.values().has("fire") or (from_above and _aim_finger >= 0)
+		trigger = mode == "play" and (_held.values().has("fire") or (from_above and _aim_finger >= 0))
+		using = _held.values().has("use")
 	else:
 		move = Vector2(_key(KEY_D, KEY_RIGHT) - _key(KEY_A, KEY_LEFT), _key(KEY_W, KEY_UP) - _key(KEY_S, KEY_DOWN)).limit_length()
-		trigger = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _aim_finger == 0
+		trigger = mode == "play" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _aim_finger == 0
+		using = mode == "play" and _key(KEY_F, KEY_E) > 0.0
 		aim_at = get_viewport().get_mouse_position() if from_above else Vector2.INF
 	var catch := Input.MOUSE_MODE_VISIBLE
 	if not touch and not get_tree().paused:
@@ -98,6 +115,7 @@ func release() -> void:
 	_look = Vector2.ZERO
 	move = Vector2.ZERO
 	trigger = false
+	using = false
 	aim_at = Vector2.INF
 
 
@@ -120,7 +138,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_back_to_mouse()
 		var click := event as InputEventMouseButton
 		if click.button_index == MOUSE_BUTTON_LEFT:
-			_aim_finger = 0 if click.pressed else -1  # only clicks that no panel took
+			_aim_finger = 0 if click.pressed and mode == "play" else -1  # only clicks that no panel took
+			if click.pressed and mode == "place":
+				pressed.emit("put")
+		elif click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and mode != "play":
+			pressed.emit("cancel")
 		elif click.pressed and click.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			pressed.emit("closer" if click.button_index == MOUSE_BUTTON_WHEEL_UP else "farther")
 	elif event is InputEventMouseMotion:
@@ -136,9 +158,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_Q:
 				pressed.emit("tool")
 			KEY_1:
-				pressed.emit("rifle")
+				pressed.emit("rifle" if mode == "play" else "sandbags")
 			KEY_2:
-				pressed.emit("shovel")
+				pressed.emit("shovel" if mode == "play" else "wire")
+			KEY_3:
+				pressed.emit("trench")
+			KEY_X:
+				pressed.emit("remove")
+			KEY_R:
+				pressed.emit("turn")
+			KEY_B:
+				pressed.emit("build" if mode == "play" else "cancel")
+			KEY_H:
+				pressed.emit("order")
 
 
 func _back_to_mouse() -> void:
@@ -186,7 +218,17 @@ func _on_touch(event: InputEvent) -> void:
 
 
 func _shown(button: String) -> bool:
-	return can_use if button == "use" else (has_tools or button != "tool")
+	for one in BUTTONS:
+		if one[0] == button and one[4] != "" and not mode in (one[4] as String).split(" "):
+			return false
+	match button:
+		"use":
+			return can_use
+		"remove":
+			return can_remove
+		"tool", "build", "order":
+			return has_tools
+	return true
 
 
 func _place(button: Array) -> Vector2:

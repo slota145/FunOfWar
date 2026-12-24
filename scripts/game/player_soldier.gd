@@ -1,8 +1,11 @@
 class_name PlayerSoldier
 extends Node3D
-## The player's own soldier: walks, climbs, shoots his rifle and digs.
+## A soldier who can do everything the player needs: walks, climbs, shoots, digs, carries and works.
+## The helpers are the same soldiers, moved by their own heads.
 
 const SPEED := 3.7
+## With something in the arms.
+const LADEN_SPEED := 2.7
 const RADIUS := 0.28
 const CLIMB := 1.6
 const RELOAD := 1.6
@@ -25,6 +28,19 @@ var _dig := -1.0
 var _dug := 0
 var _bolt_heard := true
 var _step := 0.0
+## What he carries: "", "wood" or "bags".
+var cargo := ""
+var _cargo_node: Node3D
+var _toil := ""
+var _toil_t := 0.0
+var _axe := MeshInstance3D.new()
+var _hammer := MeshInstance3D.new()
+
+## Kinds of work: seconds of one stroke and the part of it at which the tool lands.
+const TOIL := {
+	"chop": [1.15, 0.62], "hammer": [0.55, 0.5], "pat": [0.7, 0.5],
+	"dig": [SoldierRig.DIG_TIME / DIG_PACE, 0.28], "fill": [SoldierRig.DIG_TIME / DIG_PACE, 0.28],
+}
 
 
 ## [param look]: the name of a soldier in assets/models.
@@ -32,25 +48,39 @@ func _init(on: Battlefield, look := "soldier") -> void:
 	field = on
 	rig = SoldierRig.new(look)
 	add_child(rig)
+	_axe.mesh = _make_axe(0.78, Vector3(0.05, 0.20, 0.13), -0.05)
+	_hammer.mesh = _make_axe(0.32, Vector3(0.07, 0.15, 0.06), 0.0)
+	for held: MeshInstance3D in [_axe, _hammer]:
+		held.material_override = LowPoly.material()
+		held.hide()
+		rig.skeleton.add_child(held)
 
 
 ## [param move]: direction in the world (up to length 1), [param aim]: the point he looks at.
 func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 	_t += delta
 	_since += delta
+	if _toil != "":
+		_stop_toil()
+	if cargo != "":
+		trigger = false
 	var digging := _dig >= 0.0
 	if digging:
 		move = Vector3.ZERO
 	_walk_on(delta, move)
 	var to := aim - position
 	var aims := always_aims or trigger or _since < 2.4 or digging
+	if cargo != "":
+		aims = always_aims
 	var facing := Vector3(to.x, 0, to.z) if aims else move
 	if facing.length() > 0.15:
 		rotation.y = lerp_angle(rotation.y, atan2(-facing.x, -facing.z), 1.0 - exp(-delta * (30.0 if always_aims else 14.0)))
 	var flat := Vector2(to.x, to.z).length()
 	var wanted := clampf(atan2(to.y - 1.35, maxf(flat, 0.6)), -1.0, 1.0)
 	pitch = lerpf(pitch, wanted if aims and tool == "rifle" else 0.0, 1.0 - exp(-delta * 16.0))
-	if tool == "rifle":
+	if cargo != "":
+		pass  # both hands are full
+	elif tool == "rifle":
 		if trigger and _since >= RELOAD and absf(angle_difference(rotation.y, atan2(-to.x, -to.z))) < 0.3:
 			_shoot(aim)
 		_work_bolt()
@@ -64,7 +94,7 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 
 func _walk_on(delta: float, move: Vector3) -> void:
 	walking = move.length() > 0.1
-	var way := move.limit_length() * SPEED * delta
+	var way := move.limit_length() * (SPEED if cargo == "" else LADEN_SPEED) * delta
 	var climbing := false
 	if walking:
 		for one: Vector3 in [way, Vector3(way.x, 0, 0), Vector3(0, 0, way.z)]:
@@ -147,6 +177,8 @@ func _keep_digging(delta: float, aim: Vector3) -> void:
 func _pose(aims: bool) -> void:
 	if _dig >= 0.0:
 		rig.pose_dig(_dig)
+	elif cargo != "":
+		rig.pose_carry(_walk, _cargo_node, walking)
 	elif tool == "shovel":
 		if walking:
 			rig.pose_walk(_walk, rig.shovel)
@@ -163,3 +195,75 @@ func _pose(aims: bool) -> void:
 ## How ready the next shot is, 0 to 1.
 func ready_share() -> float:
 	return clampf(_since / RELOAD, 0.0, 1.0) if tool == "rifle" else 1.0
+
+
+# --- carrying and working ---
+
+func pick_up(kind: String) -> void:
+	put_down()
+	cargo = kind
+	_dig = -1.0
+	_cargo_node = Yard.make_item(kind)
+	rig.skeleton.add_child(_cargo_node)
+	rig.pose_carry(_walk, _cargo_node, false)
+
+
+## Empties the hands; returns what was in them.
+func put_down() -> String:
+	var out := cargo
+	cargo = ""
+	if _cargo_node:
+		_cargo_node.queue_free()
+		_cargo_node = null
+	return out
+
+
+## One frame of work on something at [param at] instead of step(); true whenever the tool lands.
+func toil(delta: float, what: String, at: Vector3) -> bool:
+	_t += delta
+	_walk_on(delta, Vector3.ZERO)
+	if _toil != what:
+		_stop_toil()
+		_toil = what
+	var to := at - position
+	if Vector2(to.x, to.z).length() > 0.1:
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-delta * 10.0))
+	var stroke: float = TOIL[what][0]
+	var lands: float = TOIL[what][1]
+	var before := _toil_t
+	_toil_t += delta
+	_axe.visible = what == "chop"
+	_hammer.visible = what == "hammer"
+	var p := fmod(_toil_t, stroke) / stroke
+	match what:
+		"dig", "fill":
+			rig.pose_dig(p * SoldierRig.DIG_TIME)
+		"chop":
+			# up over the shoulder, down with a swing, a short rest in the wood
+			var up := smoothstep(0.0, 0.42, p) * (1.0 - smoothstep(0.5, lands, p))
+			_axe.transform = Transform3D(Basis(Vector3.RIGHT, lerpf(-0.15, 1.9, up)) * Basis(Vector3.BACK, 0.5 * (1.0 - up)),
+				Vector3(0.03, lerpf(0.92, 1.38, up), lerpf(-0.40, -0.26, up)))
+			var held := _axe.transform
+			rig.pose_work(lerpf(0.45, 0.0, up), 0.0, held * Vector3(0, 0, -0.10), held * Vector3(0, 0, 0.18))
+			_axe.show()
+		_:
+			var up := smoothstep(0.0, 0.35, p) * (1.0 - smoothstep(0.38, lands, p))
+			var hand := Vector3(0.16, lerpf(0.72, 1.12, up), lerpf(-0.50, -0.36, up))
+			_hammer.transform = Transform3D(Basis(Vector3.RIGHT, lerpf(-0.1, 1.1, up)), hand)
+			rig.pose_work(0.62, 0.0, Vector3(-0.17, 0.70, -0.46), hand)
+	return floori((_toil_t - lands * stroke) / stroke) > floori((before - lands * stroke) / stroke)
+
+
+func _stop_toil() -> void:
+	_toil = ""
+	_toil_t = 0.0
+	_axe.hide()
+	_hammer.hide()
+
+
+## An axe or a hammer along -Z, held at the origin.
+static func _make_axe(long: float, head: Vector3, drop: float) -> ArrayMesh:
+	var s := LowPoly.new()
+	s.box(Vector3(0, 0, 0.27 - long * 0.5), Vector3(0.034, 0.04, long), Color("a87f4d"))
+	s.box(Vector3(0, drop, 0.27 - long + 0.06), head, Color("7d858c"))
+	return s.commit()

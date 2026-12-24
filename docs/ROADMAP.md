@@ -19,13 +19,14 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Wsiadanie do czołgu i jazda czołgiem (życzenie autora)
 - [ ] Próba poligonu na telefonie autora: płynność i wygoda sterowania
 - [x] Test wielkich bitew w menu: mierzy sprzęt i daje wyniki do skopiowania (pomysł autora)
-- [ ] Wyniki testu z telefonu autora; dopiero po nim ustalamy wielkość map
+- [x] Wyniki testu z telefonu autora: bitwy na razie do 100 żołnierzy
 
 ## M2 – Zaplecze
 
-- [ ] Surowce, magazyn, noszenie skrzyń
-- [ ] Stawianie planów i wspólne budowanie: worki z piaskiem, okopy, zasieki
-- [ ] Pierwszy pomocnik i proste rozkazy
+- [x] Surowce, magazyn, noszenie skrzyń
+- [x] Stawianie planów i wspólne budowanie: worki z piaskiem, okopy, zasieki
+- [x] Pierwszy pomocnik i proste rozkazy
+- [ ] Próba zaplecza u autora: tempo budowania, wygoda, mądrość Zenka
 
 ## M3 – Obrona mostu
 

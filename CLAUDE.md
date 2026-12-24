@@ -54,7 +54,8 @@ Modele powstają z kodu w Blenderze: `tools/blender/build.sh` zapisuje je w `ass
 Budynki z voxeli: `tools/buildings/*.py` -> `assets/buildings/` (niszczenie: `scripts/world/voxel_building.gd`).
 Referencje od autora: `docs/references/`. Ruchy żołnierza liczy `scripts/art/soldier_rig.gd`.
 Poligon (`scenes/training_range.tscn`, kod w `scripts/game/`) nie używa silnika fizyki: chodzenie i strzały pytają wprost voxele.
-Jego zdjęcia robi `tools/range_shot.gd`. Test wielkich bitew: `scripts/game/battle_test.gd`
+Zaplecze: `yard.gd` (surowce, plany, wszystkie prace), `helper.gd` (głowa pomocnika), `path_map.gd` (szukanie drogi).
+Zdjęcia: `tools/range_shot.gd`, `tools/yard_shot.gd`. Test wielkich bitew: `scripts/game/battle_test.gd`
 (raport od autora czytaj według wiersza `columns`), zdjęcia: `tools/battle_shot.gd`. Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
 
 ## Aktualizacje gry

@@ -2,6 +2,12 @@
 
 ## Poprawki do 0.1.0
 
+- **Zaplecze na poligonie!** Przy obozie są stosy drewna i worków oraz piaskownica (służbowa). Rąbiesz drzewa siekierą,
+  napełniasz worki łopatą i nosisz wszystko w rękach.
+- **Budowanie:** wybierasz worki z piaskiem, zasieki albo okop, stawiasz plan i budujesz go kawałek po kawałku.
+- **Zenek, Twój pierwszy pomocnik,** sam przynosi materiał i buduje Twoje plany. Zna trzy rozkazy: „buduj”, „zbieraj”
+  i „za mną”.
+- Drzewo przewrócone czołgiem albo wybuchem też zamienia się w drewno.
 - **Test wielkich bitew w menu:** na pole wychodzi coraz więcej żołnierzy i czołgów, a gra mierzy, ile udźwignie Twój
   sprzęt. Na koniec skopiujesz wyniki jednym przyciskiem i wyślesz twórcom.
 - **Poligon! Przycisk „Graj” wreszcie działa.** Chodzisz swoim żołnierzem, strzelasz do tarcz, kopiesz okopy łopatą

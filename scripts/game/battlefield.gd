@@ -6,6 +6,8 @@ extends Node3D
 
 ## Something exploded near: how strongly the picture should shake.
 signal shaken(at: Vector3, strength: float)
+## A tree lies on the ground.
+signal felled(tree: Solid)
 
 const STEP := 0.45
 const BODY := 1.6
@@ -102,6 +104,11 @@ func add_solid(kind: String, node: Node3D, at: Vector3, yaw: float, half: Vector
 		add_child(node)
 	solids.append(solid)
 	return solid
+
+
+func remove_solid(solid: Solid) -> void:
+	solids.erase(solid)
+	solid.node.queue_free()
 
 
 # --- where one can stand ---
@@ -307,6 +314,7 @@ func knock_down(solid: Solid, from: Vector3) -> void:
 		tween.tween_callback(func() -> void: solid.fallen = false)
 	else:
 		tween.tween_method(fall, 0.0, 1.0, 1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tween.tween_callback(func() -> void: felled.emit(solid))
 
 
 func _on_part_landed(point: Vector3, voxels: int) -> void:

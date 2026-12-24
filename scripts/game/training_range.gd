@@ -1,6 +1,6 @@
 extends Screen
-## The training range, the first playable place: walk, dig, shoot at targets, take a tank for a ride
-## and pull houses down. No enemy and no way to lose.
+## The training range, the first playable place: walk, dig, shoot at targets, take a tank for a ride,
+## pull houses down, and build fortifications with a helper. No enemy and no way to lose.
 
 const CHUNKS := 9
 const START := Vector3(0, 0, 14)
@@ -8,6 +8,12 @@ const HOUSE := Vector3(13, 0, -11)
 const BARN := Vector3(-16, 0, -13)
 const SHED := Vector3(24, 0, 4)
 const CAMP := Vector3(-9, 0, 17)
+## Piles of wood and sandbags, and the sand pit.
+const WOOD := Vector3(-3.0, 0, 21.5)
+const BAGS := Vector3(0.2, 0, 21.5)
+const SAND := Vector3(5.2, 0, 21.5)
+## How far from the soldier a fortification can be planned.
+const PLAN_FROM := 14.0
 const TANKS := {"medium_tank": Vector3(7, 0, 13), "heavy_tank": Vector3(13.5, 0, 13)}
 const TARGETS: Array[Vector3] = [Vector3(-6, 0, -9), Vector3(-2.5, 0, -12), Vector3(1, 0, -8), Vector3(3.5, 0, -14), Vector3(0, 0, -19)]
 const BOARD_FROM := 3.9
@@ -19,7 +25,18 @@ var controls := BattleControls.new()
 var tanks: Array[Tank] = []
 ## The tank the player sits in, or null.
 var tank: Tank
+var yard: Yard
+var helper: Helper
 var _near: Tank
+## What the soldier can do here with his hands (see Yard.what).
+var _offer := {}
+## The button for work was used up and has to be let go first.
+var _spent := false
+var _plan := ""
+var _plan_at := Vector3.INF
+var _plan_yaw := 0.0
+var _plan_fits := false
+var _ghost: Node3D
 var _aim := Vector3.ZERO
 var _facing := Vector3.FORWARD
 var _boarding := false
@@ -49,6 +66,15 @@ func _ready() -> void:
 	soldier = PlayerSoldier.new(field)
 	field.add_child(soldier)
 	soldier.position = _on_ground(START)
+	yard = Yard.new(field)
+	field.add_child(yard)
+	yard.place(_on_ground(WOOD), _on_ground(BAGS), _on_ground(SAND))
+	yard.give("wood", 4)
+	yard.give("bags", 6)
+	var zenek := PlayerSoldier.new(field, "engineer")
+	field.add_child(zenek)
+	zenek.position = _on_ground(WOOD + Vector3(1.5, 0, -2.5))
+	helper = Helper.new(zenek, yard, PathMap.new(field), soldier)
 	camera = PlayerCamera.new(field)
 	add_child(camera)
 	camera.current = true
@@ -72,9 +98,10 @@ func _height(x: float, z: float) -> float:
 	var h := _noise.get_noise_2d(x, z) * 1.3 + 0.35
 	var edge := maxf(absf(x), absf(z))
 	h += smoothstep(26.0, 36.0, edge) * 1.6
-	for flat: Array in [[HOUSE, 7.5], [BARN, 8.5], [SHED, 5.5], [CAMP, 6.0], [START, 5.0], [TANKS["medium_tank"], 5.0], [TANKS["heavy_tank"], 5.0]]:
+	for flat: Array in [[HOUSE, 7.5], [BARN, 8.5], [SHED, 5.5], [CAMP, 6.0], [START, 5.0], [BAGS, 7.0], [TANKS["medium_tank"], 5.0], [TANKS["heavy_tank"], 5.0]]:
 		var far := Vector2(x - flat[0].x, z - flat[0].z).length()
 		h = lerpf(0.0, h, smoothstep(float(flat[1]), float(flat[1]) + 5.0, far))
+	h += 0.5 * smoothstep(1.9, 0.6, Vector2(x - SAND.x, z - SAND.z).length())
 	# a stretch of trench to start with, its soil thrown forward
 	if x > -9.0 and x < 4.5:
 		var off := z - _trench(x)
@@ -92,6 +119,8 @@ static func _trench(x: float) -> float:
 func _kind(x: float, z: float) -> int:
 	if x > -10.0 and x < 5.5 and absf(z - _trench(x) + 0.3) < 1.3:
 		return Terrain.SOIL
+	if Vector2(x - SAND.x, z - SAND.z).length() < 2.1 + _noise.get_noise_2d(x * 9.0, z * 9.0) * 0.6:
+		return Terrain.ROAD
 	var road := 9.5 + _noise.get_noise_1d(x * 3.0) * 4.0
 	return Terrain.ROAD if absf(z - road) < 1.5 else Terrain.GRASS
 
@@ -141,7 +170,7 @@ func _add_world() -> void:
 		var at := Vector3(cos(angle), 0, sin(angle)) * far
 		if i % 9 == 0:
 			at *= 0.72
-		if at.distance_to(CAMP) < 9.0 or at.distance_to(BARN) < 10.0 or at.distance_to(SHED) < 8.0 or at.distance_to(HOUSE) < 10.0:
+		if at.distance_to(CAMP) < 9.0 or at.distance_to(BAGS) < 7.0 or at.distance_to(BARN) < 10.0 or at.distance_to(SHED) < 8.0 or at.distance_to(HOUSE) < 10.0:
 			continue
 		var tree := SoldierRig.load_model(kinds[rng.randi() % 3], field)
 		field.add_solid("tree", tree, _on_ground(at) - Vector3(0, 0.1, 0), rng.randf() * TAU, Vector3(0.22, 1.6, 0.22))
@@ -193,6 +222,7 @@ func _process(delta: float) -> void:
 		_drive(delta)
 	elif not _boarding:
 		_walk(delta)
+	helper.step(delta)
 	var at := tank.position if tank else soldier.position
 	var eyes := tank.hatch() + Vector3(0, 0.62, 0) if tank else soldier.to_global(Vector3(0, 1.53, -0.10))
 	camera.follow(delta, at, eyes, tank != null)
@@ -202,6 +232,11 @@ func _process(delta: float) -> void:
 		for one in tanks:
 			if one.position.distance_to(soldier.position) < BOARD_FROM:
 				_near = one
+		if _near == null:
+			_offer = yard.what(soldier.position, soldier.cargo)
+	if _near or tank or _boarding:
+		_offer = {}
+	_aim_plan()
 	_doors_in -= delta
 	if _doors_in <= 0.0:
 		_doors_in = 0.25
@@ -232,6 +267,10 @@ func _walk(delta: float) -> void:
 		way = way.rotated(Vector3.UP, camera.yaw)
 	if way.length() > 0.2 and controls.aim_at == Vector2.INF:
 		_facing = way.normalized()
+	_spent = _spent and controls.using
+	if controls.using and not _spent and not _offer.is_empty() and way.length() < 0.2:
+		_spent = yard.act(soldier, _offer, delta)
+		return
 	soldier.always_aims = camera.view != PlayerCamera.TOP
 	soldier.step(delta, way, _aim, controls.trigger)
 
@@ -261,6 +300,9 @@ func _on_pressed(what: String) -> void:
 			if tank:
 				_climb_out()
 			elif _near and not _boarding:
+				_spent = true
+				_set_mode("play")
+				soldier_drops()
 				_climb_in(_near)
 		"view":
 			camera.view = (camera.view + 1) % 3
@@ -268,6 +310,25 @@ func _on_pressed(what: String) -> void:
 				var to := _aim - (tank.position if tank else soldier.position)
 				camera.yaw = atan2(-to.x, -to.z)
 				camera.pitch = -0.12
+		"build":
+			if tank == null and not _boarding:
+				_set_mode("choose")
+		"cancel":
+			_set_mode("play")
+		"sandbags", "wire", "trench":
+			if controls.mode != "play":
+				_set_mode("place", what)
+		"turn":
+			_plan_yaw = wrapf(_plan_yaw + PI / 4, -PI, PI)
+		"put":
+			_put_plan()
+		"remove":
+			var old := _plan_near()
+			if old and controls.mode == "choose":
+				yard.remove_plan(old)
+		"order":
+			helper.next_order()
+			Sounds.at(field, "voice_yes", helper.body.position, -4.0)
 		"tool", "rifle", "shovel":
 			if tank == null:
 				var next := what
@@ -278,6 +339,70 @@ func _on_pressed(what: String) -> void:
 			camera.zoom = clampf(camera.zoom * (0.9 if what == "closer" else 1.1), 0.6, 1.9)
 		"menu":
 			_set_paused(true)
+
+
+# --- plans of fortifications ---
+
+func _set_mode(mode: String, plan := "") -> void:
+	controls.mode = mode
+	_plan = plan
+	_plan_at = Vector3.INF
+	_show_ghost()
+
+
+func _show_ghost() -> void:
+	if _ghost:
+		_ghost.queue_free()
+		_ghost = null
+	if _plan != "":
+		_ghost = Yard.make_ghost(_plan, _plan_fits)
+		field.add_child(_ghost)
+
+
+## Moves the see-through picture to where the player points; without a finger it waits before the soldier.
+func _aim_plan() -> void:
+	if _plan == "":
+		return
+	var points := camera.view != PlayerCamera.TOP or controls.aim_at != Vector2.INF
+	var to := _aim - soldier.position
+	to.y = 0.0
+	if points:
+		_plan_at = soldier.position + to.limit_length(PLAN_FROM)
+	elif _plan_at == Vector3.INF or _plan_at.distance_to(soldier.position) > PLAN_FROM + 2.0:
+		_plan_at = soldier.position + _facing * 3.0
+	_plan_at = _on_ground(_plan_at)
+	var good := yard.fits(_plan, _plan_at, _plan_yaw)
+	if good != _plan_fits:
+		_plan_fits = good
+		_show_ghost()
+	_ghost.position = _plan_at
+	_ghost.rotation.y = _plan_yaw
+
+
+func _put_plan() -> void:
+	if _plan == "" or not _plan_fits:
+		return
+	yard.add_plan(_plan, _plan_at, _plan_yaw)
+	Sounds.at(field, "hammer", _plan_at, -8.0)
+	_plan_fits = false  # until the next look; its place is taken now
+	_show_ghost()
+	if not controls.touch:
+		return
+	# the next one stands beside it, ready for a whole line
+	_plan_at += Vector3(2.0 * Vector3(Yard.PLANS[_plan]["half"]).x + 0.12, 0, 0).rotated(Vector3.UP, _plan_yaw)
+
+
+func _plan_near() -> Yard.Plan:
+	for plan in yard.plans:
+		if plan.far(soldier.position) < 2.5:
+			return plan
+	return null
+
+
+## Nobody climbs into a tank with a log.
+func soldier_drops() -> void:
+	if soldier.cargo != "":
+		yard.act(soldier, yard.offer("drop", null), 0.0)
 
 
 ## Up the side of the tank, over the edge of the hatch and in.
@@ -332,11 +457,13 @@ func _show_head(on: bool) -> void:
 
 
 func _open_doors() -> void:
+	var people: Array[Vector3] = [helper.body.position]
+	if tank == null:
+		people.append(soldier.position)
 	for building in field.buildings:
-		if building.position.distance_to(soldier.position) > 12.0:
-			continue
 		for i in building.door_count():
-			var open := building.door_place(i).distance_to(soldier.position) < 2.0 and tank == null
+			var door := building.door_place(i)
+			var open := people.any(func(one: Vector3) -> bool: return door.distance_to(one) < 2.0)
 			if building.has_meta("door%d" % i) != open:
 				if open:
 					building.set_meta("door%d" % i, true)
@@ -360,8 +487,9 @@ func _hide_roof() -> void:
 
 func _refresh_hud() -> void:
 	controls.insets = _content.insets
-	controls.can_use = tank != null or _near != null
-	controls.use_text = "TOUCH_LEAVE" if tank else "TOUCH_ENTER"
+	controls.can_use = tank != null or _near != null or not _offer.is_empty()
+	controls.use_text = "TOUCH_LEAVE" if tank else str(_offer.get("text", "TOUCH_ENTER"))
+	controls.can_remove = controls.mode == "choose" and _plan_near() != null
 	controls.has_tools = tank == null
 	controls.tool_text = "TOUCH_RIFLE" if soldier.tool == "shovel" else "TOUCH_SHOVEL"
 	controls.ready_share = tank.ready_share() if tank else soldier.ready_share()
@@ -378,15 +506,23 @@ func _refresh_hud() -> void:
 		var spot := barrel.origin - barrel.basis.z.normalized() * far
 		if not camera.is_position_behind(spot):
 			controls.gun_sight = camera.unproject_position(spot)
-	_prompt.visible = _near != null and not controls.touch
+	_prompt.visible = (_near != null or not _offer.is_empty()) and not controls.touch and controls.mode == "play"
+	_prompt.text = tr("PROMPT_HOLD" if _offer.get("hold", false) else "PROMPT_USE") % tr(controls.use_text)
 	_hint.visible = not controls.touch
-	_hint.text = tr("HINT_TANK" if tank else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE"))
+	var hint := "HINT_TANK" if tank else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
+	if controls.mode != "play":
+		hint = "HINT_CHOOSE" if controls.mode == "choose" else "HINT_PLACE"
+	_hint.text = tr(hint) + ("\n" + tr("HINT_REMOVE") if controls.can_remove else "")
+	%Helper.text = "%s: %s\n%s" % [tr(Helper.NAME), tr("ORDER_" + helper.order.to_upper()), tr(helper.mood)]
 	_frames.text = tr("FRAMES") % Engine.get_frames_per_second()
 
 
 # --- the pause ---
 
 func go_back() -> void:
+	if controls.mode != "play" and not get_tree().paused:
+		_set_mode("play")
+		return
 	if is_instance_valid(_options) and not _options.is_queued_for_deletion():
 		return  # the options close themselves
 	_set_paused(not get_tree().paused)

@@ -36,7 +36,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
 theme_override_font_sizes/font_size = 30
-text = "PROMPT_TANK"
+auto_translate_mode = 2
 horizontal_alignment = 1
 
 [node name="Hint" type="Label" parent="SafeArea/Bottom"]
@@ -48,13 +48,24 @@ theme_type_variation = &"MutedLabel"
 theme_override_colors/font_outline_color = Color(0.1, 0.1, 0.06, 0.8)
 theme_override_constants/outline_size = 6
 
-[node name="Frames" type="Label" parent="SafeArea"]
-unique_name_in_owner = true
-auto_translate_mode = 2
+[node name="Corner" type="VBoxContainer" parent="SafeArea"]
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="Frames" type="Label" parent="SafeArea/Corner"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
 theme_type_variation = &"MutedLabel"
+theme_override_colors/font_outline_color = Color(0.1, 0.1, 0.06, 0.8)
+theme_override_constants/outline_size = 6
+
+[node name="Helper" type="Label" parent="SafeArea/Corner"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+layout_mode = 2
 theme_override_colors/font_outline_color = Color(0.1, 0.1, 0.06, 0.8)
 theme_override_constants/outline_size = 6
 

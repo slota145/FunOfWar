@@ -37,10 +37,9 @@ UPDATE_RETRY,Spróbuj ponownie,Try again
 UPDATE_ONLY_EXPORTED,Aktualizacje działają w zainstalowanej grze (nie w edytorze).,Updates work in the installed game (not in the editor).
 UPDATE_SEE_MENU,Nowa wersja czeka w menu głównym.,A new version is waiting in the main menu.
 INFO_MISSING,Brak pliku z opisem.,The document is missing.
-HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   Esc: pauza","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   Esc: pause"
-HINT_SHOVEL,"WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   Esc: pauza","WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   Esc: pause"
+HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   B: buduj   |   H: rozkaz","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   B: build   |   H: order"
+HINT_SHOVEL,"WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   B: buduj   |   H: rozkaz","WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   B: build   |   H: order"
 HINT_TANK,"W, S: jazda   |   A, D: skręt   |   Lewy przycisk: ognia!   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   Left button: fire!   |   F: get out   |   V: view   |   Esc: pause"
-PROMPT_TANK,F: wsiądź do czołgu,F: get in the tank
 TOUCH_FIRE,Ognia!,Fire!
 TOUCH_SHOVEL,Łopata,Shovel
 TOUCH_RIFLE,Karabin,Rifle
@@ -72,3 +71,42 @@ BENCH_NOTE,"Kopiują się też szczegóły dla twórców: model urządzenia, sys
 BENCH_COPY,Kopiuj wyniki,Copy the results
 BENCH_COPIED,Skopiowane!,Copied!
 BENCH_AGAIN,Jeszcze raz,Once more
+HINT_CHOOSE,"1: worki z piaskiem (4 worki)   |   2: zasieki (2 drewna)   |   3: okop (sama łopata)   |   B: wróć","1: sandbags (4 bags)   |   2: barbed wire (2 wood)   |   3: trench (just a shovel)   |   B: back"
+HINT_PLACE,"Lewy przycisk: postaw plan   |   R: obróć   |   Prawy przycisk: koniec","Left button: place the plan   |   R: turn   |   Right button: done"
+HINT_REMOVE,X: usuń plan obok,X: remove the plan next to you
+PROMPT_USE,F: %s,F: %s
+PROMPT_HOLD,Trzymaj F: %s,Hold F: %s
+TOUCH_BUILD,Buduj,Build
+TOUCH_ORDER,Rozkaz,Order
+TOUCH_REMOVE,Usuń plan,Remove
+TOUCH_CANCEL,Koniec,Done
+TOUCH_PUT,Postaw,Place
+TOUCH_TURN,Obróć,Turn
+PLAN_SANDBAGS,Worki,Sandbags
+PLAN_WIRE,Zasieki,Wire
+PLAN_TRENCH,Okop,Trench
+ITEM_WOOD,Drewno,Wood
+ITEM_BAGS,Worki,Bags
+SIGN_SAND,Piasek,Sand
+USE_DELIVER,Dołóż,Add it
+USE_STORE,Odłóż,Store
+USE_DROP,Połóż,Drop
+USE_PICK,Podnieś,Pick up
+USE_BUILD,Buduj,Build
+USE_CHOP,Rąb,Chop
+USE_FILL,Napełnij worek,Fill a bag
+USE_TAKE,Weź,Take
+HELPER_NAME,Zenek,Zenek
+ORDER_BUILD,buduj,build
+ORDER_GATHER,zbieraj,gather
+ORDER_FOLLOW,za mną,follow me
+MOOD_IDLE,Podziwia chmury,Admires the clouds
+MOOD_FOLLOW,Depcze Ci po piętach,Is right on your heels
+MOOD_DELIVER,Dźwiga i sapie,Carries and puffs
+MOOD_BUILD,"Buduje, aż miło","Builds with gusto"
+MOOD_STORE,Niesie na stos,Heads for the pile
+MOOD_TAKE,Idzie po materiał,Fetches material
+MOOD_PICK,Zbiera drewno,Collects wood
+MOOD_CHOP,Rozmawia z drzewem siekierą,Reasons with a tree
+MOOD_FILL,Pakuje piasek do worka,Bags some sand
+MOOD_DROP,Odkłada,Puts it down

@@ -336,6 +336,21 @@ func _sample(frame: float) -> void:
 		_sums[key] = float(_sums.get(key, 0.0)) + float(now[key])
 
 
+## Megabytes; phones do not tell the engine, but the system keeps a file with it. 0 if nobody knows.
+static func _memory(what: String, line: String) -> int:
+	var bytes: int = OS.get_memory_info().get(what, -1)
+	if bytes > 0:
+		@warning_ignore("integer_division")
+		return bytes / 1048576
+	var file := FileAccess.open("/proc/meminfo", FileAccess.READ)
+	while file and not file.eof_reached():
+		var words := file.get_line().split(" ", false)
+		if words.size() > 1 and words[0] == line + ":":
+			@warning_ignore("integer_division")
+			return int(words[1]) / 1024
+	return 0
+
+
 ## Averages of the finished measurement. "low": frames per second during the slowest hundredth of the frames.
 func _summary() -> Dictionary:
 	var out := {"men_count": fighters.size(), "tank_count": tanks.size(), "frames": _frames.size()}
@@ -355,7 +370,7 @@ func _summary() -> Dictionary:
 	out["worst"] = sorted[-1] if not sorted.is_empty() else 0.0
 	for key: String in ["men", "tanks", "cpu", "gpu", "calls", "tris"]:
 		out[key] = float(_sums.get(key, 0.0)) / count
-	out["memory"] = float(OS.get_memory_info().get("available", 0)) / 1048576.0
+	out["memory"] = _memory("available", "MemAvailable")
 	out["video"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
 	return out
 
@@ -449,7 +464,7 @@ func report() -> String:
 		"FUN OF WAR BATTLE TEST 1",
 		"build %d, %s, quality %s, shadows %s" % [Updater.build, Game.version(), Game.quality(), Game.shadows()],
 		"device: %s | %s %s | %s x%d | RAM %d MB" % [OS.get_model_name(), OS.get_name(), OS.get_version(),
-			OS.get_processor_name(), OS.get_processor_count(), int(OS.get_memory_info().get("physical", 0)) / 1048576],
+			OS.get_processor_name(), OS.get_processor_count(), _memory("physical", "MemTotal")],
 		"gpu: %s | %s %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_current_rendering_method(),
 			RenderingServer.get_video_adapter_api_version()],
 		"screen: %dx%d (view %dx%d) %.0f Hz | interrupted: %s" % [window.x, window.y, view.x, view.y,

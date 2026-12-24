@@ -36,7 +36,7 @@ kucharz, czołgista, magazynier) i własną broń. Odznaki z referencji pomijamy
 - Jeden żołnierz. Trafiony na dobre robi „puf”, zostaje hełm, a on budzi się w **lazarecie** na zapleczu z plastrem
   na nosie. Traci czas i to, co niósł.
 - Kamera główna: **z góry**. Do tego zza pleców i z oczu.
-- [PROPOZYCJA] Budowanie: gracz stawia plan w terenie, ludzie przynoszą materiały i budują, a gracz może im pomóc.
+- Budowanie: gracz stawia plan w terenie, pomocnicy przynoszą materiały i budują, a gracz może im pomóc.
 
 ## Pomocnicy
 
@@ -45,7 +45,8 @@ Coraz więcej ludzi do logistyki, produkcji i walki u boku gracza. Mają imiona,
 
 ## Skala i wygląd
 
-- PC: ok. 60–100 żołnierzy naraz. Telefon: mniej, według pomiaru.
+- **Bitwy na razie do 100 żołnierzy** (decyzja autora po teście). Mocny telefon autora: 100 żołnierzy to 80 klatek
+  na sekundę, 200 to 90, 300 to 47. Rysowanie nie jest problemem, najwięcej kosztuje ruszanie wojskiem i strzały.
 - Budynki z voxeli 10 cm, teren z voxeli ok. 20–25 cm.
 - Ludzie, broń, działa i pojazdy: **low poly** (decyzja autora po porównaniu z voxelami). Referencje: `docs/references/`.
   Gotowe modele: żołnierz, karabin, pistolet maszynowy, karabin maszynowy, łopata, działo, pocisk, łuska, skrzynia.
@@ -64,6 +65,18 @@ domem działa na telefonie autora płynnie, więc dalsze budynki mogą mieć tę
   zatrzymują go worki z piaskiem, jeże przeciwczołgowe i inne pojazdy;
 - tarcze same wstają po chwili;
 - karabin przeładowuje się po każdym strzale, amunicja na poligonie się nie kończy.
+
+## Zaplecze
+
+**Ustalone z autorem:** po poligonie przyszło zaplecze i pierwszy pomocnik. Wszystko widać: materiał nosi się w rękach,
+a umocnienia rosną kawałek po kawałku.
+
+**Przyjęte na próbę, do oceny przez autora:**
+
+- dwa surowce: drewno (drzewo rąbane siekierą albo przewrócone czołgiem daje 3 kłody) i worki (3 łopaty piasku);
+- worki z piaskiem kosztują 4 worki, zasieki 2 kłody (drut na razie gratis), okop samą pracę;
+- pomocnik Zenek dostaje rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sam po niego idzie;
+- jedna osoba niesie jedną rzecz i idzie wtedy wolniej, a strzelać nie może.
 
 ## Test wielkich bitew
 

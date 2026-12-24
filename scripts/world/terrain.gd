@@ -78,11 +78,12 @@ func change_at(x: float, z: float) -> float:
 	return (_tops[i] - _first[i]) * VOXEL
 
 
-## One bite of a shovel: every column of the disc loses a voxel. Returns how many did.
-func dig(at: Vector3, radius: float) -> int:
+## One bite of a shovel: every column of the disc loses a voxel, down to [param deepest] below the original ground.
+## Returns how many did.
+func dig(at: Vector3, radius: float, deepest := DEEPEST - 1) -> int:
 	var dug := 0
 	for i in _disc(at, radius):
-		if _tops[i] - _first[i] > -DEEPEST + 1:
+		if _tops[i] - _first[i] > -deepest:
 			_change(i, -1, SOIL)
 			dug += 1
 	return dug
