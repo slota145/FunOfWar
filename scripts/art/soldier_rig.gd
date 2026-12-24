@@ -1,6 +1,6 @@
 class_name SoldierRig
 extends Node3D
-## The low-poly soldier from tools/blender/soldier.py with his rifle or shovel, facing -Z. Poses are computed from time:
+## A low-poly soldier from tools/blender/soldier.py or soldiers.py with his rifle or shovel, facing -Z. Poses are computed from time:
 ## the tool moves, and the hands and feet follow it (two-bone reach), so the grip never slips.
 
 ## Bone lengths; the reach goes to the palm, not to the wrist.
@@ -19,8 +19,9 @@ var shovel: Node3D
 var _bones := {}
 
 
-func _init() -> void:
-	var model := load_model("soldier", self)
+## [param body]: the name of a soldier in assets/models; all of them have the same bones.
+func _init(body := "soldier") -> void:
+	var model := load_model(body, self)
 	skeleton = model.find_children("*", "Skeleton3D")[0]
 	for i in skeleton.get_bone_count():
 		_bones[skeleton.get_bone_name(i)] = i
