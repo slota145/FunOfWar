@@ -146,7 +146,7 @@ func _kind(x: float, z: float) -> int:
 
 ## Buildings must not close the road, hide the headquarters from view or stand among the wounded.
 func _keep_clear(at: Vector3) -> bool:
-	return at.z < 9.0 or absf(at.x - _road(at.z)) < 2.8 or _flat_far(at, HQ) < 7.0 or _flat_far(at, BED) < 4.0
+	return at.z < 9.0 or absf(at.x - _road(at.z)) < 2.3 or _flat_far(at, HQ) < 7.0 or _flat_far(at, BED) < 2.6
 
 
 func _lorry_way() -> PackedVector3Array:

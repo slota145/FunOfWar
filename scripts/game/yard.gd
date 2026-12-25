@@ -288,7 +288,7 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(sand_at) < 3.0 or at.distance_to(junk_at) < 3.8:
 		return false
 	var house := kind in HOUSES
-	if house and not may(kind) or guns.any(func(g: FieldGun) -> bool: return house and g.position.distance_to(at) < 6.0):
+	if house and not may(kind) or guns.any(func(g: FieldGun) -> bool: return house and g.position.distance_to(at) < 5.0):
 		return false
 	var middle := field.terrain.height_at(at.x, at.z)
 	var slope := HOUSE_SLOPE if house else GUN_SLOPE
