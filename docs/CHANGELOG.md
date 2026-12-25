@@ -9,6 +9,8 @@
 - **Okopy pokazują, gdzie mają przód,** a nowe odcinki doklejają się do gotowych, zaplanowanych i dopiero rysowanych.
 - **Zenek, Twój pierwszy pomocnik,** sam przynosi materiał i buduje Twoje plany. Zna trzy rozkazy: „buduj”, „zbieraj”
   i „za mną”.
+- **Mietek, kolega Zenka!** Dzielą się robotą: jeden kopie, drugi nosi materiał. Każdy dostaje własne rozkazy.
+  Gdy jeden nie ma nic do roboty, nadzoruje kolegę.
 - Drzewo przewrócone czołgiem albo wybuchem też zamienia się w drewno.
 - **Test wielkich bitew w menu:** na pole wychodzi coraz więcej żołnierzy i czołgów, a gra mierzy, ile udźwignie Twój
   sprzęt. Na koniec skopiujesz wyniki jednym przyciskiem i wyślesz twórcom.

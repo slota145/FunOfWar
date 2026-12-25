@@ -72,13 +72,14 @@ domem działa na telefonie autora płynnie, więc dalsze budynki mogą mieć tę
 ## Zaplecze
 
 **Ustalone z autorem:** po poligonie przyszło zaplecze i pierwszy pomocnik. Wszystko widać: materiał nosi się w rękach,
-a umocnienia rosną kawałek po kawałku.
+a umocnienia rosną kawałek po kawałku. Zenek ma kolegę do pomocy, żeby robota szła szybciej.
 
 **Przyjęte na próbę, do oceny przez autora:**
 
 - dwa surowce: drewno (drzewo rąbane siekierą albo przewrócone czołgiem daje 3 kłody) i worki (3 łopaty piasku);
 - każde ok. 2 m muru to 4 worki, każde ok. 2 m zasieków to 2 kłody (drut na razie gratis), okop to sama praca;
-- pomocnik Zenek dostaje rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sam po niego idzie;
+- kolega ma na imię Mietek, robotą dzielą się sami, a rozkazy każdy dostaje osobno;
+- pomocnicy dostają rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sami po niego idą;
 - jedna osoba niesie jedną rzecz i idzie wtedy wolniej, a strzelać nie może.
 
 ## Test wielkich bitew

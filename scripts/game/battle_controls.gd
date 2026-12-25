@@ -21,7 +21,8 @@ const BUTTONS: Array[Array] = [
 	["tool", "TOUCH_SHOVEL", Vector2(255, 78), 52.0, "play"],
 	["use", "TOUCH_ENTER", Vector2(90, 270), 56.0, "play"],
 	["build", "TOUCH_BUILD", Vector2(375, 72), 48.0, "play"],
-	["order", "TOUCH_ORDER", Vector2(485, 72), 48.0, "play"],
+	["order_0", "HELPER_ZENEK", Vector2(485, 72), 48.0, "play"],
+	["order_1", "HELPER_MIETEK", Vector2(595, 72), 48.0, "play"],
 	["sandbags", "PLAN_SANDBAGS", Vector2(105, 110), 66.0, "choose"],
 	["wire", "PLAN_WIRE", Vector2(255, 110), 66.0, "choose"],
 	["trench", "PLAN_TRENCH", Vector2(405, 110), 66.0, "choose"],
@@ -182,7 +183,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				pressed.emit("build" if mode == "play" else "cancel")
 			KEY_H:
-				pressed.emit("order")
+				pressed.emit("order_0")
+			KEY_J:
+				pressed.emit("order_1")
 
 
 func _back_to_mouse() -> void:
@@ -251,7 +254,7 @@ func _shown(button: String) -> bool:
 			return has_ghosts
 		"turn":
 			return can_turn
-		"tool", "build", "order":
+		"tool", "build", "order_0", "order_1":
 			return has_tools
 	return true
 

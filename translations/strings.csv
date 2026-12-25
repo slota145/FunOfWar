@@ -37,8 +37,8 @@ UPDATE_RETRY,Spróbuj ponownie,Try again
 UPDATE_ONLY_EXPORTED,Aktualizacje działają w zainstalowanej grze (nie w edytorze).,Updates work in the installed game (not in the editor).
 UPDATE_SEE_MENU,Nowa wersja czeka w menu głównym.,A new version is waiting in the main menu.
 INFO_MISSING,Brak pliku z opisem.,The document is missing.
-HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   B: buduj   |   H: rozkaz","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   B: build   |   H: order"
-HINT_SHOVEL,"WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   B: buduj   |   H: rozkaz","WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   B: build   |   H: order"
+HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   B: buduj   |   H, J: rozkazy","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   B: build   |   H, J: orders"
+HINT_SHOVEL,"WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   B: buduj   |   H, J: rozkazy","WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   B: build   |   H, J: orders"
 HINT_TANK,"W, S: jazda   |   A, D: skręt   |   Lewy przycisk: ognia!   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   Left button: fire!   |   F: get out   |   V: view   |   Esc: pause"
 TOUCH_FIRE,Ognia!,Fire!
 TOUCH_SHOVEL,Łopata,Shovel
@@ -79,7 +79,6 @@ HINT_REMOVE,X: usuń plan obok,X: remove the plan next to you
 PROMPT_USE,F: %s,F: %s
 PROMPT_HOLD,Trzymaj F: %s,Hold F: %s
 TOUCH_BUILD,Buduj,Build
-TOUCH_ORDER,Rozkaz,Order
 TOUCH_REMOVE,Usuń plan,Remove
 TOUCH_CANCEL,Anuluj,Cancel
 TOUCH_BACK,Wróć,Back
@@ -100,7 +99,8 @@ USE_BUILD,Buduj,Build
 USE_CHOP,Rąb,Chop
 USE_FILL,Napełnij worek,Fill a bag
 USE_TAKE,Weź,Take
-HELPER_NAME,Zenek,Zenek
+HELPER_ZENEK,Zenek,Zenek
+HELPER_MIETEK,Mietek,Mietek
 ORDER_BUILD,buduj,build
 ORDER_GATHER,zbieraj,gather
 ORDER_FOLLOW,za mną,follow me
@@ -116,3 +116,4 @@ MOOD_FILL,Pakuje piasek do worka,Bags some sand
 MOOD_DROP,Odkłada,Puts it down
 PLAN_FRONT,PRZÓD,FRONT
 PLAN_BACK,TYŁ,BACK
+MOOD_SUPERVISE,Nadzoruje kolegę,Supervises his mate

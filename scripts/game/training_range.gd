@@ -1,6 +1,6 @@
 extends Screen
 ## The training range, the first playable place: walk, dig, shoot at targets, take a tank for a ride,
-## pull houses down, and build fortifications with a helper. No enemy and no way to lose.
+## pull houses down, and build fortifications with two helpers. No enemy and no way to lose.
 
 const CHUNKS := 9
 const START := Vector3(0, 0, 14)
@@ -24,7 +24,7 @@ var tanks: Array[Tank] = []
 ## The tank the player sits in, or null.
 var tank: Tank
 var yard: Yard
-var helper: Helper
+var helpers: Array[Helper] = []
 var _near: Tank
 ## What the soldier can do here with his hands (see Yard.what).
 var _offer := {}
@@ -76,10 +76,14 @@ func _ready() -> void:
 	field.add_child(planner)
 	yard.give("wood", 4)
 	yard.give("bags", 6)
-	var zenek := PlayerSoldier.new(field, "engineer")
-	field.add_child(zenek)
-	zenek.position = _on_ground(WOOD + Vector3(1.5, 0, -2.5))
-	helper = Helper.new(zenek, yard, PathMap.new(field), soldier)
+	var ways := PathMap.new(field)
+	for one: Array in [["HELPER_ZENEK", "engineer", WOOD + Vector3(1.5, 0, -2.5)], ["HELPER_MIETEK", "carrier", BAGS + Vector3(0.6, 0, -2.5)]]:
+		var man := PlayerSoldier.new(field, one[1])
+		field.add_child(man)
+		man.position = _on_ground(one[2])
+		helpers.append(Helper.new(one[0], man, yard, ways, soldier))
+	for helper in helpers:
+		helper.mates = helpers
 	camera = PlayerCamera.new(field)
 	add_child(camera)
 	camera.current = true
@@ -233,7 +237,8 @@ func _process(delta: float) -> void:
 		_drive(delta)
 	elif not _boarding:
 		_walk(delta)
-	helper.step(delta)
+	for helper in helpers:
+		helper.step(delta)
 	var at := tank.position if tank else soldier.position
 	var eyes := tank.hatch() + Vector3(0, 0.62, 0) if tank else soldier.to_global(Vector3(0, 1.53, -0.10))
 	camera.follow(delta, at, eyes, tank != null, 1.35 if controls.mode == "draw" else 1.0)
@@ -339,12 +344,13 @@ func _on_pressed(what: String) -> void:
 		"accept":
 			if planner.accept() > 0:
 				Sounds.at(field, "hammer", soldier.position, -8.0)
-				Sounds.at(field, "voice_yes", helper.body.position, -6.0)
+				Sounds.at(field, "voice_yes", helpers[0].body.position, -6.0)
 		"remove":
 			var old := _plan_near()
 			if old and controls.mode == "choose":
 				yard.remove_line(old)
-		"order":
+		"order_0", "order_1":
+			var helper := helpers[int(what.right(1))]
 			helper.next_order()
 			Sounds.at(field, "voice_yes", helper.body.position, -4.0)
 		"tool", "rifle", "shovel":
@@ -461,7 +467,9 @@ func _show_head(on: bool) -> void:
 
 
 func _open_doors() -> void:
-	var people: Array[Vector3] = [helper.body.position]
+	var people: Array[Vector3] = []
+	for helper in helpers:
+		people.append(helper.body.position)
 	if tank == null:
 		people.append(soldier.position)
 	for building in field.buildings:
@@ -519,7 +527,10 @@ func _refresh_hud() -> void:
 	if controls.mode != "play":
 		hint = "HINT_CHOOSE" if controls.mode == "choose" else ("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW")
 	_hint.text = tr(hint) + ("\n" + tr("HINT_REMOVE") if controls.can_remove else "")
-	%Helper.text = "%s: %s\n%s" % [tr(Helper.NAME), tr("ORDER_" + helper.order.to_upper()), tr(helper.mood)]
+	var words := PackedStringArray()
+	for helper in helpers:
+		words.append("%s (%s): %s" % [tr(helper.name), tr("ORDER_" + helper.order.to_upper()), tr(helper.mood)])
+	%Helper.text = "\n".join(words)
 	_frames.text = tr("FRAMES") % Engine.get_frames_per_second()
 
 

@@ -8,6 +8,9 @@ var _field: Node3D
 var _yard: Node3D
 var _soldier: Node3D
 var _helper: RefCounted
+var _mate: RefCounted
+var _with_mate := false
+var _nearest := 100.0
 var _lazy := 0.0
 
 
@@ -22,7 +25,9 @@ func run() -> void:
 	_field = _range.field
 	_yard = _range.yard
 	_soldier = _range.soldier
-	_helper = _range.helper
+	_helper = _range.helpers[0]
+	_mate = _range.helpers[1]
+	_mate.order = "follow"  # one by one first, then together
 	_check_words()
 	await _check_hands()
 	_check_plans()
@@ -31,13 +36,14 @@ func run() -> void:
 	await _check_helper_builds()
 	await _check_helper_gathers()
 	_check_orders()
+	await _check_two()
 	Engine.time_scale = 1.0
 
 
 func _check_words() -> void:
 	var missing := []
 	for key: String in ["USE_DELIVER", "USE_STORE", "USE_DROP", "USE_PICK", "USE_BUILD", "USE_CHOP", "USE_FILL", "USE_TAKE",
-			"ORDER_BUILD", "ORDER_GATHER", "ORDER_FOLLOW", "MOOD_IDLE", "MOOD_FOLLOW", "MOOD_DELIVER", "MOOD_BUILD",
+			"ORDER_BUILD", "ORDER_GATHER", "ORDER_FOLLOW", "HELPER_ZENEK", "HELPER_MIETEK", "MOOD_SUPERVISE", "MOOD_IDLE", "MOOD_FOLLOW", "MOOD_DELIVER", "MOOD_BUILD",
 			"MOOD_STORE", "MOOD_TAKE", "MOOD_PICK", "MOOD_CHOP", "MOOD_FILL", "MOOD_DROP"]:
 		if tr(key) == key:
 			missing.append(key)
@@ -241,6 +247,9 @@ func _work(limit: float, done: Callable) -> float:
 	_lazy = 0.0
 	while t < limit and not done.call():
 		_helper.step(DT)
+		if _with_mate:
+			_mate.step(DT)
+			_nearest = minf(_nearest, _helper.body.position.distance_to(_mate.body.position))
 		t += DT
 		if _helper.mood == "MOOD_IDLE":
 			_lazy += DT
@@ -289,3 +298,34 @@ func _check_orders() -> void:
 		_helper.step(DT)
 	check(_helper.body.position.distance_to(_soldier.position) < 4.0, "and to the barn (%.1f m left)"
 		% _helper.body.position.distance_to(_soldier.position))
+
+
+## The same work alone and with a mate.
+func _check_two() -> void:
+	var times: Array[float] = []
+	_helper.order = "build"
+	_mate.order = "build"
+	for both: bool in [false, true]:
+		_with_mate = both
+		_mate.body.position = _mate.home
+		_helper.body.position = _helper.home
+		_helper.body.put_down()
+		_helper.job = {}
+		_yard.stock = {"wood": 10, "bags": 6}
+		var z := -26.0 if both else -28.5
+		# enough work of every kind; four bags are missing
+		_yard.add_line("trench", Vector3(-26, 0, z + 34), Vector3(-19, 0, z + 34), 1.0)
+		_yard.add_line("sandbags", Vector3(6, 0, z + 34.5), Vector3(10, 0, z + 34.5), 1.0)
+		_yard.add_line("wire", Vector3(-10, 0, z + 27), Vector3(-4, 0, z + 27), 1.0)
+		times.append(await _work(900.0, func() -> bool: return _yard.plans.is_empty()))
+		check(_yard.plans.is_empty(), "%s: all done in %.0f s" % ["two" if both else "one", times[-1]])
+	check(times[1] < times[0] * 0.65, "two are much quicker than one")
+	check(_yard.stock["bags"] == 0 and _yard.stock["wood"] == 4 and _helper.body.cargo + _mate.body.cargo == "",
+		"and bring no more than is needed %s" % str(_yard.stock))
+	check(_nearest > 0.25, "without standing inside each other (%.2f m)" % _nearest)
+	_range._on_pressed("order_1")
+	check(_mate.order == "gather" and _helper.order == "build", "each has his own orders")
+	_yard.stock = {"wood": 0, "bags": 0}
+	await _work(120.0, func() -> bool: return _yard.stock["wood"] + _yard.stock["bags"] >= 4)
+	check(_yard.stock["wood"] + _yard.stock["bags"] >= 4, "one gathers while the other rests")
+	check(_helper.mood == "MOOD_SUPERVISE", "and calls it supervising")

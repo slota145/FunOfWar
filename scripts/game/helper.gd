@@ -3,8 +3,13 @@ extends RefCounted
 ## The head of a helper: looks for a job that fits his order, walks there and does it.
 
 const ORDERS: Array[String] = ["build", "gather", "follow"]
-const NAME := "HELPER_NAME"
+## Room that people keep between each other.
+const APART := 0.75
 
+## Key of his name.
+var name := ""
+## Everybody who works here, himself included.
+var mates: Array[Helper] = []
 var body: PlayerSoldier
 var yard: Yard
 var ways: PathMap
@@ -17,6 +22,8 @@ var job := {}
 var mood := "MOOD_IDLE"
 var home := Vector3.ZERO
 var _way := PackedVector3Array()
+## The plan for which he brings material, from the pile or from farther away.
+var _fetching: Yard.Plan
 var _rest := 0.0
 var _stuck := 0.0
 var _tries := 0
@@ -27,7 +34,8 @@ var _avoid := {}
 var _t := 0.0
 
 
-func _init(man: PlayerSoldier, at: Yard, map: PathMap, boss: Node3D) -> void:
+func _init(called: String, man: PlayerSoldier, at: Yard, map: PathMap, boss: Node3D) -> void:
+	name = called
 	body = man
 	yard = at
 	ways = map
@@ -35,18 +43,20 @@ func _init(man: PlayerSoldier, at: Yard, map: PathMap, boss: Node3D) -> void:
 	home = man.position
 	_label = Yard.make_sign(body, Vector3(0, 2.1, 0))
 	_label.font_size = 40
-	_label.text = body.tr(NAME)
+	_label.text = body.tr(name)
 
 
 func next_order() -> void:
 	order = ORDERS[(ORDERS.find(order) + 1) % ORDERS.size()]
 	job = {}
+	_fetching = null
 	_way.clear()
 	_rest = 0.0
 
 
 func step(delta: float) -> void:
 	_t += delta
+	_keep_apart(delta)
 	_rest -= delta
 	if not job.is_empty() and not yard.valid(job, body.cargo):
 		job = {}
@@ -83,48 +93,115 @@ func _may(one: Dictionary) -> bool:
 
 func _choose() -> Dictionary:
 	var cargo := body.cargo
+	var before := _fetching
+	_fetching = null
 	if order == "follow":
 		return {}  # his hands stay as they are
 	if cargo != "":
 		if order == "build":
-			for plan in yard.plans:
-				if plan.data()["item"] == cargo and plan.lacks() > 0 and _may(yard.offer("deliver", plan)):
+			# first the plan for which he took it
+			var wanting := yard.plans.duplicate()
+			if before in wanting:
+				wanting.erase(before)
+				wanting.push_front(before)
+			for plan: Yard.Plan in wanting:
+				if plan.data()["item"] == cargo and plan.lacks() > _coming(plan) and _may(yard.offer("deliver", plan)):
+					_fetching = plan
 					return yard.offer("deliver", plan)
 		return yard.offer("store", cargo)
 	if order == "gather":
-		return _source("wood" if int(yard.stock["wood"]) <= int(yard.stock["bags"]) else "bags")
-	# plans in the order in which the player placed them
-	for plan in yard.plans:
-		var work := yard.offer("build", plan)
-		if not _may(work):
-			continue
-		if plan.can_work():
-			return work
-		if plan.lacks() > 0:
-			var kind: String = plan.data()["item"]
-			return yard.offer("take", kind) if int(yard.stock[kind]) > 0 else _source(kind)
+		return _source("wood" if _soon("wood") <= _soon("bags") else "bags")
+	# plans in the order in which the player placed them; where a mate works already, only if nothing else is left
+	for together: bool in [false, true]:
+		for plan in yard.plans:
+			var work := yard.offer("build", plan)
+			if not _may(work):
+				continue
+			if plan.can_work() and (together or not _mate_at(plan)):
+				return work
+			if plan.lacks() > _coming(plan):
+				var kind: String = plan.data()["item"]
+				_fetching = plan
+				return yard.offer("take", kind) if int(yard.stock[kind]) > _mates_with("take", kind) else _source(kind)
 	return {}
+
+
+# --- mates ---
+
+## Whether somebody else has this target already.
+func _mate_at(target: Variant) -> bool:
+	for mate in mates:
+		if mate != self and not mate.job.is_empty() and is_same(_name_of(mate.job), target):
+			return true
+	return false
+
+
+func _mates_with(do: String, target: Variant) -> int:
+	return mates.filter(func(m: Helper) -> bool:
+		return m != self and m.job.get("do", "") == do and m.job["target"] == target).size()
+
+
+## Pieces of material that mates are bringing to a plan.
+func _coming(plan: Yard.Plan) -> int:
+	return mates.filter(func(m: Helper) -> bool: return m != self and m._fetching == plan).size()
+
+
+## How much there will be in the pile when the mates come back.
+func _soon(kind: String) -> int:
+	var out: int = yard.stock[kind]
+	for mate in mates:
+		if mate == self or mate.order != "gather":
+			continue
+		var do: String = mate.job.get("do", "")
+		if mate.body.cargo == kind or kind == "bags" and do == "fill" or kind == "wood" and do in ["chop", "pick"]:
+			out += 1
+	return out
+
+
+## Nobody stands inside somebody else; people who meet pass on the right.
+func _keep_apart(delta: float) -> void:
+	var others: Array[Vector3] = []
+	if leader.is_visible_in_tree():
+		others.append(leader.position)
+	for mate in mates:
+		if mate != self:
+			others.append(mate.body.position)
+	for other in others:
+		var away := body.position - other
+		away.y = 0.0
+		if away.length() >= APART or absf(body.position.y - other.y) > 1.5:
+			continue
+		if away.length() < 0.02:
+			away = body.basis.x
+		away = away.normalized() * minf(APART - away.length(), delta * PlayerSoldier.SPEED)
+		if body.walking:
+			away += body.basis.x * delta * 1.8
+		var next := yard.field.push_out(body.position + away, PlayerSoldier.RADIUS)
+		# not into a house, and not into the wall of a trench
+		if not yard.field.blocked(next.x, next.z, body.position.y) \
+				and absf(yard.field.terrain.height_at(next.x, next.z) - body.position.y) < 0.4:
+			body.position = Vector3(next.x, body.position.y, next.z)
 
 
 ## Where to get more of something that is not in the pile.
 func _source(kind: String) -> Dictionary:
 	if kind == "bags":
 		for item in yard.loose:
-			if item["kind"] == kind and _may(yard.offer("pick", item)):
+			if item["kind"] == kind and not _mate_at(item["node"]) and _may(yard.offer("pick", item)):
 				return yard.offer("pick", item)
 		return yard.offer("fill", null)
 	var best := {}
 	var nearest := 1000.0
 	for item in yard.loose:
 		var far := body.position.distance_to(item["at"])
-		if item["kind"] == kind and far < nearest and _may(yard.offer("pick", item)):
+		if item["kind"] == kind and far < nearest and not _mate_at(item["node"]) and _may(yard.offer("pick", item)):
 			nearest = far
 			best = yard.offer("pick", item)
 	if not best.is_empty():
 		return best
 	for solid in yard.field.solids:
 		var far := body.position.distance_to(solid.at) + solid.at.distance_to(yard.pile_at["wood"])
-		if solid.kind == "tree" and not solid.fallen and far < nearest and _may(yard.offer("chop", solid)):
+		if solid.kind == "tree" and not solid.fallen and far < nearest and not _mate_at(solid) and _may(yard.offer("chop", solid)):
 			nearest = far
 			best = yard.offer("chop", solid)
 	return best
@@ -190,6 +267,8 @@ func _wait(delta: float) -> void:
 	var to := leader.position if order == "follow" else home
 	var far := Vector2(to.x - body.position.x, to.z - body.position.z).length()
 	mood = "MOOD_FOLLOW" if order == "follow" else "MOOD_IDLE"
+	if mood == "MOOD_IDLE" and mates.any(func(m: Helper) -> bool: return m != self and not m.job.is_empty()):
+		mood = "MOOD_SUPERVISE"
 	if far > (3.0 if order == "follow" else 2.5) or not _way.is_empty() and far > 2.0:
 		if not _way.is_empty() and _way[-1].distance_to(to) > 2.0:
 			_way.clear()  # the leader went on

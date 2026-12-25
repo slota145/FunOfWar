@@ -59,9 +59,9 @@ func _run() -> void:
 	for solid: RefCounted in _range.field.solids:
 		if solid.kind == "tree" and (tree == null or solid.at.distance_to(yard.pile_at["wood"]) < tree.at.distance_to(yard.pile_at["wood"])):
 			tree = solid
-	_range.helper.body.put_down()
-	_range.helper.body.position = tree.at + Vector3(1.0, 0, -0.2)
-	_range.helper.job = yard.offer("chop", tree)
+	_range.helpers[0].body.put_down()
+	_range.helpers[0].body.position = tree.at + Vector3(1.0, 0, -0.2)
+	_range.helpers[0].job = yard.offer("chop", tree)
 	soldier.position = tree.at + Vector3(-0.6, 0, -2.6)
 	soldier.pick_up("bags")
 	_range.camera.view = 1

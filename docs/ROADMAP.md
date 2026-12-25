@@ -26,6 +26,7 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Surowce, magazyn, noszenie skrzyń
 - [x] Stawianie planów i wspólne budowanie: worki z piaskiem, okopy, zasieki
 - [x] Pierwszy pomocnik i proste rozkazy
+- [x] Drugi pomocnik i podział pracy
 - [ ] Próba zaplecza u autora: tempo budowania, wygoda, mądrość Zenka
 
 ## M3 – Obrona mostu
