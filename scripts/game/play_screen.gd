@@ -645,6 +645,8 @@ func _refresh_hud() -> void:
 	if controls.mode == "draw" and _kind_drawn in Yard.HOUSES:  # what it is good for
 		var data: Dictionary = Yard.PLANS[_kind_drawn]
 		hint = "%s (%s: %d)" % [tr("HINT_" + _kind_drawn.to_upper()), tr(Yard.NAMES[data["item"]]), data["need"]]
+		if planner.chosen and not planner.chosen.good:
+			hint = tr("HINT_BAD_HOUSE")
 		if not controls.touch:
 			hint += "\n" + tr("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_HOUSE")
 	_hint.text = tr(hint) + ("\n" + tr("HINT_REMOVE") if controls.can_remove else "")

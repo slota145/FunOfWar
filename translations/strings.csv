@@ -72,7 +72,9 @@ BENCH_NOTE,"Kopiują się też szczegóły dla twórców: model urządzenia, sys
 BENCH_COPY,Kopiuj wyniki,Copy the results
 BENCH_COPIED,Skopiowane!,Copied!
 BENCH_AGAIN,Jeszcze raz,Once more
-HINT_CHOOSE,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)   |   5-8: budynki   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)   |   5-8: buildings   |   B: back"
+HINT_CHOOSE,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)
+5-8: budynki   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)
+5-8: buildings   |   B: back"
 HINT_DRAW,"Przeciągnij od początku do końca umocnienia. Złote kółka: tu dokleisz kolejne.","Drag from one end of the line to the other. Golden discs: join the next one here."
 HINT_GHOST,"Enter: zatwierdź   |   Ciągnij za środek: przesuń   |   Z: cofnij   |   R: odwróć przód okopu   |   Prawy przycisk: anuluj","Enter: accept   |   Drag the middle: move   |   Z: undo   |   R: turn a trench round   |   Right button: cancel"
 PLAN_LONG,%.1f m,%.1f m
@@ -149,7 +151,9 @@ PLAN_GUN,Działo,Gun
 TOUCH_MAN_GUN,Do działa!,Man the gun
 TOUCH_LEAVE_GUN,Odejdź,Leave
 HINT_GUN,"Mysz: celowanie, lewy przycisk: ognia!   |   F: odejdź   |   V: widok   |   Esc: pauza","Mouse: aim, left button: fire!   |   F: leave   |   V: view   |   Esc: pause"
-HINT_CHOOSE_GUN,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)   |   4: przestaw działo   |   5-8: budynki   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)   |   4: move the gun   |   5-8: buildings   |   B: back"
+HINT_CHOOSE_GUN,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)
+4: przestaw działo   |   5-8: budynki   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)
+4: move the gun   |   5-8: buildings   |   B: back"
 HINT_DRAW_GUN,"Dotknij, gdzie ma stanąć działo. Przeciągnij w stronę, w którą ma celować.","Tap where the gun should stand. Drag towards what it should aim at."
 GUN_ROLLS,Obsługa pcha działo!,The crew is pushing the gun!
 GUN_NO_WAY,Tam działo nie dojedzie.,The gun cannot get there.
@@ -186,3 +190,4 @@ HELPER_NEW_9,Mundek,Mundek
 HELPER_NEW_10,Leszek,Leszek
 HELPER_NEW_11,Czesiek,Czesiek
 HELPER_NEW_12,Józek,Józek
+HINT_BAD_HOUSE,"Tu nie stanie: za blisko drogi, działa, sztabu albo czegoś innego. Przesuń go.","It cannot stand here: too near the road, the gun, the headquarters or something else. Move it."

@@ -79,6 +79,16 @@ func _place(kind: String, at: Vector3) -> void:
 
 
 func _check_building() -> Node3D:
+	_battle._on_pressed("build")
+	_battle._refresh_hud()
+	var longest: int = Array(_battle._hint.text.split("\n")).map(func(l: String) -> int: return l.length()).max()
+	check(longest < 115, "the hints fit on the screen (%d letters)" % longest)
+	_battle._on_pressed("workshop")
+	_battle.planner.down(_battle._on_ground(Vector3(0, 0, 14)), 1.0)
+	_battle.planner.up()
+	_battle._refresh_hud()
+	check(_battle._hint.text.begins_with(tr("HINT_BAD_HOUSE")), "a red ghost says what is wrong")
+	_battle._set_mode("play")
 	_battle.soldier.position = _battle._on_ground(Vector3(4, 0, 30))
 	var at := Vector3(4.5, 0, 18)
 	_place("barracks", at)
