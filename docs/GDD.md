@@ -112,6 +112,9 @@ Na próbę (do oceny w grze):
 
 ## Rozbudowa zaplecza (plan)
 
+**Ustalone z autorem:** na początku skupiamy się na **nieskończonej obronie i budowaniu bazy**, a kontratak przyjdzie później.
+Referencje: `base_buildings.jpg`, `scrapyard.jpg` i `work_vehicles.jpg` w `docs/references/`.
+
 Pomysły autora, ustalona kolejność:
 
 1. **Oddziały i budynki:** Zenek i Mietek zostają brygadzistami, a budynki za złom dają im kolejnych ludzi.
