@@ -10,6 +10,9 @@ const BOARD_FROM := 3.9
 const NEWCOMERS := 4
 const NEWCOMER_LOOKS: Array[String] = ["mechanic", "soldier", "carrier", "engineer"]
 const NEWCOMER_NAMES := 12
+## Foremen that come with the huts, one with each: name and looks.
+const NEW_FOREMEN: Array[Array] = [["HELPER_WIESIEK", "machine_gunner"], ["HELPER_TADEK", "medic"], ["HELPER_ZDZICHU", "officer"],
+	["HELPER_MANIEK", "cook"]]
 
 var field := Battlefield.new()
 var soldier: PlayerSoldier
@@ -51,7 +54,7 @@ var _hidden: VoxelBuilding
 var _doors_in := 0.0
 var _ways: PathMap
 var _lorry: Lorry
-## Barracks whose people are still on their way.
+## Barracks and huts whose people are still on their way.
 var _awaited: Array[VoxelBuilding] = []
 var _options: Screen
 
@@ -466,7 +469,7 @@ func _on_pressed(what: String) -> void:
 func _on_raised(house: VoxelBuilding) -> void:
 	Sounds.at(field, "voice_yes", house.position, -4.0)
 	_ways.forget()
-	if house.kind == "barracks":
+	if house.kind in ["barracks", "foreman_hut"]:
 		_awaited.append(house)
 	_tell("RAISED_" + house.kind.to_upper())
 
@@ -483,13 +486,14 @@ func _bring_people(delta: float) -> void:
 	if _lorry or _awaited.is_empty():
 		return
 	var house := _awaited[0]
+	var count := 1 if house.kind == "foreman_hut" else NEWCOMERS
 	var way := _lorry_way()
 	if way.is_empty():
 		_awaited.pop_front()
-		for i in NEWCOMERS:
+		for i in count:
 			_welcome(house.to_global(Vector3(0.7 * i - 1.0, 0, -4.2)), house)
 		return
-	_lorry = Lorry.new(field, _on_ground(way[0]), _on_ground(way[1]), NEWCOMERS)
+	_lorry = Lorry.new(field, _on_ground(way[0]), _on_ground(way[1]), count)
 	_lorry.jumped.connect(func(at: Vector3) -> void: _welcome(at, house))
 	_lorry.gone.connect(func() -> void:
 		_lorry = null
@@ -516,27 +520,34 @@ func _on_squad_pressed(words: PackedStringArray) -> void:
 		Sounds.at(field, "voice_yes", man.body.position, -4.0)
 
 
-## A new man jumps down, joins the smallest squad and walks to his barracks.
+## A new man jumps down and walks to his house. From a hut comes a foreman, others join the smallest squad.
 func _welcome(at: Vector3, house: VoxelBuilding) -> void:
-	var number := helpers.size() - foremen().size()
-	var look := NEWCOMER_LOOKS[number % NEWCOMER_LOOKS.size()]
+	var all := foremen()
+	var leads := house.kind == "foreman_hut"
+	var number := all.size() - 2 if leads else helpers.size() - all.size()
+	var look: String = NEW_FOREMEN[number % NEW_FOREMEN.size()][1] if leads else NEWCOMER_LOOKS[number % NEWCOMER_LOOKS.size()]
+	var called: String = NEW_FOREMEN[number % NEW_FOREMEN.size()][0] if leads else "HELPER_NEW_%d" % (number % NEWCOMER_NAMES + 1)
 	var man := PlayerSoldier.new(field, look)
 	field.add_child(man)
 	man.position = _on_ground(at)
 	var rig := man.rig
 	rig.position.y = 0.9
 	rig.create_tween().tween_property(rig, "position:y", 0.0, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	var one := Helper.new("HELPER_NEW_%d" % (number % NEWCOMER_NAMES + 1), man, yard, _ways, soldier)
-	one.home = _on_ground(house.to_global(Vector3(1.1 * (number % NEWCOMERS) - 1.6, 0, -4.6)))
+	var one := Helper.new(called, man, yard, _ways, soldier)
+	one.home = _on_ground(house.to_global(Vector3(0.0 if leads else 1.1 * (number % NEWCOMERS) - 1.6, 0, -4.6)))
 	one.face = look
 	one.mates = helpers
-	var smallest := foremen()[0]
-	for foreman in foremen():
-		if foreman.squad().size() < smallest.squad().size():
-			smallest = foreman
 	helpers.append(one)
-	one.join(smallest)
-	one.order = one.boss.order
+	if leads:
+		one._label.modulate = one.color()
+		_tell("FOREMAN_CAME")
+	else:
+		var smallest := all[0]
+		for foreman in all:
+			if foreman.squad().size() < smallest.squad().size():
+				smallest = foreman
+		one.join(smallest)
+		one.order = one.boss.order
 	Sounds.at(field, "steps_grass", man.position, -8.0)
 	_joined(one)
 

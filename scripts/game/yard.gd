@@ -33,7 +33,7 @@ const PLANS := {
 	"workshop": {"name": "PLAN_WORKSHOP", "item": "scrap", "need": 14, "strokes": 3, "toil": "hammer", "model": "", "solid": "",
 		"half": Vector3(3.4, 1.9, 2.6), "most": 1},
 	"foreman_hut": {"name": "PLAN_FOREMAN_HUT", "item": "scrap", "need": 10, "strokes": 3, "toil": "hammer", "model": "", "solid": "",
-		"half": Vector3(2.2, 1.9, 2.7), "most": 1},
+		"half": Vector3(2.2, 1.9, 2.7), "most": 4},
 	# put together in front of the workshop, see order()
 	"work_truck": {"name": "PLAN_WORK_TRUCK", "item": "scrap", "need": 12, "strokes": 4, "toil": "hammer", "model": "", "solid": "",
 		"half": Vector3(1.2, 1.1, 2.7)},

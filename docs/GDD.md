@@ -57,7 +57,7 @@ przycisków ma swój kolor. Środek ekranu zostaje pusty.
 - **„Buduj”:** panel z zakładkami (umocnienia, budynki, pojazdy) i kartami z obrazkiem oraz kosztem. Czerwony koszt nie
   blokuje planowania, bo materiał można donieść. Szara karta mówi, czego brakuje.
 - Portrety i obrazki budynków powstają z modeli z gry, ikony pochodzą z arkusza autora.
-- Skąd biorą się kolejni brygadziści: do ustalenia.
+- Kolejni brygadziści przychodzą z kanciap (wybór autora): każda daje jednego, razem najwyżej sześć oddziałów.
 
 ## Pomocnicy
 
@@ -146,9 +146,9 @@ Pomysły autora, ustalona kolejność:
 
 **Na próbę (do oceny w grze):**
 
-- Koszt w złomie: barak 12, magazyn 8, warsztat 14, kanciapa 10. Najwyżej 3 baraki i 3 magazyny, po jednym z reszty.
+- Koszt w złomie: barak 12, magazyn 8, warsztat 14, kanciapa 10. Najwyżej 3 baraki, 3 magazyny, 4 kanciapy i 1 warsztat.
 - Stos mieści 20 sztuk, każdy magazyn dodaje 20. Warsztat przyspiesza pracę o 35%.
-- Kanciapa: po odpartej fali brygadziści sami planują odbudowę zniszczonych worków i zasieków.
+- Kanciapa: przyjeżdża nowy brygadzista z własnym oddziałem (na początku pustym), a po odpartej fali brygadziści sami planują odbudowę zniszczonych worków i zasieków.
 - Budynku nie wolno postawić na drodze, tuż przed sztabem ani przy lazarecie. Ziemia pod nim się wyrównuje.
 
 ### Maszyny

@@ -53,18 +53,19 @@ func _run() -> void:
 	hud.press("tab:0")
 	await _shot("7_build_mouse", 0.1)
 	_battle.controls.touch = true
-	_battle._on_pressed("barracks")
+	_battle._on_pressed("foreman_hut")
 	_battle.planner.down(_battle._on_ground(Vector3(4.8, 0, 18)), 1.0)
 	_battle.planner.up()
 	await _shot("8_ghost", 1.0)
 	_battle._set_mode("play")
-	# as if there were four more foremen
+	house.kind = "foreman_hut"
 	for i in 4:
-		var man: RefCounted = _battle.helpers[2 + i]
-		man.boss = null
-		man.order = ["build", "gather", "follow"][i % 3]
-	await _shot("9_six", 0.3)
-	hud.press("squad:3")
+		_battle._welcome(Vector3(-19 + i * 1.6, 0, 31.5), house)
+		_battle._on_pressed("give:%d:%s" % [2 + i, ["build", "gather", "follow"][i % 3]])
+	await _shot("9_six", 1.0)
+	_battle._on_pressed("move:3:4")
+	_battle._refresh_hud()
+	hud.press("squad:4")
 	await _shot("10_six_card", 0.1)
 	hud.press("close")
 	_battle.wave = 4

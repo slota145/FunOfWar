@@ -2,6 +2,8 @@
 
 ## Poprawki do 0.1.0
 
+- **Do sześciu oddziałów!** Każda kanciapa (teraz możesz postawić cztery) przywozi nowego brygadzistę. Dostanie ludzi
+  z następnego baraku albo tych, których mu przeniesiesz.
 - **Nowy wygląd wszystkiego, co klikasz!** Malowane blaszki z nitami, ikony zamiast napisów i wyraźne kolory
   (według obrazków autora gry): menu, przyciski, panele i okna.
 - **Oddziały po lewej stronie:** każdy brygadzista ma portret, kolor, liczbę ludzi i ikonkę rozkazu. Dotknij go, a wysunie się

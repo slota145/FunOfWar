@@ -24,7 +24,7 @@ func run() -> void:
 	await _check_squads()
 	await _check_storehouse()
 	_check_workshop()
-	_check_hut()
+	await _check_hut()
 
 
 func _check_words() -> void:
@@ -281,3 +281,28 @@ func _check_hut() -> void:
 	_battle.hq = 50.0
 	_battle._beat_wave()
 	check(_battle.hq == 75.0, "a beaten wave gives time to patch the headquarters")
+	# each hut brings a foreman, up to six squads
+	await _play(40.0, func() -> bool: return _battle.foremen().size() == 3 and _battle._lorry == null)
+	var foremen: Array = _battle.foremen()
+	check(foremen.size() == 3 and foremen[2].name == "HELPER_WIESIEK" and foremen[2].squad().is_empty(), "one new foreman comes by truck")
+	check(_battle.hud.squads.size() == 3 and _battle.hud.shows("squad:2"), "and has his badge")
+	var man: int = _battle.helpers.find(foremen[0].squad()[0])
+	_battle._on_pressed("move:%d:2" % man)
+	_battle._on_pressed("give:2:gather")
+	await _play(0.2)
+	check(_battle.helpers[man].boss == foremen[2] and _battle.helpers[man].order == "gather", "his people do what he says")
+	for at: Vector3 in [Vector3(-22, 0, 20), Vector3(12, 0, 34), Vector3(-22, 0, 12)]:
+		_raise("foreman_hut", at)
+	await _play(90.0, func() -> bool: return _battle.foremen().size() == 6 and _battle._lorry == null)
+	foremen = _battle.foremen()
+	var names := {}
+	var colors := {}
+	for one: RefCounted in foremen:
+		names[tr(one.name)] = true
+		colors[one.color()] = true
+	check(foremen.size() == 6 and names.size() == 6 and colors.size() == 6, "six squads, each with a name and a colour %s" % str(names.keys()))
+	check(range(6).all(func(i: int) -> bool: return _battle.hud.shows("squad:%d" % i)), "all on the strip")
+	check(_closed_in_panel("foreman_hut"), "and there are no more huts")
+	var house: Node3D = _yard.houses.filter(func(h: Node3D) -> bool: return h.kind == "barracks")[0]
+	_battle._welcome(Vector3(0, 0, 30), house)
+	check(_battle.helpers[-1].boss == foremen[3], "newcomers go where people are missing")

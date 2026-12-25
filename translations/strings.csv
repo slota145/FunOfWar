@@ -149,11 +149,11 @@ HINT_DRAW_HOUSE,"Kliknij, gdzie ma stanąć. Przeciągnij w stronę, w którą m
 HINT_BARRACKS,Barak: czterech nowych pomocników przyjedzie ciężarówką.,Barracks: four new helpers will arrive by truck.
 HINT_STOREHOUSE,Magazyn: więcej miejsca na złom i worki.,Storehouse: more room for scrap and bags.
 HINT_WORKSHOP,Warsztat: wszyscy pracują szybciej i można składać pojazdy do złomu.,"Workshop: everybody works faster, and scrap vehicles can be put together."
-HINT_FOREMAN_HUT,Kanciapa: po każdej fali brygadziści sami planują naprawę worków i zasieków.,Foreman's hut: after every wave the foremen plan repairs of bags and wire.
+HINT_FOREMAN_HUT,Kanciapa: nowy brygadzista ze swoim oddziałem i naprawy po fali.,Foreman's hut: a new foreman with his own squad and repairs after a wave.
 RAISED_BARRACKS,Barak stoi! Nowi już jadą.,The barracks are up! New people are on their way.
 RAISED_STOREHOUSE,Magazyn stoi! Zmieści się więcej skarbów.,The storehouse is up! More room for treasures.
 RAISED_WORKSHOP,"Warsztat działa! Robota idzie szybciej, a pod „Buduj” czekają pojazdy.","The workshop is running! Work goes faster, and there are vehicles under ""Build""."
-RAISED_FOREMAN_HUT,Kanciapa gotowa! Brygadziści mają gdzie planować.,The foreman's hut is ready! Now there is a place for planning.
+RAISED_FOREMAN_HUT,Kanciapa gotowa! Nowy brygadzista już jedzie.,The foreman's hut is ready! A new foreman is on his way.
 MOOD_FULL,Nie ma już gdzie kłaść,Has no more room to put it
 HELPER_NEW_1,Heniek,Heniek
 HELPER_NEW_2,Staszek,Staszek
@@ -200,10 +200,10 @@ WAVE_RECORD,Nowy rekord! Tylu fal jeszcze nie było.,A new record! Never so many
 SQUAD_ALL,Wszyscy,All
 SQUAD_ALL_TITLE,Cała ekipa,The whole crew
 SQUAD_EMPTY,"Brygadzista bez brygady.
-Postaw barak, a przyjadą
-nowi ludzie!","A foreman with no crew.
-Build barracks and new
-people will come!"
+Postaw barak albo przenieś
+kogoś z innego oddziału!","A foreman with no crew.
+Build barracks, or move
+somebody from another squad!"
 SQUAD_MOVE,"Wybierz kogoś, aby go przenieść",Choose somebody to move him
 MOOD_HOSPITAL,Drzemie w lazarecie,Naps in the hospital
 CLOSED_ENOUGH,Więcej nie trzeba,That is enough
@@ -212,3 +212,8 @@ CLOSED_HERE,Tylko na moście,Only at the bridge
 CLOSED_WORKSHOP,Najpierw warsztat,Workshop first
 CLOSED_TRUCK,Najpierw ciężarówka,Truck first
 COST_LINE,%d na 2 m,%d per 2 m
+FOREMAN_CAME,"Jest nowy brygadzista! Daj mu ludzi: z baraku albo z innego oddziału.","A new foreman is here! Give him people: from barracks or from another squad."
+HELPER_WIESIEK,Wiesiek,Wiesiek
+HELPER_TADEK,Tadek,Tadek
+HELPER_ZDZICHU,Zdzichu,Zdzichu
+HELPER_MANIEK,Maniek,Maniek
