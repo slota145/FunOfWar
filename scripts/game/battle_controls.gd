@@ -34,6 +34,9 @@ const BUTTONS: Array[Array] = [
 	["foreman_hut", "PLAN_FOREMAN_HUT", Vector2(855, 260), 66.0, "choose"],
 	["to_0", "TOUCH_TO_ZENEK", Vector2(405, 400), 52.0, "choose"],
 	["to_1", "TOUCH_TO_MIETEK", Vector2(530, 400), 52.0, "choose"],
+	["work_truck", "PLAN_WORK_TRUCK", Vector2(660, 400), 54.0, "choose"],
+	["bulldozer", "PLAN_BULLDOZER", Vector2(790, 400), 54.0, "choose"],
+	["crane", "PLAN_CRANE", Vector2(920, 400), 54.0, "choose"],
 	["remove", "TOUCH_REMOVE", Vector2(255, 260), 56.0, "choose"],
 	["cancel", "TOUCH_BACK", Vector2(105, 270), 56.0, "choose draw"],
 	["accept", "TOUCH_ACCEPT", Vector2(105, 120), 74.0, "draw"],
@@ -57,6 +60,11 @@ var has_gun := false
 ## People in the two squads, and buildings of which there are enough already.
 var squads := [0, 0]
 var closed: Array = []
+## Machines that can be ordered.
+var on_offer: Array = []
+## Whether there is something to shoot (or to grab) with, and what the button says.
+var has_trigger := true
+var fire_text := "TOUCH_FIRE"
 ## There are ghosts to accept or take back, and one of them has a front.
 var has_ghosts := false
 var can_turn := false
@@ -207,6 +215,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("workshop")
 			KEY_8:
 				pressed.emit("foreman_hut")
+			KEY_9:
+				pressed.emit("work_truck")
+			KEY_0:
+				pressed.emit("bulldozer")
+			KEY_MINUS:
+				pressed.emit("crane")
 			KEY_N:
 				pressed.emit("to_0")
 			KEY_M:
@@ -293,6 +307,10 @@ func _shown(button: String) -> bool:
 			return int(squads[1]) > 0
 		"to_1":
 			return int(squads[0]) > 0
+		"work_truck", "bulldozer", "crane":
+			return button in on_offer
+		"fire", "fire_left":
+			return has_trigger
 		"use":
 			return can_use
 		"remove":
@@ -362,6 +380,8 @@ func _draw_touch() -> void:
 			words = tr(use_text)
 		elif tool_text == "TOUCH_RIFLE" and has_tools and str(button[0]).begins_with("fire"):
 			words = tr("TOUCH_DIG")
+		elif str(button[0]).begins_with("fire"):
+			words = tr(fire_text)
 		elif button[0] == "tool":
 			words = tr(tool_text)
 		elif button[0] == "cancel" and has_ghosts:

@@ -23,6 +23,11 @@ var job := {}
 ## Key of what he is doing, for the player.
 var mood := "MOOD_IDLE"
 var home := Vector3.ZERO
+## The machine he works with, or null. In charge: he has reached it; at the wheel: he sits in it.
+var machine: Machine
+var in_charge := false
+var at_wheel := false
+var _to_wheel := true
 var _way := PackedVector3Array()
 ## The plan for which he brings material, from the pile or from farther away.
 var _fetching: Yard.Plan
@@ -86,6 +91,9 @@ func step(delta: float) -> void:
 	if boss and order != boss.order:
 		order = boss.order
 		_start_afresh()
+	if machine:
+		_work_machine(delta)
+		return
 	_keep_apart(delta)
 	_rest -= delta
 	if not job.is_empty() and not yard.valid(job, body.cargo):
@@ -199,7 +207,7 @@ func _keep_apart(delta: float) -> void:
 	if leader.is_visible_in_tree():
 		others.append(leader.position)
 	for mate in mates:
-		if mate != self:
+		if mate != self and not mate.at_wheel:
 			others.append(mate.body.position)
 	_squeeze = 1.5 if _stuck > 0.5 else _squeeze - delta
 	body.keep_apart(others, APART if _squeeze <= 0.0 else APART * 0.4, delta)
@@ -243,13 +251,103 @@ func _spot() -> Vector3:
 	if job["do"] in ["build", "deliver"]:
 		var plan: Yard.Plan = job["target"]
 		var side := signf(plan.to_own(body.position).z)
-		if plan.site:
+		if plan.is_large():
 			var along := fposmod(number * 0.38 + 0.2, 1.0) * 2.0 - 1.0
 			if number % 3 == 0:
 				return at + Vector3(along * plan.half.x, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.7)).rotated(Vector3.UP, plan.yaw)
 			return at + Vector3((1.0 if number % 3 == 1 else -1.0) * (plan.half.x + 0.7), 0, along * plan.half.z).rotated(Vector3.UP, plan.yaw)
 		return at + Vector3(0, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.6)).rotated(Vector3.UP, plan.yaw)
 	return at
+
+
+# --- at a machine ---
+
+func take_machine(one: Machine) -> void:
+	_start_afresh()
+	if body.cargo != "":
+		yard.act(body, yard.offer("drop", null), 0.0)
+	machine = one
+	one.driver = self
+	in_charge = false
+	at_wheel = false
+	_to_wheel = true
+	_tries = 0
+
+
+## Gives the seat back: to the player, or because his foreman has other orders.
+func leave_machine() -> void:
+	if at_wheel:
+		_step_out()
+	machine.driver = null
+	machine.stop()
+	machine = null
+	in_charge = false
+	_start_afresh()
+
+
+## In charge of the machine, but beside it.
+func on_foot() -> bool:
+	return machine != null and in_charge and not at_wheel
+
+
+func climb_in() -> void:
+	_to_wheel = true
+
+
+func _step_out() -> void:
+	at_wheel = false
+	var rig := machine.leave()
+	body.add_child(rig)
+	body.show()
+	var at := yard.field.push_out(machine.door(), PlayerSoldier.RADIUS)
+	body.position = Vector3(at.x, yard.field.terrain.height_at(at.x, at.z), at.z)
+	if not body in yard.field.people and body.has_meta("counted"):
+		yard.field.people.append(body)
+	Sounds.at(yard.field, "steps_grass", body.position, -10.0)
+
+
+func _work_machine(delta: float) -> void:
+	if boss == null or boss.order == "follow" or body.down or machine.crew and not at_wheel:
+		leave_machine()
+		return
+	if at_wheel:
+		body.position = machine.position
+		mood = machine.mood
+		return
+	_keep_apart(delta)
+	if not _to_wheel:
+		return  # he loads by hand, see Scrapyard
+	mood = "MOOD_TO_MACHINE"
+	var door := machine.door()
+	if Machine.flat_far(body.position, door) > 1.0:
+		if not _walk(delta, door):
+			_tries = 0
+		return
+	_way.clear()
+	at_wheel = true
+	in_charge = true
+	if body in yard.field.people:  # nobody shoots at a man in a cab
+		body.set_meta("counted", true)
+		yard.field.people.erase(body)
+	body.remove_child(body.rig)
+	body.hide()
+	machine.board(body.rig)
+	Sounds.at(yard.field, "voice_yes", machine.position, -8.0)
+
+
+## Throws scrap onto the truck from this place, piece after piece.
+func load_by_hand(delta: float, place: Vector3) -> void:
+	if at_wheel:
+		_step_out()
+		_nearest = 1000.0
+		_way.clear()
+	_to_wheel = false
+	mood = "MOOD_LOAD"
+	if Machine.flat_far(body.position, place) > 0.6:
+		if not _walk(delta, place):
+			_tries = 0
+		return
+	yard.act(body, {"do": "load", "target": null, "at": place, "hold": true, "text": ""}, delta)
 
 
 # --- walking ---

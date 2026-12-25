@@ -32,9 +32,10 @@ func _init(kind := "medium_tank") -> void:
 			var bone: int = _bones["wheel_%s_%d" % [side, wheels.size()]]
 			var high := skeleton.get_bone_global_rest(bone).origin.y
 			wheels.append(Vector2(bone, ROLLER if high > ROLLER_FROM else WHEEL))
-		_tracks.append({"links": links, "rest": rest, "length": rest[0].distance_to(rest[1]), "way": 0.0,
+		_tracks.append({"links": links, "rest": rest, "length": rest[0].distance_to(rest[1]) if rest.size() > 1 else 1.0, "way": 0.0,
 			"wheels": wheels})
-	muzzle_z = _find_muzzle(model)
+	if _bones.has("barrel"):
+		muzzle_z = _find_muzzle(model)
 
 
 ## Looks for the foremost point that moves with the barrel.
@@ -68,7 +69,8 @@ func roll(left: float, right: float) -> void:
 		for wheel: Vector2 in track["wheels"]:
 			var turned := skeleton.get_bone_pose_rotation(int(wheel.x)) * Quaternion(Vector3.RIGHT, -by / wheel.y)
 			skeleton.set_bone_pose_rotation(int(wheel.x), turned.normalized())
-		_move_links(track)
+		if not (track["links"] as PackedInt32Array).is_empty():
+			_move_links(track)
 
 
 ## Links run backwards along the ground, so from each joint towards the next one: joints are listed

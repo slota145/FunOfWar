@@ -53,6 +53,12 @@ func _check_options() -> void:
 	options.go_back()
 	await wait_frames(2)
 	check(_menu.get_node("%Version").text.begins_with("Version"), "menu follows the new language")
+	check(not _menu.get_node("%Record").visible, "no record before the first beaten wave")
+	game.beat_waves(6)
+	_menu._refresh_texts()
+	check(_menu.get_node("%Record").visible and _menu.get_node("%Record").text.contains("6"), "then the menu shows it")
+	game.settings.set_value("progress", "waves", 0)
+	_menu._refresh_texts()
 	DirAccess.remove_absolute(game.settings_path)
 
 

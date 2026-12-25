@@ -6,6 +6,8 @@ extends Node3D
 signal changed
 ## A building is finished.
 signal raised(house: VoxelBuilding)
+## A machine is put together.
+signal assembled(machine: Machine)
 
 const KINDS: Array[String] = ["scrap", "bags"]
 const NAMES := {"scrap": "ITEM_SCRAP", "bags": "ITEM_BAGS"}
@@ -32,7 +34,15 @@ const PLANS := {
 		"half": Vector3(3.4, 1.9, 2.6), "most": 1},
 	"foreman_hut": {"name": "PLAN_FOREMAN_HUT", "item": "scrap", "need": 10, "strokes": 3, "toil": "hammer", "model": "", "solid": "",
 		"half": Vector3(2.2, 1.9, 2.7), "most": 1},
+	# put together in front of the workshop, see order()
+	"work_truck": {"name": "PLAN_WORK_TRUCK", "item": "scrap", "need": 12, "strokes": 4, "toil": "hammer", "model": "", "solid": "",
+		"half": Vector3(1.2, 1.1, 2.7)},
+	"bulldozer": {"name": "PLAN_BULLDOZER", "item": "scrap", "need": 16, "strokes": 4, "toil": "hammer", "model": "", "solid": "",
+		"half": Vector3(1.4, 1.1, 2.4)},
+	"crane": {"name": "PLAN_CRANE", "item": "scrap", "need": 20, "strokes": 4, "toil": "hammer", "model": "", "solid": "",
+		"half": Vector3(1.4, 1.3, 2.4)},
 }
+const MACHINES: Array[String] = ["work_truck", "bulldozer", "crane"]
 const HOUSES: Array[String] = ["barracks", "storehouse", "workshop", "foreman_hut"]
 ## How much of each kind there is room for, and how much more with every storehouse.
 const ROOM := 20
@@ -41,6 +51,8 @@ const STOREHOUSE_ROOM := 20
 const WORKSHOP_PACE := 1.35
 ## How uneven the ground under a building may be; it is made level.
 const HOUSE_SLOPE := 1.3
+## The same for a machine on the assembly place.
+const MACHINE_SLOPE := 0.9
 ## Less than this share of a building is only a ruin.
 const RUIN := 0.55
 ## How uneven the ground under a gun may be.
@@ -68,9 +80,16 @@ class Plan:
 	var label: Label3D
 	## A building that grows.
 	var site: BuildingSite
+	## A machine that is being put together, and the place it takes up.
+	var frame: MachineRig
+	var solid: Battlefield.Solid
 
 	func data() -> Dictionary:
 		return PLANS[kind]
+
+	## Something people walk around instead of standing in it.
+	func is_large() -> bool:
+		return site != null or frame != null
 
 	func to_own(point: Vector3) -> Vector3:
 		return (point - at).rotated(Vector3.UP, -yaw)
@@ -105,6 +124,10 @@ var built := 0
 var houses: Array[VoxelBuilding] = []
 ## (point) -> whether no building may stand there: roads, and what has to stay in sight.
 var keep_clear: Callable
+## (point) -> whether nothing at all may be built there: the ways of the machines.
+var no_building: Callable
+## The great scrapyard with its machines, or null.
+var big: Scrapyard
 ## Finished bags and wire: {"kind", "at", "yaw", "long", "solid"}. The foremen have them mended.
 var works: Array[Dictionary] = []
 ## The look of what is only planned.
@@ -275,6 +298,37 @@ func mend() -> int:
 	return count
 
 
+## Machines that can be ordered now: there is a workshop, and each of them exists only once. The crane loads the truck,
+## so it comes after it.
+func on_offer() -> Array[String]:
+	var out: Array[String] = []
+	if big and count_of("workshop") > 0:
+		for kind in MACHINES:
+			if not big.has(kind) and not plans.any(func(p: Plan) -> bool: return p.kind == kind) and (kind != "crane" or big.has("work_truck")):
+				out.append(kind)
+	return out
+
+
+## Plans a machine on a free place by the workshop, best in front of it; null if there is none.
+func order(kind: String) -> Plan:
+	if not kind in on_offer():
+		return null
+	var shop: VoxelBuilding = houses.filter(func(h: VoxelBuilding) -> bool: return h.kind == "workshop")[0]
+	var best := {}
+	for far: float in [6.0, 7.0, 8.5, 10.0, 12.0]:
+		for i in 16:
+			var side := ((i + 1) / 2) * (1 if i % 2 else -1) * TAU / 16.0
+			var at := shop.position + Vector3(0, 0, -far).rotated(Vector3.UP, shop.rotation.y + side)
+			for turned: float in [PI / 2, 0.0]:
+				var yaw := shop.rotation.y + side + turned
+				if fits(kind, at, yaw):
+					if big.can_leave(at):
+						return add_plan(kind, at, yaw)
+					if best.is_empty():
+						best = {"at": at, "yaw": yaw}
+	return null if best.is_empty() else add_plan(kind, best["at"], best["yaw"])
+
+
 # --- plans ---
 
 ## Whether a fortification fits here.
@@ -287,11 +341,11 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 	var edge := field.terrain.reach() - 3.0
 	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(sand_at) < 3.0 or at.distance_to(junk_at) < 3.8:
 		return false
-	var house := kind in HOUSES
-	if house and not may(kind) or guns.any(func(g: FieldGun) -> bool: return house and g.position.distance_to(at) < 5.0):
+	var house := kind in HOUSES or kind in MACHINES
+	if kind in HOUSES and not may(kind) or guns.any(func(g: FieldGun) -> bool: return house and g.position.distance_to(at) < 5.0):
 		return false
 	var middle := field.terrain.height_at(at.x, at.z)
-	var slope := HOUSE_SLOPE if house else GUN_SLOPE
+	var slope := MACHINE_SLOPE if kind in MACHINES else HOUSE_SLOPE if house else GUN_SLOPE
 	var wide := Vector2(half.x, half.z).length()
 	var near := field.solids.filter(func(s: Battlefield.Solid) -> bool:
 		return Vector2(s.at.x - at.x, s.at.z - at.z).length() < wide + Vector2(s.half.x, s.half.z).length() + 0.2)
@@ -301,7 +355,9 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 			var ground := field.terrain.height_at(p.x, p.z)
 			if field.blocked(p.x, p.z, ground) or field.is_deep(p.x, p.z):
 				return false
-			if is_spot(kind) and absf(ground - middle) > slope:
+			if no_building.is_valid() and no_building.call(p):
+				return false
+			if (house or is_spot(kind)) and absf(ground - middle) > slope:
 				return false
 			if house and keep_clear.is_valid() and keep_clear.call(p):
 				return false
@@ -381,10 +437,14 @@ func add_plan(kind: String, at: Vector3, yaw: float, long := 0.0) -> Plan:
 	if kind in HOUSES:
 		plan.site = BuildingSite.new(kind)
 		plan.node.add_child(plan.site)
+	if kind in MACHINES:
+		plan.frame = MachineRig.new(kind)
+		plan.node.add_child(plan.frame)
+		plan.frame.mount(0.0)
 	if plan.data()["model"] != "":
 		plan.model = SoldierRig.load_model(plan.data()["model"], plan.node)
 		plan.model.scale.x = plan.half.x / Vector3(plan.data()["half"]).x
-	plan.label = make_sign(plan.node, Vector3(0, 3.4 if plan.site else 1.5, 0))
+	plan.label = make_sign(plan.node, Vector3(0, 3.4 if plan.is_large() else 1.5, 0))
 	plans.append(plan)
 	_show(plan)
 	return plan
@@ -403,6 +463,8 @@ func remove_plan(plan: Plan) -> void:
 func _clear_site(plan: Plan) -> void:
 	if plan.site and plan.site.solid:
 		field.solids.erase(plan.site.solid)
+	if plan.solid:
+		field.solids.erase(plan.solid)
 
 
 static func ghost_look(color: Color, on_top := false) -> StandardMaterial3D:
@@ -425,6 +487,8 @@ static func make_ghost(kind: String) -> Node3D:
 	if kind in HOUSES:
 		body.add_child(VoxelBuilding.picture(kind))
 		_ghost_arrow(holder, Vector3(PLANS[kind]["half"]).z + 1.2)
+	elif kind in MACHINES:
+		body.add_child(MachineRig.new(kind))
 	elif PLANS[kind]["model"] != "":
 		SoldierRig.load_model(PLANS[kind]["model"], body)
 		if kind == "gun":
@@ -476,7 +540,7 @@ static func fit_ghost(ghost: Node3D, kind: String, long: float, look: StandardMa
 	body.scale.x = long / (Vector3(PLANS[kind]["half"]).x * 2.0)
 	if ghost.has_node("Bank"):
 		(ghost.get_node("Bank") as Node3D).scale.x = body.scale.x
-	if kind in HOUSES:  # large ones need light and shade to have a shape
+	if kind in HOUSES or kind in MACHINES:  # large ones need light and shade to have a shape
 		if not look.has_meta("lit"):
 			var lit: StandardMaterial3D = look.duplicate()
 			lit.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
@@ -518,6 +582,12 @@ func _show(plan: Plan) -> void:
 	if plan.site:
 		plan.label.text = tr(plan.data()["name"]) + "\n" + plan.label.text
 		_grow(plan, done)
+	if plan.frame:
+		plan.label.text = tr(plan.data()["name"]) + "\n" + plan.label.text
+		if plan.strokes > 0 and plan.solid == null:
+			plan.ghost.hide()
+			plan.solid = field.add_solid("site", Node3D.new(), plan.at, plan.yaw, plan.half - Vector3(0.1, 0, 0.1))
+		plan.frame.mount(done)
 	if plan.model:
 		# it grows out of the ground row by row
 		plan.model.visible = plan.strokes > 0
@@ -566,6 +636,11 @@ func _finish(plan: Plan) -> void:
 		field.effects.burst("smoke", plan.at + Vector3.UP, Vector3.UP, Color(0.75, 0.70, 0.62, 0.7))
 		_refresh()
 		raised.emit(house)
+	if plan.frame:
+		field.remove_solid(plan.solid)
+		plan.solid = null
+		field.effects.burst("smoke", plan.at + Vector3.UP, Vector3.UP, Color(0.45, 0.43, 0.40, 0.7))
+		assembled.emit(big.add(plan.kind, plan.at, plan.yaw))
 	plan.node.queue_free()
 	Sounds.at(field, "crate_drop", plan.at, -4.0)
 
@@ -611,6 +686,8 @@ func what(at: Vector3, cargo: String) -> Dictionary:
 			best = offer("build", plan)
 	if not best.is_empty():
 		return best
+	if big and not big.what(at).is_empty():
+		return big.what(at)
 	if junk_far(at) < 1.3:
 		return offer("rummage", null)
 	if Vector2(at.x - sand_at.x, at.z - sand_at.z).length() < 2.6:
@@ -648,6 +725,8 @@ func junk_far(at: Vector3) -> float:
 ## Whether the thing still makes sense: others may have been quicker.
 func valid(job: Dictionary, cargo: String) -> bool:
 	match job["do"]:
+		"load", "scoop":
+			return cargo == "" and big.valid(job)
 		"deliver":
 			return job["target"] in plans and job["target"].lacks() > 0 and cargo == job["target"].data()["item"]
 		"build":
@@ -668,6 +747,8 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 	var target: Variant = job["target"]
 	delta *= WORKSHOP_PACE if count_of("workshop") > 0 else 1.0
 	match job["do"]:
+		"load", "scoop":
+			return big.act(man, job, delta)
 		"deliver":
 			man.put_down()
 			target.got += 1
@@ -699,7 +780,7 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 					return true
 			return false
 		"rummage":
-			if man.toil(delta, "rummage", junk_at):
+			if man.toil(delta, "rummage", job["at"]):
 				Sounds.at(field, "crate_drop", man.position, -13.0)
 				field.effects.burst("dust", man.to_global(Vector3(0, 0.8, -0.8)), Vector3.UP, RUST)
 				man.set_meta("pulls", int(man.get_meta("pulls", 0)) + 1)
@@ -717,7 +798,7 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 	var toil: String = plan.data()["toil"]
 	if plan.kind != "trench":
 		var side := plan.to_own(man.position)
-		var deep := plan.half.z - 0.2 if plan.site else 0.0
+		var deep := plan.half.z - 0.2 if plan.is_large() else 0.0
 		var spot := plan.at + Vector3(clampf(side.x, 0.2 - plan.half.x, plan.half.x - 0.2), 0, clampf(side.z, -deep, deep)).rotated(Vector3.UP, plan.yaw)
 		if man.toil(delta, toil, spot):
 			plan.strokes += 1

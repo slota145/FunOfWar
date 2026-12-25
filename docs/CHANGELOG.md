@@ -2,6 +2,13 @@
 
 ## Poprawki do 0.1.0
 
+- **Pojazdy do złomu!** Na wschodzie mapy leży wielkie złomowisko, a w „Buduj” (gdy stoi warsztat) zamówisz:
+  - **ciężarówkę** (12 złomu): wozi do bazy 16 kawałków naraz,
+  - **spychacz** (16): zgarnia złom na kupkę, żeby ładowało się szybciej; bez ciężarówki pcha go aż do bazy,
+  - **dźwig ze szczypcami** (20, gdy masz ciężarówkę): ładuje ją, a gdy jej nie ma, napełnia kontener na zapas.
+- Pomocnicy składają pojazd przy warsztacie część po części, a potem jeden z nowych z baraku siada za kierownicą.
+- **Pojedź sam!** Podejdź do pojazdu i naciśnij „Wsiądź”: kierowca ustąpi miejsca. Szczypcami dźwigu też się pobawisz.
+- **Rekord fal:** najlepszy wynik widać w menu głównym, a pobity świętujemy.
 - **Nieskończona obrona!** „Graj” to teraz fale bez końca, każda większa od poprzedniej. Ile wytrzymasz?
 - **Cztery budynki ze złomu**, w „Buduj”:
   - **barak** (12 złomu): czterech nowych pomocników przyjeżdża ciężarówką, najwyżej trzy baraki,

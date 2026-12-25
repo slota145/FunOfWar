@@ -9,6 +9,9 @@ const ROOM := 0.34
 const FRESH := 1.5
 
 var field: Battlefield
+## Room beside obstacles; machines need more of it than people and do not mind each other.
+var room := ROOM
+var for_machines := false
 var _grid := AStarGrid2D.new()
 var _until := -1.0
 ## Building -> its blocked cells; forgotten when the building changes.
@@ -97,15 +100,15 @@ func _refresh() -> void:
 		for cell: Vector2i in _walls[building]:
 			_mark(cell)
 	for solid in field.solids:
-		if solid.fallen:
+		if solid.fallen or for_machines and solid.node is Machine:
 			continue
-		var wide := Vector2(solid.half.x, solid.half.z).length() + ROOM
+		var wide := Vector2(solid.half.x, solid.half.z).length() + room
 		var low := _cell(solid.at - Vector3(wide, 0, wide))
 		var high := _cell(solid.at + Vector3(wide, 0, wide))
 		for x in range(low.x, high.x + 1):
 			for y in range(low.y, high.y + 1):
 				var p := solid.to_own(_point(Vector2i(x, y)))
-				if absf(p.x) < solid.half.x + ROOM and absf(p.z) < solid.half.z + ROOM:
+				if absf(p.x) < solid.half.x + room and absf(p.z) < solid.half.z + room:
 					_mark(Vector2i(x, y))
 
 
@@ -120,6 +123,7 @@ func _on_changed(building: VoxelBuilding) -> void:
 
 ## Cells with something between the knees and the head; walls may be as thin as one voxel, so every column counts.
 func _look_at(building: VoxelBuilding) -> Array[Vector2i]:
+	var spread := ceili((room - ROOM) / CELL)
 	var found := {}
 	var grid := building.grid
 	var origin := building.model.origin
@@ -131,5 +135,11 @@ func _look_at(building: VoxelBuilding) -> Array[Vector2i]:
 					found[_cell(building.to_global((Vector3(x + 0.5, y, z + 0.5) - low) * VoxelModel.VOXEL))] = true
 					break
 	var out: Array[Vector2i] = []
+	for cell: Vector2i in found.keys():
+		for x in range(-spread, spread + 1):
+			for y in range(-spread, spread + 1):
+				var one := cell + Vector2i(x, y)
+				if _grid.is_in_boundsv(one):
+					found[one] = true
 	out.assign(found.keys())
 	return out

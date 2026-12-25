@@ -100,6 +100,18 @@ func pose_work(bend: float, yaw: float, left: Vector3, right: Vector3) -> void:
 	_reach("r", right, Vector3(1, -0.6, 0.3))
 
 
+## Sits with bent knees, the hands at the given points; the seat is under the hips, 0.6 m above the origin.
+func pose_sit(left: Vector3, right: Vector3, turned := 0.0) -> void:
+	_reset(null)
+	_turn("head", Vector3(-0.04, turned, 0))
+	for side: String in ["l", "r"]:
+		var x := -1.0 if side == "l" else 1.0
+		_bend("thigh_" + side, "shin_" + side, Vector3(x * 0.15, 0.36, -0.34), THIGH, SHIN, Vector3(x * 0.2, 1, -0.6))
+		_set_global("foot_" + side, skeleton.get_bone_global_pose(_bones["shin_" + side]).basis, Basis.IDENTITY)
+	_reach("l", left, Vector3(-1, -0.6, 0.3))
+	_reach("r", right, Vector3(1, -0.6, 0.3))
+
+
 func pose_shoot(t: float) -> void:
 	pose_aim(fmod(t, SHOOT_TIME) - SHOT_AT)
 

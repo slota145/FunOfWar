@@ -408,6 +408,7 @@ class Tank(Model):
         bones = {bone: (parent, tuple(c * scale for c in at)) for bone, (parent, at) in self.bones.items()}
         faces = []
         groups = [("hull",), ("turret", "barrel")] + [(bone,) for bone in bones if bone.startswith("wheel")]
+        groups += [(bone,) for bone in bones if bone not in ("hull", "turret", "barrel") and not bone.startswith(("wheel", "track"))]
         moves_with = lambda p: "hull" if next(iter(p.weights[0])).startswith("track") else next(iter(p.weights[0]))
         for group in groups:  # shadows are baked only from parts that move together
             seen = []

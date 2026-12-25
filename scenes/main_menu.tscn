@@ -54,11 +54,20 @@ theme_override_font_sizes/font_size = 60
 text = "GAME_TITLE"
 
 [node name="Tagline" type="Label" parent="SafeArea/Left"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(430, 0)
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "GAME_TAGLINE"
 autowrap_mode = 3
+
+[node name="Record" type="Label" parent="SafeArea/Left"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.35, 1)
+theme_override_font_sizes/font_size = 24
+auto_translate_mode = 2
 
 [node name="Play" type="Button" parent="SafeArea/Left"]
 unique_name_in_owner = true

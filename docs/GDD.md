@@ -120,7 +120,7 @@ Referencje: `base_buildings.jpg`, `scrapyard.jpg` i `work_vehicles.jpg` w `docs/
 Pomysły autora, ustalona kolejność:
 
 1. **Oddziały i budynki** (zrobione): Zenek i Mietek są brygadzistami, a budynki za złom dają im kolejnych ludzi.
-2. **Maszyny:** pojazdy do wydobycia i do przewozu złomu, dźwig ze szczypcami na złomowisku do ładowania ciężarówek
+2. **Maszyny** (zrobione): pojazdy do wydobycia i do przewozu złomu, dźwig ze szczypcami na złomowisku do ładowania ciężarówek
    i kontenerów.
 
 **Ustalone z autorem o oddziałach:**
@@ -135,6 +135,25 @@ Pomysły autora, ustalona kolejność:
 - Stos mieści 20 sztuk, każdy magazyn dodaje 20. Warsztat przyspiesza pracę o 35%.
 - Kanciapa: po odpartej fali brygadziści sami planują odbudowę zniszczonych worków i zasieków.
 - Budynku nie wolno postawić na drodze, tuż przed sztabem ani przy lazarecie. Ziemia pod nim się wyrównuje.
+
+### Maszyny
+
+**Ustalone z autorem:**
+
+- Maszyny **składa się w warsztacie**: najpierw warsztat, potem zamówienie za złom, a pomocnicy skręcają je przy nim.
+- Prowadzi **pomocnik, ale gracz może go wygonić** i pojechać sam.
+- **Wszystko naraz:** ciężarówka, spychacz, dźwig ze szczypcami i kontener.
+- Spychacz zgarnia złom na kupkę, dźwig chwyta go szczypcami i ładuje, a ciężarówka wozi do bazy cały stos naraz.
+
+**Na próbę (do oceny w grze):**
+
+- Wielkie złomowisko na wschodzie mapy mostu i droga dla ciężarówki na południu; tam nie wolno nic budować. Na poligonie maszyn nie ma.
+- Koszt w złomie: ciężarówka 12, spychacz 16, dźwig 20 (dopiero gdy jest ciężarówka). Po jednej sztuce.
+- Ciężarówka mieści 16, spychacz 8, kupka i kontener po 24. Szczypce biorą 4 ze złomowiska, 5 z kupki, 8 z kontenera.
+- Kierowcami są tylko nowi z baraków, nie brygadziści. Rozkaz „chodź za mną” ściąga ich z maszyn. W czasie fali jeżdżą dalej.
+- Za kierownicą nikt nie obrywa, a maszyn nie da się na razie zniszczyć.
+- Bez dźwigu kierowca ładuje ręcznie, a bez kupki dłużej grzebie w złomie. Każda maszyna przydaje się więc też osobno.
+- Rekord fal zapisuje się po każdej odpartej fali i widać go w menu.
 
 ## Test wielkich bitew
 

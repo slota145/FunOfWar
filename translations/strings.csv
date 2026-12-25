@@ -169,11 +169,11 @@ PLAN_DOOR,WEJŚCIE,DOOR
 HINT_DRAW_HOUSE,"Kliknij, gdzie ma stanąć. Przeciągnij w stronę, w którą ma być wejście.",Click where it should stand. Drag towards where the door should be.
 HINT_BARRACKS,Barak: czterech nowych pomocników przyjedzie ciężarówką.,Barracks: four new helpers will arrive by truck.
 HINT_STOREHOUSE,Magazyn: więcej miejsca na złom i worki.,Storehouse: more room for scrap and bags.
-HINT_WORKSHOP,"Warsztat: porządne narzędzia, wszyscy pracują szybciej.","Workshop: proper tools, everybody works faster."
+HINT_WORKSHOP,"Warsztat: wszyscy pracują szybciej i można składać pojazdy do złomu.","Workshop: everybody works faster, and scrap vehicles can be put together."
 HINT_FOREMAN_HUT,Kanciapa: po każdej fali brygadziści sami planują naprawę worków i zasieków.,Foreman's hut: after every wave the foremen plan repairs of bags and wire.
 RAISED_BARRACKS,Barak stoi! Nowi już jadą.,The barracks are up! New people are on their way.
 RAISED_STOREHOUSE,Magazyn stoi! Zmieści się więcej skarbów.,The storehouse is up! More room for treasures.
-RAISED_WORKSHOP,Warsztat działa! Robota idzie szybciej.,The workshop is running! Work goes faster now.
+RAISED_WORKSHOP,"Warsztat działa! Robota idzie szybciej, a pod „Buduj” czekają pojazdy.","The workshop is running! Work goes faster, and there are vehicles under ""Build""."
 RAISED_FOREMAN_HUT,Kanciapa gotowa! Brygadziści mają gdzie planować.,The foreman's hut is ready! Now there is a place for planning.
 TOUCH_TO_ZENEK,+1 Zenek,+1 Zenek
 TOUCH_TO_MIETEK,+1 Mietek,+1 Mietek
@@ -191,3 +191,31 @@ HELPER_NEW_10,Leszek,Leszek
 HELPER_NEW_11,Czesiek,Czesiek
 HELPER_NEW_12,Józek,Józek
 HINT_BAD_HOUSE,"Tu nie stanie: za blisko drogi, działa, sztabu albo czegoś innego. Przesuń go.","It cannot stand here: too near the road, the gun, the headquarters or something else. Move it."
+PLAN_WORK_TRUCK,Ciężarówka,Truck
+PLAN_BULLDOZER,Spychacz,Bulldozer
+PLAN_CRANE,Dźwig,Crane
+HINT_MACHINES,9: ciężarówka (12 złomu)   |   0: spychacz (16 złomu)   |   -: dźwig (20 złomu),9: truck (12 scrap)   |   0: bulldozer (16 scrap)   |   -: crane (20 scrap)
+MACHINE_ORDERED,Zamówione! Ekipa złoży go przy warsztacie. Potrzebny złom i młotki.,Ordered! The crew will put it together by the workshop. Bring scrap and hammers.
+MACHINE_NO_PLACE,Przy warsztacie nie ma miejsca na montaż. Zrób trochę luzu.,There is no room for it by the workshop. Clear some space.
+MACHINE_READY,"Gotowe! Kierowca już biegnie. Możesz go też wygonić i pojechać samodzielnie.","Ready! A driver is on his way. You can also throw him out and drive yourself."
+MACHINE_NO_DRIVER,"Gotowe, ale nie ma kierowcy! Postaw barak albo wsiadaj sam.","Ready, but there is no driver! Build barracks or get in yourself."
+SIGN_NO_DRIVER,Szuka kierowcy,Needs a driver
+SIGN_BIG_JUNK,Wielkie złomowisko,The great scrapyard
+SIGN_CRANE,Miejsce dźwigu,Place for the crane
+MOOD_DRIVE,Prowadzi i trąbi,Drives and honks
+MOOD_LOADED,Czeka na ładunek,Waits for his load
+MOOD_LOAD,Ładuje złom,Loads scrap
+MOOD_UNLOAD,Rozładowuje,Unloads
+MOOD_PUSH,Spycha złom,Pushes scrap
+MOOD_CRANE,Macha szczypcami,Swings the grab
+MOOD_TO_MACHINE,Biegnie do maszyny,Runs to his machine
+USE_LOAD,Ładuj na pakę,Load the truck
+USE_SCOOP,Weź złom,Take scrap
+TOUCH_GRAB,Łap!,Grab!
+TOUCH_LET_GO,Puść!,Let go!
+HINT_MACHINE,"W, S: jazda   |   A, D: skręt   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   F: get out   |   V: view   |   Esc: pause"
+HINT_CRANE_GO,"Podjedź dźwigiem na jego miejsce przy złomowisku.   |   W, S: jazda   |   A, D: skręt   |   F: wysiądź","Drive the crane to its place by the scrapyard.   |   W, S: drive   |   A, D: turn   |   F: get out"
+HINT_CRANE,"W, S, A, D: przesuwaj szczypce   |   Lewy przycisk: łap albo puść   |   F: wysiądź   |   V: widok","W, S, A, D: move the grab   |   Left button: grab or let go   |   F: get out   |   V: view"
+MENU_RECORD,Rekord fal: %d,Record of waves: %d
+END_RECORD,Nowy rekord!,A new record!
+WAVE_RECORD,Nowy rekord! Tylu fal jeszcze nie było.,A new record! Never so many waves before.

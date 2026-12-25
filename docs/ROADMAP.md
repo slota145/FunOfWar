@@ -44,8 +44,9 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Nieskończona obrona: fale bez końca i rozbudowa bazy (teraz najważniejsze, decyzja autora)
 - [x] Oddziały pomocników: Zenek i Mietek jako brygadziści
 - [x] Budynki: barak, magazyn, warsztat, kanciapa brygadzisty
-- [ ] Pojazdy do wydobycia i przewozu złomu
-- [ ] Dźwig ze szczypcami, ciężarówki i kontenery
+- [x] Pojazdy do wydobycia i przewozu złomu
+- [x] Dźwig ze szczypcami, ciężarówki i kontenery
+- [x] Rekord fal w menu
 
 ## M4 – Prawdziwa armia
 

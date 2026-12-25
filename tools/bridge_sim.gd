@@ -1,8 +1,9 @@
 extends SceneTree
 ## Plays the defence of the bridge without a picture and without the player, to balance it.
-## Run: godot --headless --path . -s res://tools/bridge_sim.gd -- <seed> [forts] [base] [mend]
+## Run: godot --headless --path . -s res://tools/bridge_sim.gd -- <seed> [forts] [base] [mend] [machines]
 ## "forts": with a trench, walls of bags and wire built before the first wave. "base": with two barracks and their people.
 ## "mend": broken bags and wire are whole again after every wave (as with a foreman's hut and time to work).
+## "machines": with the truck, the bulldozer and the crane at work.
 
 const DT := 1.0 / 30.0
 
@@ -31,6 +32,11 @@ func _run() -> void:
 			battle._welcome(at, battle.field.buildings[1])
 			for i in 3:
 				battle._welcome(at + Vector3(i + 1, 0, 0), battle.field.buildings[1])
+	if args.has("machines"):
+		var spot := 0
+		for kind: String in ["work_truck", "bulldozer", "crane"]:
+			battle.yard.big.add(kind, battle._on_ground(Vector3(8 + spot * 6, 0, 35.5)), -PI / 2)
+			spot += 1
 	# who is knocked out by what, and where
 	var falls := {}
 	var watch := func(man: Node3D, by: Node3D) -> void:
@@ -77,6 +83,7 @@ func _run() -> void:
 	falls.sort()
 	for key: String in falls:
 		print("  %s: %d" % [key, falls[key]])
+	print("  scrap: ", battle.yard.stock["scrap"], "  machines: ", battle.yard.big.machines.map(func(m: Node3D) -> String: return "%s %s %s" % [m.kind, m.mood, m.position.round()]))
 	print("  posts: ", battle.squad.map(func(m: RefCounted) -> Vector3: return m.post.round()))
 	for head: RefCounted in battle.enemies:
 		print("  left: %s way %d stages %s target %s stuck %.1f prey %s bout %d" % [head.body.position, head._way.size(), head.stages, head.target, head._lost, head._sees_prey, head._bout])

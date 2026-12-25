@@ -16,6 +16,16 @@ const SCRAP := Vector3(-20, 0, 32)
 const BAGS := Vector3(-16.5, 0, 32)
 const SAND := Vector3(-11.5, 0, 33)
 const JUNK := Vector3(-20.5, 0, 25.5)
+## The great scrapyard: the heap, the dump at its foot, the container, the crane, and the truck beside them.
+const BIG_JUNK := Vector3(32.5, 0, 21.5)
+const DUMP := Vector3(27.2, 0, 28.6)
+const BOX := Vector3(36.4, 0, 30.0)
+const CRANE := Vector3(31.6, 0, 29.6)
+const BAY := Vector3(24.0, 0, 27.5)
+## Where the truck is unloaded, and the road between the two.
+const UNLOADING := Vector3(-23.6, 0, 30.2)
+const HAUL_Z := 36.0
+const BEND := 4.4
 const GUN := Vector3(2.6, 0, 11.5)
 ## The river along X: its middle and half of its width; the bridge crosses it at x = 0.
 const RIVER := -7.0
@@ -59,6 +69,8 @@ var _helmet_meshes := {}
 var _tank_minds := {}
 var _news := ""
 var _news_left := 0.0
+## The most waves beaten before this battle.
+var _record := 0
 var _top := VBoxContainer.new()
 var _title := Label.new()
 var _hq_bar := ProgressBar.new()
@@ -69,6 +81,7 @@ var _end := CenterContainer.new()
 
 func _ready() -> void:
 	field.deep = _is_deep
+	_record = Game.best_waves()
 	super()
 	soldier.damage = 100.0
 	field.people.append(soldier)
@@ -118,10 +131,11 @@ func _height(x: float, z: float) -> float:
 	var h := _noise.get_noise_2d(x, z) * 1.3 + 0.35
 	h += smoothstep(30.0, 39.0, maxf(absf(x), z)) * 1.8
 	for flat: Array in [[HQ, 6.0], [HOSPITAL, 6.0], [BAGS, 8.0], [JUNK, 4.5], [GUN, 4.0], [Vector3(16, 0, 8), 7.0], [Vector3(-17, 0, -23), 8.5],
-			[Vector3(16, 0, -22), 7.5]]:
+			[Vector3(16, 0, -22), 7.5], [Vector3(30, 0, 29), 9.0], [Vector3(30, 0, 18), 7.5], [UNLOADING, 4.5]]:
 		var far := Vector2(x - flat[0].x, z - flat[0].z).length()
 		h = lerpf(0.0, h, smoothstep(float(flat[1]), float(flat[1]) + 5.0, far))
 	h = lerpf(0.0, h, smoothstep(2.4, 6.0, absf(x - _road(z))))
+	h = lerpf(0.0, h, smoothstep(1.6, 4.5, _haul_far(x, z)))
 	h += 0.5 * smoothstep(1.9, 0.6, Vector2(x - SAND.x, z - SAND.z).length())
 	var bank := absf(z - _river(x))
 	h = lerpf(minf(h, 0.1), h, smoothstep(RIVER_HALF + 0.4, RIVER_HALF + 5.0, bank))
@@ -135,12 +149,60 @@ func _road(z: float) -> float:
 	return -3.2 * smoothstep(12.0, 24.0, z)
 
 
+## Metres to the road of the scrap truck, with its bends at both ends.
+static func _haul_far(x: float, z: float) -> float:
+	var at := Vector2(x, z)
+	var far := 100.0
+	for line: Array in [[Vector2(UNLOADING.x - BEND, HAUL_Z), Vector2(BAY.x + BEND, HAUL_Z)],
+			[Vector2(UNLOADING.x, UNLOADING.z - 1.5), Vector2(UNLOADING.x, HAUL_Z)], [Vector2(BAY.x, BAY.z - 1.5), Vector2(BAY.x, HAUL_Z)]]:
+		far = minf(far, Geometry2D.get_closest_point_to_segment(at, line[0], line[1]).distance_to(at))
+	return far
+
+
+## Nothing may be built where the machines work.
+func _no_building(at: Vector3) -> bool:
+	return _haul_far(at.x, at.z) < 1.9 or at.x > 22.5 and at.z > 13.0
+
+
+func _scrap_places() -> Dictionary:
+	var out := {"heap": BIG_JUNK, "dump": DUMP, "box": BOX, "crane": CRANE, "bay": BAY, "base": UNLOADING, "hands": Vector3(25.5, 0, 28.9)}
+	for name_: String in out:
+		out[name_] = _on_ground(out[name_])
+	var axle := Vector3(0, 0, 1.42)
+	out["bay_in"] = PackedVector3Array([Vector3(12, 0, HAUL_Z)]) + _bend(BAY.x, -1.0) + PackedVector3Array([BAY + axle])
+	out["bay_out"] = PackedVector3Array([Vector3(BAY.x, 0, HAUL_Z - BEND)]) + _backwards(_bend(BAY.x, 1.0))
+	out["base_in"] = PackedVector3Array([Vector3(-12, 0, HAUL_Z)]) + _bend(UNLOADING.x, 1.0) + PackedVector3Array([UNLOADING + axle])
+	out["base_out"] = _backwards(_bend(UNLOADING.x, -1.0))
+	out["push"] = [_on_ground(Vector3(DUMP.x, 0, 15.0)), _on_ground(DUMP - Vector3(0, 0, 2.45))]
+	out["haul"] = PackedVector3Array([Vector3(DUMP.x - 1.0, 0, 32), Vector3(22, 0, HAUL_Z), Vector3(SCRAP.x, 0, HAUL_Z), Vector3(SCRAP.x, 0, 35.3)])
+	out["home"] = PackedVector3Array([Vector3(-15, 0, HAUL_Z), Vector3(20, 0, HAUL_Z)])
+	return out
+
+
+## A quarter of a circle from the road to the north at this x; the road part lies to the west (-1) or to the east (1).
+static func _bend(x: float, side: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for i in 6:
+		var angle := PI / 2 * i / 5.0
+		out.append(Vector3(x + side * BEND * (1.0 - sin(angle)), 0, HAUL_Z - BEND * (1.0 - cos(angle))))
+	return out
+
+
+static func _backwards(way: PackedVector3Array) -> PackedVector3Array:
+	way.reverse()
+	return way
+
+
 func _kind(x: float, z: float) -> int:
 	var bank := absf(z - _river(x))
 	if bank < RIVER_HALF + 0.5 + _noise.get_noise_2d(x * 7.0, z * 7.0) * 0.8:
 		return Terrain.ROAD if bank > RIVER_HALF - 1.5 else Terrain.SOIL
 	if Vector2(x - SAND.x, z - SAND.z).length() < 2.1 + _noise.get_noise_2d(x * 9.0, z * 9.0) * 0.6:
 		return Terrain.ROAD
+	if _haul_far(x, z) < 1.5 + _noise.get_noise_2d(x * 5.0, z * 5.0) * 0.5:
+		return Terrain.ROAD
+	if Vector2((x - 30.0) / 8.5, (z - 25.0) / 8.0).length() + _noise.get_noise_2d(x * 6.0, z * 6.0) * 0.25 < 1.0:
+		return Terrain.SOIL
 	return Terrain.ROAD if absf(x - _road(z)) < 1.7 + _noise.get_noise_2d(x * 5.0, z * 5.0) * 0.5 else Terrain.GRASS
 
 
@@ -162,11 +224,15 @@ func _joined(helper: Helper) -> void:
 
 
 func _tell(key: String) -> void:
-	_say(key, 6.0)
+	_say(key, 8.0)
 
 
 func _fill_yard() -> void:
 	yard.keep_clear = _keep_clear
+	yard.no_building = _no_building
+	var big := Scrapyard.new(yard, _scrap_places())
+	field.add_child(big)
+	big.changed.connect(_crew_changed)
 	for solid in field.solids:
 		if solid.strength > 0.0:
 			yard.works.append({"kind": "sandbags", "at": solid.at, "yaw": solid.yaw, "long": solid.half.x * 2.0, "solid": solid})
@@ -190,7 +256,6 @@ func _add_world() -> void:
 	Yard.make_sign(field, _on_ground(HQ) + Vector3(0, 3.9, 0)).text = tr("SIGN_HQ")
 	Yard.make_sign(field, _on_ground(HOSPITAL) + Vector3(0, 3.9, 0)).text = tr("SIGN_HOSPITAL")
 	_prop("field_kitchen", Vector3(1.5, 0, 31), -0.5, Vector3(0.6, 0.8, 1.0))
-	_prop("truck", Vector3(20, 0, 27), 2.5, Vector3(1.15, 1.2, 2.9))
 	_prop("ammo_crate", GUN + Vector3(3.4, 0, 2.2), 0.3, Vector3(0.5, 0.2, 0.3))
 	gun = FieldGun.new(field)
 	gun.place(_on_ground(GUN), 0.0)
@@ -208,7 +273,7 @@ func _add_world() -> void:
 		var south := at.z > 12.0
 		if absf(at.x) < (24.0 if south else 21.0) and at.z < 36.0 or absf(at.z - _river(at.x)) < RIVER_HALF + 1.5:
 			continue
-		if absf(at.x - _road(at.z)) < 5.0 or at.distance_to(JUNK) < 4.5 or at.distance_to(Vector3(20, 0, 27)) < 5.0 or rng.randf() < 0.3:
+		if absf(at.x - _road(at.z)) < 5.0 or at.distance_to(JUNK) < 4.5 or _haul_far(at.x, at.z) < 3.2 or at.x > 21.5 and at.z > 12.0 and at.x + at.z < 72.0 or rng.randf() < 0.3:
 			continue
 		if field.solids.any(func(s: Battlefield.Solid) -> bool: return s.at.distance_to(at) < 2.6):
 			continue
@@ -263,7 +328,9 @@ func _give_posts() -> void:
 	for one in squad:
 		if not one.body in gun.crew:
 			men.append(one)
-	men.append_array(_fighters)
+	for i in _fighters.size():
+		if helpers[i].machine == null:
+			men.append(_fighters[i])
 	for i in 18:  # without cover they stand in the open
 		var open := _on_ground(Vector3(-7.0 + (i % 6) * 2.6, 0, 13.0 + i / 6 * 2.0))
 		if not gun.in_front(open):
@@ -325,6 +392,9 @@ static func _flat_far(a: Vector3, b: Vector3) -> float:
 ## In a fight the helpers take their rifles, unless there is still something to build.
 func _step_helper(helper: Helper, delta: float) -> void:
 	var man := helper.body
+	if helper.machine:
+		helper.step(delta)
+		return
 	if man.down:
 		var left: float = float(man.get_meta("nap", 0.0)) - delta
 		man.set_meta("nap", left)
@@ -657,6 +727,7 @@ func _man_the_gun() -> void:
 
 func _beat_wave() -> void:
 	wave += 1
+	Game.beat_waves(wave)
 	for one in squad:
 		if one.body.down:
 			_wake(one.body)
@@ -669,7 +740,8 @@ func _beat_wave() -> void:
 	for one: Tank in enemy_tanks.duplicate():
 		_salvage(one)
 	phase = "quiet"
-	_say("WAVE_MENDED" if yard.count_of("foreman_hut") > 0 and yard.mend() > 0 else "WAVE_BEATEN", 8.0)
+	var mended := yard.count_of("foreman_hut") > 0 and yard.mend() > 0
+	_say("WAVE_RECORD" if _record > 0 and wave == _record + 1 else "WAVE_MENDED" if mended else "WAVE_BEATEN", 8.0)
 
 
 func _lose() -> void:
@@ -795,6 +867,14 @@ func _finish() -> void:
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.text = tr("END_SCORE") % [wave, knocked, knocked_by_player, gun.shots, naps]
 	rows.add_child(words)
+	var best := Label.new()
+	best.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	best.add_theme_color_override("font_color", Color("ffd15a"))
+	best.add_theme_font_size_override("font_size", 30)
+	best.text = tr("END_RECORD") if wave > _record else tr("MENU_RECORD") % _record
+	best.visible = wave > 0 or _record > 0
+	rows.add_child(best)
 	for button: Array in [["END_AGAIN", scene_file_path], ["PAUSE_MENU", Game.MAIN_MENU]]:
 		var one := Button.new()
 		one.text = button[0]

@@ -137,6 +137,18 @@ func set_gyro(on: bool) -> void:
 	settings.set_value("controls", "gyro", on)
 
 
+## The most waves ever beaten in one defence of the bridge.
+func best_waves() -> int:
+	return int(settings.get_value("progress", "waves", 0))
+
+
+## Remembers it at once if it is a record: a phone may close the game at any time.
+func beat_waves(count: int) -> void:
+	if count > best_waves():
+		settings.set_value("progress", "waves", count)
+		save_settings()
+
+
 func fullscreen() -> bool:
 	return bool(settings.get_value("graphics", "fullscreen", false))
 
