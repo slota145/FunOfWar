@@ -1,8 +1,8 @@
 class_name BattleControls
 extends Control
 ## Turns keyboard, mouse and touch into the same few wishes, and draws the touch buttons and the sights.
-## Touch: a stick appears under the left thumb; elsewhere a finger aims at the ground and shoots (view from above)
-## or looks around (other views). Fingers are followed here, because Godot's buttons only know the first one.
+## Touch: a stick appears under the left thumb; elsewhere a finger aims at the ground (view from above)
+## or looks around (other views); only the two fire buttons shoot. Fingers are followed here, because Godot's buttons only know the first one.
 
 signal pressed(what: String)
 ## Drawing on the ground: "down", "move" or "up" at a place on the screen.
@@ -14,10 +14,11 @@ const LOOK_BY_TOUCH := 0.006
 const CREAM := Color("f7f0d6")
 const GREEN := Color(0.30, 0.33, 0.20, 0.72)
 const GOLD := Color("ffd15a")
-## Name, text, place from the bottom right corner (or from the top right one when y is negative), radius,
+## Name, text, place from the bottom right corner (a negative x: from the left, a negative y: from the top), radius,
 ## and the mode in which it is there ("" = always).
 const BUTTONS: Array[Array] = [
 	["fire", "TOUCH_FIRE", Vector2(105, 120), 74.0, "play"],
+	["fire_left", "TOUCH_FIRE", Vector2(-115, 345), 62.0, "play"],
 	["tool", "TOUCH_SHOVEL", Vector2(255, 78), 52.0, "play"],
 	["use", "TOUCH_ENTER", Vector2(90, 270), 56.0, "play"],
 	["build", "TOUCH_BUILD", Vector2(375, 72), 48.0, "play"],
@@ -61,6 +62,9 @@ var has_tools := true
 var sight := Vector2.INF
 var ready_share := 1.0
 var gun_sight := Vector2.INF
+## The line of fire on the screen: from the muzzle to what would be hit (or INF).
+var line_from := Vector2.INF
+var line_to := Vector2.INF
 ## Insets of the screen (notches): left, top, right, bottom.
 var insets := Vector4.ZERO
 
@@ -89,7 +93,7 @@ func _process(_delta: float) -> void:
 	if touch:
 		var by := (_stick_now - _stick_from) / STICK_SIZE if _stick_finger >= 0 else Vector2.ZERO
 		move = Vector2(by.x, -by.y).limit_length() if by.length() > 0.15 else Vector2.ZERO
-		trigger = mode == "play" and (_held.values().has("fire") or (from_above and _aim_finger >= 0))
+		trigger = mode == "play" and (_held.values().has("fire") or _held.values().has("fire_left"))
 		using = _held.values().has("use")
 	else:
 		move = Vector2(_key(KEY_D, KEY_RIGHT) - _key(KEY_A, KEY_LEFT), _key(KEY_W, KEY_UP) - _key(KEY_S, KEY_DOWN)).limit_length()
@@ -206,7 +210,7 @@ func _on_touch(event: InputEvent) -> void:
 			aim_at = drag.position
 			if mode == "draw":
 				drawn.emit("move", drag.position)
-		elif drag.index == _aim_finger or _held.get(drag.index, "") == "fire":
+		elif drag.index == _aim_finger or str(_held.get(drag.index, "")).begins_with("fire"):
 			_look += drag.relative * LOOK_BY_TOUCH  # one can aim with the finger that shoots
 		return
 	var tap := event as InputEventScreenTouch
@@ -223,7 +227,7 @@ func _on_touch(event: InputEvent) -> void:
 	for button in BUTTONS:
 		if _shown(button[0]) and tap.position.distance_to(_place(button)) < float(button[3]) * 1.12:
 			_held[tap.index] = button[0]
-			if button[0] != "fire":
+			if not str(button[0]).begins_with("fire"):
 				pressed.emit(button[0])
 			return
 	var for_stick := tap.position.x < size.x * 0.38 and tap.position.y > size.y * 0.30
@@ -265,7 +269,7 @@ func _stick_home() -> Vector2:
 
 func _place(button: Array) -> Vector2:
 	var from: Vector2 = button[2]
-	return Vector2(size.x - insets.z - from.x, size.y - insets.w - from.y if from.y > 0.0 else insets.y - from.y)
+	return Vector2(size.x - insets.z - from.x if from.x > 0.0 else insets.x - from.x, size.y - insets.w - from.y if from.y > 0.0 else insets.y - from.y)
 
 
 # --- drawing ---
@@ -273,6 +277,7 @@ func _place(button: Array) -> Vector2:
 func _draw() -> void:
 	if touch:
 		_draw_touch()
+	_draw_line_of_fire()
 	if gun_sight != Vector2.INF:
 		draw_arc(gun_sight, 9.0, 0, TAU, 20, Color(CREAM, 0.9), 3.0, true)
 	if sight == Vector2.INF:
@@ -281,6 +286,16 @@ func _draw() -> void:
 	draw_arc(sight, 17.0, 0, TAU, 32, Color(0, 0, 0, 0.35), 6.0, true)
 	draw_arc(sight, 17.0, -PI / 2, -PI / 2 + TAU * ready_share, 32, GOLD if ready_share < 1.0 else color, 3.0, true)
 	draw_circle(sight, 2.5, color, true, -1.0, true)
+
+
+func _draw_line_of_fire() -> void:
+	if line_from == Vector2.INF or line_to == Vector2.INF or line_from.distance_to(line_to) < 12.0:
+		return
+	var ends := PackedVector2Array([line_from, line_to])
+	var color := GOLD if ready_share >= 1.0 else CREAM
+	draw_polyline_colors(ends, PackedColorArray([Color(0, 0, 0, 0.05), Color(0, 0, 0, 0.35)]), 6.0, true)
+	draw_polyline_colors(ends, PackedColorArray([Color(color, 0.25), Color(color, 0.9)]), 2.5, true)
+	draw_circle(line_to, 5.0, Color(color, 0.95), true, -1.0, true)
 
 
 func _draw_touch() -> void:
@@ -300,6 +315,8 @@ func _draw_touch() -> void:
 		var words := tr(button[1])
 		if button[0] == "use":
 			words = tr(use_text)
+		elif tool_text == "TOUCH_RIFLE" and has_tools and str(button[0]).begins_with("fire"):
+			words = tr("TOUCH_DIG")
 		elif button[0] == "tool":
 			words = tr(tool_text)
 		elif button[0] == "cancel" and has_ghosts:

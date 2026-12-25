@@ -134,14 +134,19 @@ func _no_room(at: Vector3) -> bool:
 	return field.blocked(at.x, at.z, position.y)
 
 
+## Where bullets leave the rifle.
+func muzzle() -> Vector3:
+	return rig.rifle.global_transform * Vector3(0, 0.02, -0.66)
+
+
 func _shoot(aim: Vector3) -> void:
 	_since = 0.0
 	_bolt_heard = false
-	var muzzle := rig.rifle.global_transform * Vector3(0, 0.02, -0.66)
-	field.bullet(muzzle, aim)
-	field.effects.flash(muzzle, 2.5)
-	field.effects.burst("dust", muzzle, (aim - muzzle).normalized(), Color(0.85, 0.82, 0.76))
-	Sounds.at(field, ["rifle_shot_a", "rifle_shot_b"][randi() % 2], muzzle, -3.0)
+	var from := muzzle()
+	field.bullet(from, aim)
+	field.effects.flash(from, 2.5)
+	field.effects.burst("dust", from, (aim - from).normalized(), Color(0.85, 0.82, 0.76))
+	Sounds.at(field, ["rifle_shot_a", "rifle_shot_b"][randi() % 2], from, -3.0)
 
 
 func _work_bolt() -> void:

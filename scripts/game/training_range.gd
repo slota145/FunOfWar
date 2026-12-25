@@ -2,6 +2,8 @@ extends Screen
 ## The training range, the first playable place: walk, dig, shoot at targets, take a tank for a ride,
 ## pull houses down, and build fortifications with two helpers. No enemy and no way to lose.
 
+## How long the aim stays after the finger is gone.
+const AIM_KEPT := 2.0
 const CHUNKS := 9
 const START := Vector3(0, 0, 14)
 const HOUSE := Vector3(13, 0, -11)
@@ -35,6 +37,9 @@ var planner: Planner
 var _view_before := -1
 var _kind_drawn := ""
 var _aim := Vector3.ZERO
+## Seconds for which he still aims after the finger has left the ground, so that the same thumb can go and shoot.
+var _aim_left := 0.0
+var _lead := Vector2.ZERO
 var _facing := Vector3.FORWARD
 var _boarding := false
 var _noise := FastNoiseLite.new()
@@ -232,7 +237,7 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	delta = minf(delta, 0.05)
-	_take_aim()
+	_take_aim(delta)
 	if tank:
 		_drive(delta)
 	elif not _boarding:
@@ -241,7 +246,7 @@ func _process(delta: float) -> void:
 		helper.step(delta)
 	var at := tank.position if tank else soldier.position
 	var eyes := tank.hatch() + Vector3(0, 0.62, 0) if tank else soldier.to_global(Vector3(0, 1.53, -0.10))
-	camera.follow(delta, at, eyes, tank != null, 1.35 if controls.mode == "draw" else 1.0)
+	camera.follow(delta, at, eyes, tank != null, 1.35 if controls.mode == "draw" else 1.0, _lead)
 	_show_head(camera.view != PlayerCamera.EYES)
 	_near = null
 	if tank == null and not _boarding:
@@ -261,17 +266,30 @@ func _process(delta: float) -> void:
 
 
 ## The point the player means, found before anybody moves.
-func _take_aim() -> void:
+func _take_aim(delta: float) -> void:
 	var above := camera.view == PlayerCamera.TOP
 	controls.from_above = above
 	camera.look(controls.take_look())
 	var ignore: Node3D = tank
+	var from := tank.position if tank else soldier.position
+	if not controls.trigger:
+		_aim_left -= delta
+	if not above or controls.mode != "play":
+		_aim_left = 0.0
 	if not above:
 		_aim = camera.point_under(get_viewport().get_visible_rect().size * 0.5, ignore)
 	elif controls.aim_at != Vector2.INF:
 		_aim = camera.point_under(controls.aim_at, ignore)
+		if controls.mode == "play":
+			_aim_left = AIM_KEPT
+			_lead = (controls.aim_at / controls.size - Vector2(0.5, 0.5)) * 2.0
+	if _aim_left > 0.0:
+		var to := _aim - from
+		if Vector2(to.x, to.z).length() > 0.3:
+			_facing = Vector3(to.x, 0, to.z).normalized()
 	else:
-		var from := tank.position if tank else soldier.position
+		_lead = Vector2.ZERO
+	if above and _aim_left <= 0.0 and controls.aim_at == Vector2.INF:
 		_aim = from + _facing * 9.0 + Vector3.UP * 1.2
 
 
@@ -280,13 +298,13 @@ func _walk(delta: float) -> void:
 	var way := Vector3(by.x, 0, -by.y)
 	if camera.view != PlayerCamera.TOP:
 		way = way.rotated(Vector3.UP, camera.yaw)
-	if way.length() > 0.2 and controls.aim_at == Vector2.INF:
+	if way.length() > 0.2 and controls.aim_at == Vector2.INF and _aim_left <= 0.0:
 		_facing = way.normalized()
 	_spent = _spent and controls.using
 	if controls.using and not _spent and not _offer.is_empty() and way.length() < 0.2:
 		_spent = yard.act(soldier, _offer, delta)
 		return
-	soldier.always_aims = camera.view != PlayerCamera.TOP
+	soldier.always_aims = camera.view != PlayerCamera.TOP or _aim_left > 0.0 and soldier.tool == "rifle" and soldier.cargo == ""
 	soldier.step(delta, way, _aim, controls.trigger)
 
 
@@ -304,7 +322,7 @@ func _drive(delta: float) -> void:
 		throttle = way.length() * (-1.0 if back else 1.0) * clampf(1.4 - absf(off), 0.0, 1.0)
 	elif absf(throttle) < 0.25 and controls.touch:
 		throttle = 0.0
-	if controls.aim_at == Vector2.INF:
+	if _aim_left <= 0.0:
 		_facing = -tank.basis.z
 	tank.step(delta, throttle, steer, _aim, controls.trigger)
 
@@ -512,6 +530,8 @@ func _refresh_hud() -> void:
 		controls.sight = controls.size * 0.5
 	elif controls.aim_at != Vector2.INF:
 		controls.sight = controls.aim_at
+	elif _aim_left > 0.0:
+		controls.sight = camera.unproject_position(_aim)
 	else:
 		controls.sight = Vector2.INF
 	if tank:
@@ -520,6 +540,7 @@ func _refresh_hud() -> void:
 		var spot := barrel.origin - barrel.basis.z.normalized() * far
 		if not camera.is_position_behind(spot):
 			controls.gun_sight = camera.unproject_position(spot)
+	_show_line_of_fire()
 	_prompt.visible = (_near != null or not _offer.is_empty()) and not controls.touch and controls.mode == "play"
 	_prompt.text = tr("PROMPT_HOLD" if _offer.get("hold", false) else "PROMPT_USE") % tr(controls.use_text)
 	_hint.visible = not controls.touch or controls.mode == "draw" and not controls.has_ghosts
@@ -532,6 +553,28 @@ func _refresh_hud() -> void:
 		words.append("%s (%s): %s" % [tr(helper.name), tr("ORDER_" + helper.order.to_upper()), tr(helper.mood)])
 	%Helper.text = "\n".join(words)
 	_frames.text = tr("FRAMES") % Engine.get_frames_per_second()
+
+
+## From above one sees where the bullet goes: the line ends at the first thing in its way.
+func _show_line_of_fire() -> void:
+	controls.line_from = Vector2.INF
+	if camera.view != PlayerCamera.TOP or controls.mode != "play" or _boarding:
+		return
+	var from: Vector3
+	var way: Vector3
+	if tank:
+		var barrel := tank.rig.barrel_transform()
+		from = barrel.origin
+		way = -barrel.basis.z.normalized() * from.distance_to(_aim)
+	elif soldier.tool == "rifle" and soldier.cargo == "" and (_aim_left > 0.0 or controls.trigger):
+		from = soldier.muzzle()
+		way = _aim - from
+	else:
+		return
+	# a little farther than the aim, which lies just on the surface
+	var hit := field.cast(from, from + way + way.normalized() * 0.3, tank)
+	controls.line_from = camera.unproject_position(from)
+	controls.line_to = camera.unproject_position(hit.get("position", from + way))
 
 
 # --- the pause ---

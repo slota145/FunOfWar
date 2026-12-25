@@ -56,9 +56,9 @@ func _check_touch() -> void:
 	_slide(0, Vector2(180, screen.y - 270))
 	_finger(1, screen * 0.5)
 	controls._process(DT)
-	check(controls.touch and controls.move.y > 0.9 and controls.trigger and controls.aim_at == screen * 0.5,
-		"one finger walks, the other aims at the ground and shoots")
-	_finger(1, screen * 0.5, false)
+	check(controls.touch and controls.move.y > 0.9 and not controls.trigger and controls.aim_at == screen * 0.5,
+		"one finger walks, the other only aims at the ground")
+	_check_aiming()
 	var places := {}
 	for button: Array in controls.BUTTONS:
 		var at: Vector2 = controls._place(button)
@@ -81,6 +81,69 @@ func _check_touch() -> void:
 	_soldier.tool = "rifle"
 	_soldier._dig = -1.0
 	_range.camera.view = 0
+
+
+## The finger 1 is on the ground. Aim, shoot with the left hand, then move the same thumb over to the right button.
+func _check_aiming() -> void:
+	var controls: Control = _range.controls
+	var camera: Camera3D = _range.camera
+	var screen := Vector2(root.get_visible_rect().size)
+	var places := {}
+	for button: Array in controls.BUTTONS:
+		places[button[0]] = controls._place(button)
+	_finger(0, Vector2.ZERO, false)
+	_slide(1, screen * Vector2(0.72, 0.3))
+	_put(0, 14)
+	_soldier._since = 10.0
+	for i in 60:
+		_step_all()
+	var shift: Vector3 = camera.position - _soldier.position
+	check(shift.x > 0.8 and shift.x < 3.4, "the view moves a little towards the aim (%.1f m)" % shift.x)
+	check(not camera.is_position_behind(_soldier.position) and Rect2(Vector2.ZERO, screen).grow(-80).has_point(
+		camera.unproject_position(_soldier.position)), "and the soldier stays on the screen")
+	var still: Vector3 = camera.position
+	for i in 30:
+		_step_all()
+	check(camera.position.distance_to(still) < 0.05, "it does not run away from a finger that keeps still")
+	check(_soldier._since > 5.0, "aiming alone does not shoot")
+	var hit: Vector2 = camera.unproject_position(_field.bullet(_soldier.muzzle(), _range._aim)["position"])
+	check(controls.line_from != Vector2.INF and controls.line_to.distance_to(hit) < 3.0 and hit.distance_to(controls.aim_at) < 40.0,
+		"the line ends where the bullet hits (%.1f px off)" % controls.line_to.distance_to(hit))
+	_finger(2, places["fire_left"])
+	_step_all()
+	_step_all()
+	check(_soldier._since < 0.2, "the left button shoots while the right hand aims")
+	_finger(2, places["fire_left"], false)
+	_finger(1, controls.aim_at, false)
+	var aim: Vector3 = _range._aim
+	_soldier._since = 10.0
+	_finger(0, Vector2(180, screen.y - 180))
+	_slide(0, Vector2(80, screen.y - 180))
+	for i in 10:
+		_step_all()
+	check(_range._aim.is_equal_approx(aim) and _soldier._since > 5.0, "the aim stays for a moment, also while he walks")
+	_finger(1, places["fire"])
+	for i in 3:
+		_step_all()
+	check(_soldier._since < 0.2 and _range._aim.is_equal_approx(aim), "so the same thumb can go and shoot there")
+	_finger(1, places["fire"], false)
+	for i in 80:
+		_step_all()
+	check(_range._facing.x < -0.9 and controls.line_from == Vector2.INF, "then he looks where he goes, and the line is gone")
+	_finger(0, Vector2.ZERO, false)
+	# a wall between him and the aim ends the line
+	_range._aim_left = 5.0
+	var middle: Vector3 = _range.HOUSE
+	_range._aim = middle + (middle - _soldier.position).normalized() * 12.0 + Vector3.UP
+	_range._show_line_of_fire()
+	var end: Vector2 = controls.line_to
+	check(end.distance_to(camera.unproject_position(_range._aim)) > 40.0, "a house in the way ends the line")
+	_range._aim_left = 0.0
+
+
+func _step_all() -> void:
+	_range.controls._process(DT)
+	_range._process(DT)
 
 
 func _walk(way: Vector3, seconds: float, trigger := false, aim := _far) -> void:

@@ -41,6 +41,7 @@ HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: ł
 HINT_SHOVEL,"WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   B: buduj   |   H, J: rozkazy","WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   B: build   |   H, J: orders"
 HINT_TANK,"W, S: jazda   |   A, D: skręt   |   Lewy przycisk: ognia!   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   Left button: fire!   |   F: get out   |   V: view   |   Esc: pause"
 TOUCH_FIRE,Ognia!,Fire!
+TOUCH_DIG,Kop!,Dig!
 TOUCH_SHOVEL,Łopata,Shovel
 TOUCH_RIFLE,Karabin,Rifle
 TOUCH_ENTER,Wsiądź,Get in

@@ -2,6 +2,10 @@
 
 ## Poprawki do 0.1.0
 
+- **Celowanie i strzał to teraz dwie różne rzeczy.** W widoku z góry palec na ziemi tylko celuje, a strzelasz przyciskiem
+  „Ognia!”. Są dwa: po prawej i po lewej stronie. Z łopatą w ręku zmieniają się w „Kop!”.
+- **Linia strzału** pokazuje, gdzie poleci kula, i kończy się na pierwszej przeszkodzie. Czołg też ją ma.
+- **Kamera wychyla się** w stronę, w którą celujesz.
 - **Zaplecze na poligonie!** Przy obozie są stosy drewna i worków oraz piaskownica (służbowa). Rąbiesz drzewa siekierą,
   napełniasz worki łopatą i nosisz wszystko w rękach.
 - **Budowanie:** przeciągasz palcem od początku do końca, a na ziemi zostaje „duch” umocnienia. Ducha możesz przesunąć,
