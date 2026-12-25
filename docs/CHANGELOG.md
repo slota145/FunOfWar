@@ -2,6 +2,15 @@
 
 ## Poprawki do 0.1.0
 
+- **Stań przy dziale!** Podejdź i naciśnij „Do działa!”: celujesz i strzelasz sam, a kolega ładuje.
+- **Worki przed działem już go nie blokują.** Te tuż przed lufą robią się niższe, a nad dalszymi działo strzela górą.
+  Strzelcy nie stają też przed lufą. Mądra decyzja.
+- **Przestawianie działa:** „Buduj” i „Działo”. Dotknij, gdzie ma stanąć, i przeciągnij w stronę, w którą ma celować.
+  Obsługa je tam przepcha.
+- **Celowanie ruchem telefonu** w widoku zza pleców i z oczu, przy dziale i w czołgu. Wyłączysz je w „Opcjach”.
+- **Złom zamiast drewna.** Złomowisko nigdy się nie kończy, a zasieki robi się teraz ze złomu. Drzewa mają spokój.
+- Pomocnik nie blokuje się już na koledze, który stoi mu na drodze.
+- To wydanie trzeba raz **pobrać w całości** (menu samo o tym powie), bo telefon musi dostać zgodę na żyroskop.
 - **Obrona mostu! „Graj” otwiera prawdziwą bitwę.** Wróg idzie przez most w trzech coraz większych falach, a w ostatniej
   ma czołg. Jeśli zniszczy sztab, przegrywasz. Poligon ma teraz własny przycisk w menu.
 - **Czas nie goni:** zwiad mówi, kto idzie, a fala rusza dopiero po przycisku „Jesteśmy gotowi!” (klawisz G).
@@ -15,7 +24,7 @@
   „Ognia!”. Są dwa: po prawej i po lewej stronie. Z łopatą w ręku zmieniają się w „Kop!”.
 - **Linia strzału** pokazuje, gdzie poleci kula, i kończy się na pierwszej przeszkodzie. Czołg też ją ma.
 - **Kamera wychyla się** w stronę, w którą celujesz.
-- **Zaplecze na poligonie!** Przy obozie są stosy drewna i worków oraz piaskownica (służbowa). Rąbiesz drzewa siekierą,
+- **Zaplecze na poligonie!** Przy obozie są stosy złomu i worków oraz piaskownica (służbowa). Grzebiesz w złomie,
   napełniasz worki łopatą i nosisz wszystko w rękach.
 - **Budowanie:** przeciągasz palcem od początku do końca, a na ziemi zostaje „duch” umocnienia. Ducha możesz przesunąć,
   odwrócić albo cofnąć. Dopiero „Zatwierdź” zamienia go w plan do budowy.
@@ -24,7 +33,6 @@
   i „za mną”.
 - **Mietek, kolega Zenka!** Dzielą się robotą: jeden kopie, drugi nosi materiał. Każdy dostaje własne rozkazy.
   Gdy jeden nie ma nic do roboty, nadzoruje kolegę.
-- Drzewo przewrócone czołgiem albo wybuchem też zamienia się w drewno.
 - **Test wielkich bitew w menu:** na pole wychodzi coraz więcej żołnierzy i czołgów, a gra mierzy, ile udźwignie Twój
   sprzęt. Na koniec skopiujesz wyniki jednym przyciskiem i wyślesz twórcom.
 - **Poligon! Przycisk „Graj” wreszcie działa.** Chodzisz swoim żołnierzem, strzelasz do tarcz, kopiesz okopy łopatą

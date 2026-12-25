@@ -75,12 +75,13 @@ domem działa na telefonie autora płynnie, więc dalsze budynki mogą mieć tę
 ## Zaplecze
 
 **Ustalone z autorem:** po poligonie przyszło zaplecze i pierwszy pomocnik. Wszystko widać: materiał nosi się w rękach,
-a umocnienia rosną kawałek po kawałku. Zenek ma kolegę do pomocy, żeby robota szła szybciej.
+a umocnienia rosną kawałek po kawałku. **Złom zastąpił drewno** i pochodzi z nieskończonego złomowiska;
+drzewa zostają jako osłona. Zenek ma kolegę do pomocy, żeby robota szła szybciej.
 
 **Przyjęte na próbę, do oceny przez autora:**
 
-- dwa surowce: drewno (drzewo rąbane siekierą albo przewrócone czołgiem daje 3 kłody) i worki (3 łopaty piasku);
-- każde ok. 2 m muru to 4 worki, każde ok. 2 m zasieków to 2 kłody (drut na razie gratis), okop to sama praca;
+- dwa surowce: złom (5 szarpnięć za kawałek, złomowisko się nie kończy) i worki (3 łopaty piasku);
+- każde ok. 2 m muru to 4 worki, każde ok. 2 m zasieków to 2 kawałki złomu, okop to sama praca;
 - kolega ma na imię Mietek, robotą dzielą się sami, a rozkazy każdy dostaje osobno (wygląd Mietka zostaje, decyzja autora);
 - pomocnicy dostają rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sami po niego idą;
 - jedna osoba niesie jedną rzecz i idzie wtedy wolniej, a strzelać nie może.
@@ -95,14 +96,27 @@ Ustalone z autorem:
 - Szturm to **trzy rosnące fale** z przerwami na naprawy, w ostatniej jest czołg. Fale bez końca będą osobnym trybem.
 - Osobna mapa pod „Graj”; poligon zostaje i ma własny przycisk.
 
+- Gracz może **sam stanąć przy dziale** i **przestawić je**: ustawia ducha, a obsługa pcha działo na miejsce.
+- Worki nie mogą zasłaniać działu lufy.
+- **Celowanie ruchem telefonu** działa wszędzie poza widokiem z góry i da się je wyłączyć.
+
 Na próbę (do oceny w grze):
 
+- Przy dziale gracz obraca lufę szybciej i strzela częściej niż obsługa; sam, bez ładowniczego, ładuje dwa razy wolniej.
 - Fale: 8, 13 i 18 piechurów, z ostatnią czołg. Kolejna fala też czeka na „Jesteśmy gotowi”.
 - Gracz trafia mocniej i leczy się sam po 5 sekundach spokoju. Po trafieniu budzi się w lazarecie po 6 sekundach.
 - Strzelcy wracają do zdrowia między falami, Zenek i Mietek po kilkunastu sekundach.
 - Mostu nie da się zburzyć, a drut i worki wróg rozbiera, gdy nie ma innej drogi.
 - Trudność: gdy gracz stoi bezczynnie, rozsądne umocnienia powinny zwykle wystarczyć, a bez nich bywa różnie.
   Sprawdza to `tools/bridge_sim.gd`, które rozgrywa całe bitwy bez obrazu.
+
+## Rozbudowa zaplecza (plan)
+
+Pomysły autora, ustalona kolejność:
+
+1. **Oddziały i budynki:** Zenek i Mietek zostają brygadzistami, a budynki za złom dają im kolejnych ludzi.
+2. **Maszyny:** pojazdy do wydobycia i do przewozu złomu, dźwig ze szczypcami na złomowisku do ładowania ciężarówek
+   i kontenerów.
 
 ## Test wielkich bitew
 

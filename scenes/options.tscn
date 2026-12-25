@@ -112,6 +112,18 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "OPTIONS_FULLSCREEN"
 
+[node name="GyroLabel" type="Label" parent="SafeArea/Rows/Scroll/Panel/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "OPTIONS_AIMING"
+
+[node name="Gyro" type="CheckButton" parent="SafeArea/Rows/Scroll/Panel/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "OPTIONS_GYRO"
+
 [node name="UpdatesLabel" type="Label" parent="SafeArea/Rows/Scroll/Panel/Grid"]
 layout_mode = 2
 size_flags_vertical = 0

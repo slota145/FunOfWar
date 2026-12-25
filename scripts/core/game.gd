@@ -128,6 +128,15 @@ func set_volume(value: float) -> void:
 	AudioServer.set_bus_mute(0, volume() <= 0.0)
 
 
+## Phones only: whether turning the phone turns the view (from behind, from the eyes, at a gun and in a tank).
+func gyro() -> bool:
+	return bool(settings.get_value("controls", "gyro", true))
+
+
+func set_gyro(on: bool) -> void:
+	settings.set_value("controls", "gyro", on)
+
+
 func fullscreen() -> bool:
 	return bool(settings.get_value("graphics", "fullscreen", false))
 

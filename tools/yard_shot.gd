@@ -55,18 +55,14 @@ func _run() -> void:
 	_range._on_pressed("cancel")
 	await _shot("5_helper_works", 100.0)
 	controls.touch = false
-	var tree: RefCounted = null
-	for solid: RefCounted in _range.field.solids:
-		if solid.kind == "tree" and (tree == null or solid.at.distance_to(yard.pile_at["wood"]) < tree.at.distance_to(yard.pile_at["wood"])):
-			tree = solid
 	_range.helpers[0].body.put_down()
-	_range.helpers[0].body.position = tree.at + Vector3(1.0, 0, -0.2)
-	_range.helpers[0].job = yard.offer("chop", tree)
-	soldier.position = tree.at + Vector3(-0.6, 0, -2.6)
+	_range.helpers[0].body.position = yard.junk_at + Vector3(0.6, 0, -1.75)
+	_range.helpers[0].job = yard.offer("rummage", null)
+	soldier.position = yard.junk_at + Vector3(-0.8, 0, -3.4)
 	soldier.pick_up("bags")
 	_range.camera.view = 1
 	_range.camera.yaw = PI - 0.35
-	await _shot("6_chopping", 1.95)
+	await _shot("6_scrapyard", 1.95)
 	quit()
 
 

@@ -45,6 +45,11 @@ func find(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return out
 
 
+## Looks at everything again at the next question.
+func forget() -> void:
+	_until = 0.0
+
+
 func _cell(at: Vector3) -> Vector2i:
 	var reach := field.terrain.reach()
 	var last := _grid.region.size - Vector2i.ONE

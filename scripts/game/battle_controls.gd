@@ -27,6 +27,7 @@ const BUTTONS: Array[Array] = [
 	["sandbags", "PLAN_SANDBAGS", Vector2(105, 110), 66.0, "choose"],
 	["wire", "PLAN_WIRE", Vector2(255, 110), 66.0, "choose"],
 	["trench", "PLAN_TRENCH", Vector2(405, 110), 66.0, "choose"],
+	["gun", "PLAN_GUN", Vector2(555, 110), 66.0, "choose"],
 	["remove", "TOUCH_REMOVE", Vector2(255, 250), 56.0, "choose"],
 	["cancel", "TOUCH_BACK", Vector2(105, 270), 56.0, "choose draw"],
 	["accept", "TOUCH_ACCEPT", Vector2(105, 120), 74.0, "draw"],
@@ -45,6 +46,8 @@ var using := false
 ## "play", "choose" (what to build) or "draw" (where).
 var mode := "play"
 var can_remove := false
+## There is a gun that can be pushed somewhere else.
+var has_gun := false
 ## There are ghosts to accept or take back, and one of them has a front.
 var has_ghosts := false
 var can_turn := false
@@ -89,8 +92,10 @@ func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if touch:
+		if not from_above and mode == "play" and not get_tree().paused and Game.gyro():
+			_look += by_tilt(Input.get_gyroscope(), delta)
 		var by := (_stick_now - _stick_from) / STICK_SIZE if _stick_finger >= 0 else Vector2.ZERO
 		move = Vector2(by.x, -by.y).limit_length() if by.length() > 0.15 else Vector2.ZERO
 		trigger = mode == "play" and (_held.values().has("fire") or _held.values().has("fire_left"))
@@ -106,6 +111,13 @@ func _process(_delta: float) -> void:
 	if Input.mouse_mode != catch:
 		Input.mouse_mode = catch
 	queue_redraw()
+
+
+## How far to look when the phone turns this fast (radians a second around its right, upper and front side).
+## The view turns exactly as much as the phone; a resting hand (or a worn sensor) does not move it.
+static func by_tilt(turning: Vector3, delta: float) -> Vector2:
+	var by := Vector2(turning.y, turning.x)
+	return -by * smoothstep(0.01, 0.05, by.length()) * delta
 
 
 static func _key(one: Key, other: Key) -> float:
@@ -176,6 +188,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("shovel" if mode == "play" else "wire")
 			KEY_3:
 				pressed.emit("trench")
+			KEY_4:
+				pressed.emit("gun")
 			KEY_X:
 				pressed.emit("remove")
 			KEY_R:
@@ -256,6 +270,8 @@ func _shown(button: String) -> bool:
 			return can_use
 		"remove":
 			return can_remove
+		"gun":
+			return has_gun
 		"accept", "undo":
 			return has_ghosts
 		"turn":

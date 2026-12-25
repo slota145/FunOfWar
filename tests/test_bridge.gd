@@ -15,6 +15,9 @@ func run() -> void:
 	_check_duel()
 	_check_hospital()
 	_check_gun()
+	_check_bags_and_gun()
+	_check_by_hand()
+	_check_moving_the_gun()
 	_check_words()
 	_check_waves()
 	await _open()
@@ -79,6 +82,7 @@ func _check_cover() -> void:
 	for i in posts.size():
 		for j in i:
 			crowded = crowded or posts[i].distance_to(posts[j]) < 0.85
+	check(posts.all(func(p: Vector3) -> bool: return not _battle.gun.in_front(p)), "nobody stands in front of the barrel")
 	check(not crowded, "everybody has a place of his own")
 
 
@@ -170,3 +174,118 @@ func _check_words() -> void:
 		_battle._show_state()
 		check(_battle._title.text.contains("5") and not _battle._title.text.contains("HOSPITAL"), "the hospital says how long it takes (%s)" % language)
 		_battle.soldier.revive(_battle.BED)
+
+
+func _enemy(at: Vector3) -> Node3D:
+	_battle._arrive()
+	var foe: Node3D = _battle.enemies[-1].body
+	_battle.enemies.pop_back()  # he just stands there
+	foe.position = _battle._on_ground(at)
+	return foe
+
+
+func _gone(foe: Node3D) -> void:
+	_battle.field.people.erase(foe)
+	foe.queue_free()
+
+
+## Bags right in front of the gun must not silence it.
+func _check_bags_and_gun() -> void:
+	var gun: Node3D = _battle.gun
+	var bags: Array = []
+	for far: float in [2.7, 6.0]:
+		_battle._prop("sandbags_straight", gun.position + Vector3(0, 0, -far), 0.0, Vector3(1.0, 0.5, 0.23))
+		_battle.field.solids[-1].strength = 2.2
+		bags.append(_battle.field.solids[-1])
+	var others: Array = _battle.squad.map(func(m: RefCounted) -> Node3D: return m.body)
+	for man: Node3D in others:  # only the gun may shoot now
+		if not man in gun.crew:
+			man.down = true
+	var foe := _enemy(Vector3(0.5, 0, -14))
+	var shots: int = gun.shots
+	_play(14.0)
+	check(gun.shots > shots and foe.down, "the gun fires over the bags in front of it (%d shots)" % (gun.shots - shots))
+	check(bags.all(func(b: RefCounted) -> bool: return b.strength == 2.2), "and does not blow them up")
+	check(bags[0].half.y < 0.4 and bags[1].half.y == 0.5, "the nearest ones become an embrasure")
+	for man: Node3D in others:
+		man.down = false
+	_gone(foe)
+
+
+func _check_by_hand() -> void:
+	var gun: Node3D = _battle.gun
+	var man: Node3D = _battle.soldier
+	var controls: Control = _battle.controls
+	man.position = gun.spot(0) + Vector3(0, 0, 0.6)
+	_play(0.1)
+	check(controls.can_use and controls.use_text == "TOUCH_MAN_GUN", "next to the gun one can man it")
+	_battle._on_pressed("use")
+	_play(8.0)
+	check(_battle.manned == gun and gun.crew[0] == man and gun.crew[1] != null, "the player is the gunner, somebody loads")
+	var shots: int = gun.shots
+	_play(2.0)
+	check(gun.shots == shots and gun.ready_share() == 1.0, "the gun waits for his order")
+	_battle.camera.view = 1
+	_battle.camera.yaw = 0.6
+	_play(3.0)
+	check(absf(angle_difference(gun.rotation.y, 0.6)) < 0.15, "it turns to where he looks (%.2f)" % gun.rotation.y)
+	_battle.camera.yaw = 0.0
+	_play(3.0)
+	var foe := _enemy(Vector3(gun.position.x, 0, 0.5))
+	var knocked: int = _battle.knocked_by_player
+	gun.aim_by_hand = foe.position + Vector3.UP * 0.6
+	for i in 60:
+		gun.trigger = false
+		gun._turn(DT)
+	gun.trigger = true
+	gun._turn(DT)
+	gun.trigger = false
+	for i in 40:
+		_battle.field._process(DT)
+	check(gun.shots == shots + 1 and foe.down and _battle.knocked_by_player == knocked + 1, "his shot, his score")
+	_gone(foe)
+	_battle._on_pressed("use")
+	_play(8.0)
+	check(_battle.manned == null and gun.crew[0] != man and gun.free_place() < 0, "he leaves and the crew is whole again")
+	_battle._on_pressed("use")
+	man.position = gun.spot(0)
+	_play(0.1)
+	_battle._on_pressed("use")
+	_play(0.1)
+	man.hurt(500.0, Vector3.ZERO, null)
+	_play(_battle.NAP + 1.0)
+	check(_battle.manned == null and not man.down, "a wounded gunner leaves the gun")
+	_battle.camera.view = 0
+
+
+func _check_moving_the_gun() -> void:
+	var gun: Node3D = _battle.gun
+	var goal: Vector3 = _battle._on_ground(Vector3(-1.5, 0, 16))
+	_battle._on_pressed("build")
+	_play(0.1)
+	check(_battle.controls._shown("gun"), "the gun can be chosen")
+	_battle._on_pressed("gun")
+	var planner: Node3D = _battle.planner
+	planner.down(goal, 1.0)
+	planner.up()
+	check(planner.ghosts.size() == 1 and planner.ghosts[0].good, "a tap leaves a ghost of the gun")
+	planner.down(goal + Vector3(6, 0, 0), 0.5)
+	planner.move(goal + Vector3(6, 0, -2))
+	planner.up()
+	check(planner.ghosts.size() == 1, "there is only one")
+	planner.undo()
+	planner.down(goal, 1.0)
+	planner.move(goal + Vector3(-2, 0, -2))
+	planner.up()
+	_battle._on_pressed("accept")
+	check(gun.rolling and _battle.controls.mode == "play", "the crew starts to push")
+	_play(25.0)
+	check(not gun.rolling and gun.position.distance_to(goal) < 0.4 and absf(gun._yaw - PI / 4) < 0.05, "and gets there (%s)" % gun.position)
+	check(gun.solid.at.distance_to(gun.position) < 0.01 and not gun.solid.fallen, "it stands firmly again")
+	check(_battle.field.solids.all(func(s: RefCounted) -> bool: return s.strength <= 0.0 or s.half.y == 0.5 or s.at.distance_to(gun.position) < 4.0),
+		"the embrasure at the old place is closed")
+	check(not _battle.yard.fits("gun", _battle.HQ, 0.0) and not _battle.yard.fits("gun", Vector3(15, 0, -7), 0.0), "not in a tent or in the river")
+	check(not gun.roll_to(Vector3(0, 0, -90), 0.0, _battle._ways) or gun.rolling, "no way, no pushing")
+	gun.rolling = false
+	gun.solid.fallen = false
+	_battle.camera.view = 0

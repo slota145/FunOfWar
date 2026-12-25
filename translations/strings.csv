@@ -72,7 +72,7 @@ BENCH_NOTE,"Kopiują się też szczegóły dla twórców: model urządzenia, sys
 BENCH_COPY,Kopiuj wyniki,Copy the results
 BENCH_COPIED,Skopiowane!,Copied!
 BENCH_AGAIN,Jeszcze raz,Once more
-HINT_CHOOSE,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 drewna na 2 m)   |   3: okop (sama łopata)   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 wood per 2 m)   |   3: trench (just a shovel)   |   B: back"
+HINT_CHOOSE,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)   |   B: back"
 HINT_DRAW,"Przeciągnij od początku do końca umocnienia. Złote kółka: tu dokleisz kolejne.","Drag from one end of the line to the other. Golden discs: join the next one here."
 HINT_GHOST,"Enter: zatwierdź   |   Ciągnij za środek: przesuń   |   Z: cofnij   |   R: odwróć przód okopu   |   Prawy przycisk: anuluj","Enter: accept   |   Drag the middle: move   |   Z: undo   |   R: turn a trench round   |   Right button: cancel"
 PLAN_LONG,%.1f m,%.1f m
@@ -89,7 +89,7 @@ TOUCH_TURN,Odwróć,Turn
 PLAN_SANDBAGS,Worki,Sandbags
 PLAN_WIRE,Zasieki,Wire
 PLAN_TRENCH,Okop,Trench
-ITEM_WOOD,Drewno,Wood
+ITEM_SCRAP,Złom,Scrap
 ITEM_BAGS,Worki,Bags
 SIGN_SAND,Piasek,Sand
 USE_DELIVER,Dołóż,Add it
@@ -97,7 +97,7 @@ USE_STORE,Odłóż,Store
 USE_DROP,Połóż,Drop
 USE_PICK,Podnieś,Pick up
 USE_BUILD,Buduj,Build
-USE_CHOP,Rąb,Chop
+USE_RUMMAGE,Grzeb w złomie,Rummage
 USE_FILL,Napełnij worek,Fill a bag
 USE_TAKE,Weź,Take
 HELPER_ZENEK,Zenek,Zenek
@@ -111,8 +111,9 @@ MOOD_DELIVER,Dźwiga i sapie,Carries and puffs
 MOOD_BUILD,"Buduje, aż miło","Builds with gusto"
 MOOD_STORE,Niesie na stos,Heads for the pile
 MOOD_TAKE,Idzie po materiał,Fetches material
-MOOD_PICK,Zbiera drewno,Collects wood
-MOOD_CHOP,Rozmawia z drzewem siekierą,Reasons with a tree
+MOOD_PICK,Zbiera z ziemi,Picks things up
+MOOD_RUMMAGE,Grzebie w złomie,Digs in the scrap
+SIGN_JUNK,Złomowisko,Scrapyard
 MOOD_FILL,Pakuje piasek do worka,Bags some sand
 MOOD_DROP,Odkłada,Puts it down
 PLAN_FRONT,PRZÓD,FRONT
@@ -145,3 +146,13 @@ By you alone: %d
 Shots of the gun: %d
 Naps in the hospital: %d"
 END_AGAIN,Jeszcze raz!,Once more!
+OPTIONS_AIMING,Celowanie,Aiming
+OPTIONS_GYRO,Ruchem telefonu,By turning the phone
+PLAN_GUN,Działo,Gun
+TOUCH_MAN_GUN,Do działa!,Man the gun
+TOUCH_LEAVE_GUN,Odejdź,Leave
+HINT_GUN,"Mysz: celowanie, lewy przycisk: ognia!   |   F: odejdź   |   V: widok   |   Esc: pauza","Mouse: aim, left button: fire!   |   F: leave   |   V: view   |   Esc: pause"
+HINT_CHOOSE_GUN,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)   |   4: przestaw działo   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)   |   4: move the gun   |   B: back"
+HINT_DRAW_GUN,"Dotknij, gdzie ma stanąć działo. Przeciągnij w stronę, w którą ma celować.","Tap where the gun should stand. Drag towards what it should aim at."
+GUN_ROLLS,Obsługa pcha działo!,The crew is pushing the gun!
+GUN_NO_WAY,Tam działo nie dojedzie.,The gun cannot get there.

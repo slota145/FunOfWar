@@ -39,6 +39,40 @@ func _run() -> void:
 	eye.look_at_from_position(Vector3(16, 13, 22), Vector3(-1, 0, -3))
 	eye.current = true
 	await _shot("3_whole", 0.1)
+	var gun: Node3D = _battle.gun
+	for far: float in [2.7, 5.5]:
+		_battle._prop("sandbags_straight", gun.position + Vector3(0, 0, -far), 0.0, Vector3(1.0, 0.5, 0.23))
+		_battle.field.solids[-1].strength = 2.2
+	_battle.camera.current = true
+	_battle.soldier.position = gun.spot(0)
+	_battle._process(DT)
+	_battle._on_pressed("use")
+	await _shot("a_gun_top", 6.0)
+	_battle._on_pressed("view")
+	await _shot("b_gun_behind", 1.0)
+	_battle._on_pressed("view")
+	await _shot("c_gun_eyes", 1.0)
+	_battle._on_pressed("view")
+	_battle._on_pressed("use")
+	_battle.soldier.position = _battle._on_ground(Vector3(0.5, 0, 17))
+	_battle._process(DT)
+	_battle._on_pressed("build")
+	await _shot("d_choose", 1.0)
+	_battle._on_pressed("gun")
+	_battle.planner.down(Vector3(-2, 0, 15), 1.0)
+	_battle.planner.move(Vector3(-3, 0, 12))
+	_battle.planner.up()
+	await _shot("e_gun_ghost", 1.0)
+	_battle._on_pressed("accept")
+	await _shot("f_gun_rolls", 3.2)
+	eye.look_at_from_position(gun.position + Vector3(3.5, 2.2, 3.5), gun.position + Vector3.UP * 0.7)
+	eye.current = true
+	await _shot("g_gun_rolls_near", 0.3)
+	_battle.helpers[0].order = "gather"
+	_battle.helpers[1].order = "gather"
+	eye.look_at_from_position(_battle.JUNK + Vector3(3.5, 3.2, -5.5), _battle.JUNK + Vector3(0, 0.5, 0))
+	await _shot("h_scrapyard", 14.0)
+	eye.look_at_from_position(Vector3(16, 13, 22), Vector3(-1, 0, -3))
 	_battle.start_wave()
 	await _shot("4_fight", 19.0)
 	eye.look_at_from_position(Vector3(7, 3.2, 15.5), Vector3(1.0, 0.6, 5))

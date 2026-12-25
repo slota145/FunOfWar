@@ -39,6 +39,7 @@ theme/custom="res://ui/theme.tres"
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true
+sensors/enable_gyroscope=true
 
 [internationalization]
 

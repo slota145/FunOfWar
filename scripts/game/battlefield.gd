@@ -6,8 +6,6 @@ extends Node3D
 
 ## Something exploded near: how strongly the picture should shake.
 signal shaken(at: Vector3, strength: float)
-## A tree lies on the ground.
-signal felled(tree: Solid)
 ## A bullet or a blast of [param side] hit something that can take only so much ("hq").
 signal struck(solid: Solid, damage: float, side: int)
 
@@ -207,7 +205,8 @@ func push_out(at: Vector3, radius: float, ignore: Solid = null) -> Vector3:
 
 ## What a straight line meets first: {"position", "kind": "ground", "wall" or the kind of a solid, "node", "material"}
 ## or {}. [param skip_roofs]: rays from above ignore roofs that are hidden.
-func cast(from: Vector3, to: Vector3, ignore: Node3D = null, skip_roofs := false) -> Dictionary:
+## [param over]: walls of bags near this point do not count: a gun fires over those in front of it.
+func cast(from: Vector3, to: Vector3, ignore: Node3D = null, skip_roofs := false, over := Vector3.INF) -> Dictionary:
 	var best := {}
 	var end := to
 	var ground := terrain.raycast(from, end)
@@ -226,6 +225,8 @@ func cast(from: Vector3, to: Vector3, ignore: Node3D = null, skip_roofs := false
 			end = hit["position"]
 	for solid in solids:
 		if solid.fallen or solid.node == ignore or solid.kind == "wire":  # one can see and shoot through wire
+			continue
+		if over != Vector3.INF and solid.strength > 0.0 and solid.at.distance_squared_to(over) < FieldGun.OVER_BAGS * FieldGun.OVER_BAGS:
 			continue
 		var box := AABB(Vector3(-solid.half.x, 0, -solid.half.z), solid.half * 2.0)
 		var met: Variant = box.intersects_segment(solid.to_own(from), solid.to_own(end))
@@ -294,25 +295,27 @@ func bullet(from: Vector3, towards: Vector3, shooter: PlayerSoldier = null) -> D
 
 
 ## A tank shell. [param power] is one of VoxelBuilding's hits, [param crater] the radius of its hole in the ground.
-func shell(from: Vector3, way: Vector3, power: Vector2, crater: float, from_node: Node3D, side := 0) -> void:
+func shell(from: Vector3, way: Vector3, power: Vector2, crater: float, from_node: Node3D, side := 0,
+		by: PlayerSoldier = null) -> void:
 	var node := SoldierRig.load_model("heavy_shell", self)
 	node.scale = Vector3.ONE * 0.8
 	node.transform = Transform3D(Basis.looking_at(way), from)
-	_shells.append({"node": node, "way": way.normalized(), "left": 160.0, "power": power, "crater": crater, "from": from_node, "side": side})
+	_shells.append({"node": node, "way": way.normalized(), "left": 160.0, "power": power, "crater": crater, "from": from_node, "side": side,
+		"over": from_node.position if from_node is FieldGun else Vector3.INF, "by": by})
 
 
 func _process(delta: float) -> void:
 	for flying: Dictionary in _shells.duplicate():
 		var node: Node3D = flying["node"]
 		var step: Vector3 = flying["way"] * SHELL_SPEED * delta
-		var hit := cast(node.position, node.position + step, flying["from"])
+		var hit := cast(node.position, node.position + step, flying["from"], false, flying["over"])
 		if int(flying["side"]) != 0:
 			var man := person_on(node.position, hit.get("position", node.position + step), flying["side"])
 			if man:
 				hit = {"position": man.position + Vector3.UP * 0.3, "kind": "person", "node": man}
 		flying["left"] = float(flying["left"]) - step.length()
 		if not hit.is_empty():
-			explode(hit["position"], flying["power"], flying["crater"], hit, flying["side"])
+			explode(hit["position"], flying["power"], flying["crater"], hit, flying["side"], flying["by"])
 		if not hit.is_empty() or float(flying["left"]) <= 0.0:
 			node.queue_free()
 			_shells.erase(flying)
@@ -322,7 +325,7 @@ func _process(delta: float) -> void:
 
 ## A blast: a hole in the ground or in a wall, and everything light around it falls over.
 ## [param side]: whose it is; it does not hurt its own people.
-func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0) -> void:
+func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, by: PlayerSoldier = null) -> void:
 	effects.flash(at + Vector3.UP * 0.5, 6.0)
 	effects.burst("blast", at)
 	effects.burst("smoke", at, Vector3.UP, Color(0.35, 0.32, 0.29, 0.8))
@@ -354,7 +357,7 @@ func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0) -
 		if far < reach:
 			# whoever stands in a trench is safe from what bursts above
 			var shelter := 0.35 if terrain.change_at(man.position.x, man.position.z) < -0.6 and at.y > man.position.y + 0.5 else 1.0
-			man.hurt(130.0 * (1.0 - far / reach * 0.75) * shelter, at, null)
+			man.hurt(130.0 * (1.0 - far / reach * 0.75) * shelter, at, by)
 
 
 ## A fortification falls apart.
@@ -389,7 +392,6 @@ func knock_down(solid: Solid, from: Vector3) -> void:
 		tween.tween_callback(func() -> void: solid.fallen = false)
 	else:
 		tween.tween_method(fall, 0.0, 1.0, 1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		tween.tween_callback(func() -> void: felled.emit(solid))
 
 
 func _on_part_landed(point: Vector3, voxels: int) -> void:

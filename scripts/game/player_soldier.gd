@@ -45,17 +45,16 @@ var _dig := -1.0
 var _dug := 0
 var _bolt_heard := true
 var _step := 0.0
-## What he carries: "", "wood" or "bags".
+## What he carries: "", "scrap" or "bags".
 var cargo := ""
 var _cargo_node: Node3D
 var _toil := ""
 var _toil_t := 0.0
-var _axe := MeshInstance3D.new()
 var _hammer := MeshInstance3D.new()
 
 ## Kinds of work: seconds of one stroke and the part of it at which the tool lands.
 const TOIL := {
-	"chop": [1.15, 0.62], "hammer": [0.55, 0.5], "pat": [0.7, 0.5],
+	"rummage": [1.1, 0.7], "hammer": [0.55, 0.5], "pat": [0.7, 0.5],
 	"dig": [SoldierRig.DIG_TIME / DIG_PACE, 0.28], "fill": [SoldierRig.DIG_TIME / DIG_PACE, 0.28],
 }
 
@@ -65,12 +64,10 @@ func _init(on: Battlefield, look := "soldier") -> void:
 	field = on
 	rig = SoldierRig.new(look)
 	add_child(rig)
-	_axe.mesh = _make_axe(0.78, Vector3(0.05, 0.20, 0.13), -0.05)
-	_hammer.mesh = _make_axe(0.32, Vector3(0.07, 0.15, 0.06), 0.0)
-	for held: MeshInstance3D in [_axe, _hammer]:
-		held.material_override = LowPoly.material()
-		held.hide()
-		rig.skeleton.add_child(held)
+	_hammer.mesh = _make_hammer()
+	_hammer.material_override = LowPoly.material()
+	_hammer.hide()
+	rig.skeleton.add_child(_hammer)
 
 
 ## [param move]: direction in the world (up to length 1), [param aim]: the point he looks at.
@@ -330,20 +327,17 @@ func toil(delta: float, what: String, at: Vector3) -> bool:
 	var lands: float = TOIL[what][1]
 	var before := _toil_t
 	_toil_t += delta
-	_axe.visible = what == "chop"
 	_hammer.visible = what == "hammer"
 	var p := fmod(_toil_t, stroke) / stroke
 	match what:
 		"dig", "fill":
 			rig.pose_dig(p * SoldierRig.DIG_TIME)
-		"chop":
-			# up over the shoulder, down with a swing, a short rest in the wood
-			var up := smoothstep(0.0, 0.42, p) * (1.0 - smoothstep(0.5, lands, p))
-			_axe.transform = Transform3D(Basis(Vector3.RIGHT, lerpf(-0.15, 1.9, up)) * Basis(Vector3.BACK, 0.5 * (1.0 - up)),
-				Vector3(0.03, lerpf(0.92, 1.38, up), lerpf(-0.40, -0.26, up)))
-			var held := _axe.transform
-			rig.pose_work(lerpf(0.45, 0.0, up), 0.0, held * Vector3(0, 0, -0.10), held * Vector3(0, 0, 0.18))
-			_axe.show()
+		"rummage":
+			# both hands in the heap, then a tug with the whole back
+			var tug := smoothstep(0.45, lands, p) * (1.0 - smoothstep(0.75, 1.0, p))
+			var stir := sin(p * TAU * 2.0) * 0.08 * (1.0 - tug)
+			rig.pose_work(lerpf(0.75, 0.15, tug), stir * 2.0, Vector3(-0.18 + stir, 0.62 + 0.22 * tug, lerpf(-0.60, -0.42, tug)),
+				Vector3(0.18 + stir, 0.60 + 0.24 * tug, lerpf(-0.62, -0.42, tug)))
 		_:
 			var up := smoothstep(0.0, 0.35, p) * (1.0 - smoothstep(0.38, lands, p))
 			var hand := Vector3(0.16, lerpf(0.72, 1.12, up), lerpf(-0.50, -0.36, up))
@@ -355,13 +349,12 @@ func toil(delta: float, what: String, at: Vector3) -> bool:
 func _stop_toil() -> void:
 	_toil = ""
 	_toil_t = 0.0
-	_axe.hide()
 	_hammer.hide()
 
 
-## An axe or a hammer along -Z, held at the origin.
-static func _make_axe(long: float, head: Vector3, drop: float) -> ArrayMesh:
+## A hammer along -Z, held at the origin.
+static func _make_hammer() -> ArrayMesh:
 	var s := LowPoly.new()
-	s.box(Vector3(0, 0, 0.27 - long * 0.5), Vector3(0.034, 0.04, long), Color("a87f4d"))
-	s.box(Vector3(0, drop, 0.27 - long + 0.06), head, Color("7d858c"))
+	s.box(Vector3(0, 0, 0.11), Vector3(0.034, 0.04, 0.32), Color("a87f4d"))
+	s.box(Vector3(0, 0, 0.01), Vector3(0.07, 0.15, 0.06), Color("7d858c"))
 	return s.commit()

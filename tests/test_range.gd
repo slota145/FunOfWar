@@ -58,6 +58,7 @@ func _check_touch() -> void:
 	controls._process(DT)
 	check(controls.touch and controls.move.y > 0.9 and not controls.trigger and controls.aim_at == screen * 0.5,
 		"one finger walks, the other only aims at the ground")
+	_check_tilt()
 	_check_aiming()
 	var places := {}
 	for button: Array in controls.BUTTONS:
@@ -84,6 +85,18 @@ func _check_touch() -> void:
 
 
 ## The finger 1 is on the ground. Aim, shoot with the left hand, then move the same thumb over to the right button.
+func _check_tilt() -> void:
+	var controls: Script = load("res://scripts/game/battle_controls.gd")
+	check(controls.by_tilt(Vector3(0.004, 0.004, 0), 0.1) == Vector2.ZERO, "a resting phone keeps the view still")
+	var camera: Node3D = load("res://scripts/game/player_camera.gd").new(_range.field)
+	camera.look(controls.by_tilt(Vector3(0, 1, 0), 0.5))
+	check(is_equal_approx(camera.yaw, 0.5), "turned to the left, the phone looks to the left by as much")
+	camera.pitch = 0.0
+	camera.look(controls.by_tilt(Vector3(1, 0, 0), 0.5))
+	check(is_equal_approx(camera.pitch, 0.5), "its back raised, it looks up")
+	camera.free()
+
+
 func _check_aiming() -> void:
 	var controls: Control = _range.controls
 	var camera: Camera3D = _range.camera

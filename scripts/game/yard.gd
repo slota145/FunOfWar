@@ -1,29 +1,34 @@
 class_name Yard
 extends Node3D
-## The rear base: piles of wood and sandbags, places to get more, and plans of fortifications with all the work on them.
+## The rear base: piles of scrap and sandbags, places to get more, and plans of fortifications with all the work on them.
 ## Everybody works through the same offers: what() tells what can be done here, act() does it.
 
 signal changed
 
-const KINDS: Array[String] = ["wood", "bags"]
-const NAMES := {"wood": "ITEM_WOOD", "bags": "ITEM_BAGS"}
-## Strokes of an axe that fell a tree, logs that it gives, and shovels of sand in one bag.
-const CHOPS := 6
-const LOGS := 3
+const KINDS: Array[String] = ["scrap", "bags"]
+const NAMES := {"scrap": "ITEM_SCRAP", "bags": "ITEM_BAGS"}
+## Pulls that free one piece of scrap from the heap (which never ends), and shovels of sand in one bag.
+const PULLS := 5
 const SCOOPS := 3
 ## What can be planned. "need": pieces of "item"; "strokes": of work for each piece; "half": of its usual size.
 ## Long lines are made of such pieces, each a little stretched or shortened.
 const PLANS := {
 	"sandbags": {"name": "PLAN_SANDBAGS", "item": "bags", "need": 4, "strokes": 3, "toil": "pat", "model": "sandbags_straight",
 		"solid": "prop", "half": Vector3(1.0, 0.5, 0.23)},
-	"wire": {"name": "PLAN_WIRE", "item": "wood", "need": 2, "strokes": 5, "toil": "hammer", "model": "barbed_wire",
+	"wire": {"name": "PLAN_WIRE", "item": "scrap", "need": 2, "strokes": 5, "toil": "hammer", "model": "barbed_wire",
 		"solid": "wire", "half": Vector3(1.0, 0.5, 0.35)},
 	"trench": {"name": "PLAN_TRENCH", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "",
 		"solid": "", "half": Vector3(1.3, 0.5, 0.6)},
+	# not built but pushed there by its crew
+	"gun": {"name": "PLAN_GUN", "item": "", "need": 0, "strokes": 0, "toil": "", "model": "gun_carriage", "solid": "", "half": Vector3(1.0, 0.6, 1.5)},
 }
+## How uneven the ground under a gun may be.
+const GUN_SLOPE := 0.55
 ## Blasts, measured by their craters, that a piece of a wall of bags can take.
 const BAGS_STRENGTH := 2.2
 const TRENCH_DEPTH := 4  # voxels
+const RUST := Color("8a5233")
+const IRON := Color("7d858c")
 
 
 ## A fortification that somebody wants here.
@@ -60,7 +65,7 @@ class Plan:
 
 
 var field: Battlefield
-var stock := {"wood": 0, "bags": 0}
+var stock := {"scrap": 0, "bags": 0}
 var plans: Array[Plan] = []
 ## Fortifications as they were drawn, planned or finished: {"kind", "a", "b", "front": direction}.
 var lines: Array[Dictionary] = []
@@ -68,23 +73,26 @@ var lines: Array[Dictionary] = []
 var loose: Array[Dictionary] = []
 var pile_at := {}
 var sand_at := Vector3.ZERO
+## The guns: they are not in the way of their own ghosts.
+var guns: Array[FieldGun] = []
+## The scrapyard.
+var junk_at := Vector3.ZERO
 var built := 0
 var _piles := {}
 var _signs := {}
-var _chops := {}
 
 
 func _init(on: Battlefield) -> void:
 	field = on
-	field.felled.connect(_on_felled)
 
 
-## Piles for wood and for bags, and the sand pit.
-func place(wood: Vector3, bags: Vector3, sand: Vector3) -> void:
+## Piles for scrap and for bags, the sand pit and the scrapyard.
+func place(scrap: Vector3, bags: Vector3, sand: Vector3, junk: Vector3) -> void:
 	sand_at = sand
+	junk_at = junk
 	for kind in KINDS:
 		var node := Node3D.new()
-		pile_at[kind] = wood if kind == "wood" else bags
+		pile_at[kind] = scrap if kind == "scrap" else bags
 		_piles[kind] = field.add_solid("prop", node, pile_at[kind], 0.0, Vector3(1.0, 0.45, 0.6))
 		_signs[kind] = make_sign(node, Vector3(0, 1.45, 0))
 		for i in 15:
@@ -92,22 +100,23 @@ func place(wood: Vector3, bags: Vector3, sand: Vector3) -> void:
 			@warning_ignore("integer_division")
 			var row := i / 5
 			var spot := i % 5
-			if kind == "wood":
-				item.position = Vector3(0, 0.02 + row * 0.22, -0.48 + spot * 0.24)
+			if kind == "scrap":
+				item.position = Vector3(0.12 * (row % 2) - 0.06, 0.02 + row * 0.21, -0.48 + spot * 0.24)
+				item.rotation.y = 0.13 * ((i * 7) % 5 - 2)
 			else:  # five in a layer: two and two along, one across the middle
 				item.position = Vector3([-0.62, 0.62, -0.62, 0.62, 0.0][spot], 0.02 + row * 0.2, [-0.21, -0.21, 0.21, 0.21, 0.0][spot])
 				item.rotation.y = PI / 2 if spot == 4 else 0.0
 				item.scale = Vector3.ONE * 0.9
 			node.add_child(item)
 	make_sign(self, sand + Vector3(0, 1.2, 0)).text = tr("SIGN_SAND")
+	make_sign(self, junk + Vector3(0, 2.6, 0)).text = tr("SIGN_JUNK")
+	field.add_solid("prop", _make_heap(), junk, 0.2, Vector3(1.9, 0.75, 1.35))
 	_refresh()
 
 
 static func make_item(kind: String) -> Node3D:
-	if kind == "wood":
-		var holder := Node3D.new()
-		SoldierRig.load_model("log", holder).scale = Vector3.ONE * 0.45
-		return holder
+	if kind == "scrap":
+		return _make_scrap()
 	var node := MeshInstance3D.new()
 	var s := LowPoly.new()
 	var cloth := Color("a8946a")
@@ -120,6 +129,50 @@ static func make_item(kind: String) -> Node3D:
 	node.mesh = s.commit()
 	node.material_override = LowPoly.material()
 	return node
+
+
+## A handful of it: a rusty girder, a bent sheet and a cog that surely belonged to something.
+static func _make_scrap() -> Node3D:
+	var s := LowPoly.new()
+	for y: float in [0.03, 0.17]:
+		s.box(Vector3(0, y, 0), Vector3(0.84, 0.03, 0.12), RUST)
+	s.box(Vector3(0, 0.10, 0), Vector3(0.84, 0.12, 0.03), RUST.darkened(0.2))
+	s.box(Vector3(-0.12, 0.13, 0.10), Vector3(0.42, 0.20, 0.02), IRON, Basis(Vector3.RIGHT, 0.25))
+	s.prism(Vector3(0.22, 0.10, 0.07), 0.085, 0.085, 0.035, 8, Color("9c8a5a"), Basis(Vector3.RIGHT, PI / 2))
+	var holder := Node3D.new()
+	s.attach(holder)
+	return holder
+
+
+## The scrapyard: a hill of girders, sheets, drums and wheels with an old bicycle on top.
+static func _make_heap() -> Node3D:
+	var holder := Node3D.new()
+	var s := LowPoly.new()
+	s.prism(Vector3.ZERO, 1.75, 0.75, 0.95, 9, Color("4a4038"), Basis.IDENTITY, Vector2(1.0, 0.72))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for i in 90:
+		var angle := rng.randf() * TAU
+		var far := sqrt(rng.randf())
+		var at := Vector3(cos(angle) * far * 1.75, lerpf(1.02, 0.10, far * far), sin(angle) * far * 1.25)
+		var turned := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.BACK, rng.randf_range(-0.7, 0.7))
+		var color: Color = [RUST, IRON, RUST.darkened(0.25), Color("59646c"), Color("6b7143"), Color("8d7b52")][rng.randi() % 6]
+		match i % 4:
+			0:
+				s.box(at, Vector3(rng.randf_range(0.8, 1.5), 0.10, 0.12), color, turned)
+			1:
+				s.box(at, Vector3(rng.randf_range(0.5, 0.9), 0.03, rng.randf_range(0.4, 0.7)), color, turned)
+			2:
+				s.prism(at, 0.20, 0.20, 0.10, 9, color, turned * Basis(Vector3.RIGHT, rng.randf_range(0.6, 1.6)))
+			3:
+				s.prism(at, 0.05, 0.05, rng.randf_range(0.6, 1.1), 6, color, turned * Basis(Vector3.RIGHT, rng.randf_range(0.5, 1.5)))
+	s.attach(holder)
+	for extra: Array in [["bicycle", Vector3(0.25, 0.95, 0.1), Vector3(0.9, 0.6, 0.25)], ["barrel", Vector3(-1.45, 0.25, 0.75), Vector3(1.4, 0.5, 0)],
+			["jerrycan", Vector3(1.55, 0.05, 0.85), Vector3(0, 0.7, 0)]]:
+		var node := SoldierRig.load_model(extra[0], holder)
+		node.position = extra[1]
+		node.rotation = extra[2]
+	return holder
 
 
 static func make_sign(parent: Node3D, at: Vector3) -> Label3D:
@@ -160,15 +213,20 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 	# ends may touch a neighbour, and trenches may even cross
 	var reach := half.x - (0.0 if kind == "trench" else 0.35)
 	var edge := field.terrain.reach() - 3.0
-	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(sand_at) < 3.0:
+	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(sand_at) < 3.0 or at.distance_to(junk_at) < 3.8:
 		return false
+	var middle := field.terrain.height_at(at.x, at.z)
 	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		for z: float in [-1.0, 0.0, 1.0]:
 			var p := at + Vector3(x * reach, 0, z * half.z).rotated(Vector3.UP, yaw)
 			var ground := field.terrain.height_at(p.x, p.z)
 			if field.blocked(p.x, p.z, ground) or field.is_deep(p.x, p.z):
 				return false
+			if kind == "gun" and absf(ground - middle) > GUN_SLOPE:
+				return false
 			for solid in field.solids:
+				if kind == "gun" and guns.any(func(g: FieldGun) -> bool: return g.owns(solid)):
+					continue
 				if not solid.fallen and solid.holds(Vector3(p.x, solid.at.y + 0.1, p.z), 0.05):
 					return false
 			for plan in plans:
@@ -187,6 +245,8 @@ static func front_of(a: Vector3, b: Vector3, side: float) -> Vector3:
 static func pieces(kind: String, a: Vector3, b: Vector3, side: float) -> Array[Dictionary]:
 	var way := Vector3(b.x - a.x, 0, b.z - a.z)
 	var usual: float = Vector3(PLANS[kind]["half"]).x * 2.0
+	if kind == "gun":  # it stands at a and points to b
+		return [{"at": a, "yaw": atan2(-way.x, -way.z), "long": usual}]
 	var count := maxi(1, ceili(way.length() / usual - 0.25))
 	var ahead := front_of(a, b, side)
 	var out: Array[Dictionary] = []
@@ -272,29 +332,37 @@ static func make_ghost(kind: String) -> Node3D:
 	holder.add_child(body)
 	if PLANS[kind]["model"] != "":
 		SoldierRig.load_model(PLANS[kind]["model"], body)
+		if kind == "gun":
+			SoldierRig.load_model("gun_barrel", body).position.y = 0.88
+			_ghost_arrow(holder, 2.6)
 	else:
 		var half: Vector3 = PLANS[kind]["half"]
 		_ghost_box(body, Vector3(half.x * 2.0, 0.24, half.z * 2.0), Vector3(0, 0.08, 0))
 		var bank := _ghost_box(holder, Vector3(half.x * 2.0, 0.4, 0.55), Vector3(0, 0.25, -1.1))
 		bank.name = "Bank"
 		bank.material_override = ghost_look(Color(0.62, 0.42, 0.22, 0.7))
-		var arrow := MeshInstance3D.new()
-		arrow.name = "Arrow"
-		var points := PackedVector3Array()
-		for p: Vector2 in [Vector2(0, -2.6), Vector2(0.42, -1.95), Vector2(-0.42, -1.95), Vector2(-0.14, -1.95), Vector2(0.14, -1.95),
-				Vector2(0.14, -0.9), Vector2(-0.14, -1.95), Vector2(0.14, -0.9), Vector2(-0.14, -0.9)]:
-			points.append(Vector3(p.x, 0.5, p.y))
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = points
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		arrow.mesh = mesh
-		arrow.material_override = ghost_look(Color(1.0, 0.82, 0.35, 0.95), true)
-		holder.add_child(arrow)
+		_ghost_arrow(holder, 0.9)
 	for mesh: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
+
+
+## A golden arrow towards the enemy that begins so many metres from the middle.
+static func _ghost_arrow(holder: Node3D, from: float) -> void:
+	var arrow := MeshInstance3D.new()
+	arrow.name = "Arrow"
+	var points := PackedVector3Array()
+	for p: Vector2 in [Vector2(0, -2.6), Vector2(0.42, -1.95), Vector2(-0.42, -1.95), Vector2(-0.14, -1.95), Vector2(0.14, -1.95),
+			Vector2(0.14, -0.9), Vector2(-0.14, -1.95), Vector2(0.14, -0.9), Vector2(-0.14, -0.9)]:
+		points.append(Vector3(p.x, 0.5, p.y + 0.9 - from))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	arrow.mesh = mesh
+	arrow.material_override = ghost_look(Color(1.0, 0.82, 0.35, 0.95), true)
+	holder.add_child(arrow)
 
 
 static func _ghost_box(parent: Node3D, size: Vector3, at: Vector3) -> MeshInstance3D:
@@ -385,21 +453,6 @@ func drop(kind: String, at: Vector3, yaw := 0.0) -> void:
 	changed.emit()
 
 
-## A felled tree, by an axe or by a tank, turns into logs.
-func _on_felled(tree: Battlefield.Solid) -> void:
-	_chops.erase(tree)
-	# it lies along the turned up axis of its model
-	var along := tree.node.basis.y.normalized()
-	along.y = 0.0
-	field.remove_solid(tree)
-	var stump := SoldierRig.load_model("tree_stump", field)
-	stump.position = tree.at
-	stump.scale = Vector3.ONE * 0.8
-	field.effects.burst("dust", tree.at + along * 2.0 + Vector3.UP * 0.4, Vector3.UP, Color("7d9446"))
-	for i in LOGS:
-		drop("wood", tree.at + along * (1.1 + i * 0.9), atan2(-along.z, along.x) + 0.3 * (i - 1))
-
-
 # --- work ---
 
 ## The best thing that someone with [param cargo] in his arms can do at this place, or {}:
@@ -428,15 +481,8 @@ func what(at: Vector3, cargo: String) -> Dictionary:
 			best = offer("build", plan)
 	if not best.is_empty():
 		return best
-	nearest = 1.9
-	for solid in field.solids:
-		if solid.kind == "tree" and not solid.fallen:
-			var far := Vector2(at.x - solid.at.x, at.z - solid.at.z).length()
-			if far < nearest:
-				nearest = far
-				best = offer("chop", solid)
-	if not best.is_empty():
-		return best
+	if junk_far(at) < 1.3:
+		return offer("rummage", null)
 	if Vector2(at.x - sand_at.x, at.z - sand_at.z).length() < 2.6:
 		return offer("fill", null)
 	for kind in KINDS:
@@ -454,14 +500,19 @@ func offer(do: String, target: Variant) -> Dictionary:
 			at = pile_at[target]
 		"pick":
 			at = target["at"]
-		"chop":
-			at = target.at
-	return {"do": do, "target": target, "at": at, "hold": do in ["build", "chop", "fill"], "text": "USE_" + do.to_upper()}
+		"rummage":
+			at = junk_at
+	return {"do": do, "target": target, "at": at, "hold": do in ["build", "rummage", "fill"], "text": "USE_" + do.to_upper()}
 
 
 func _pile_far(kind: String, at: Vector3) -> float:
 	var p := (_piles[kind] as Battlefield.Solid).to_own(at)
 	return Vector2(maxf(absf(p.x) - 1.0, 0.0), maxf(absf(p.z) - 0.6, 0.0)).length()
+
+
+## Metres to the edge of the heap of scrap.
+func junk_far(at: Vector3) -> float:
+	return maxf(0.0, Vector2((at.x - junk_at.x) / 1.35, at.z - junk_at.z).length() - 1.45)
 
 
 ## Whether the thing still makes sense: others may have been quicker.
@@ -477,9 +528,7 @@ func valid(job: Dictionary, cargo: String) -> bool:
 			return cargo == "" and int(stock[job["target"]]) > 0
 		"pick":
 			return cargo == "" and job["target"] in loose
-		"chop":
-			return cargo == "" and job["target"] in field.solids and not job["target"].fallen
-	return cargo == "" if job["do"] == "fill" else cargo != ""
+	return cargo == "" if job["do"] in ["fill", "rummage"] else cargo != ""
 
 
 ## One frame of a job by a man who stands at it. True once it is done (or there is nothing left to do).
@@ -518,13 +567,14 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 					man.pick_up("bags")
 					return true
 			return false
-		"chop":
-			if man.toil(delta, "chop", target.at):
-				_chops[target] = int(_chops.get(target, 0)) + 1
-				Sounds.at(field, "hammer", target.at, -4.0)
-				field.effects.burst("dust", man.to_global(Vector3(0, 0.9, -0.9)), man.basis.z, Color("d9b380"))
-				if int(_chops[target]) >= CHOPS:
-					field.knock_down(target, man.position)
+		"rummage":
+			if man.toil(delta, "rummage", junk_at):
+				Sounds.at(field, "crate_drop", man.position, -13.0)
+				field.effects.burst("dust", man.to_global(Vector3(0, 0.8, -0.8)), Vector3.UP, RUST)
+				man.set_meta("pulls", int(man.get_meta("pulls", 0)) + 1)
+				if int(man.get_meta("pulls")) >= PULLS:
+					man.set_meta("pulls", 0)
+					man.pick_up("scrap")
 					return true
 			return false
 		"build":

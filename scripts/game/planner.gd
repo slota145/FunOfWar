@@ -8,6 +8,8 @@ const SNAP := 1.3
 const SNAP_SIDE := 0.9
 const SHORTEST := 1.4
 const LONGEST := 24.0
+## A gun is drawn from its place towards the enemy.
+const GUN_ARM := 3.0
 ## Pixels around the middle of a ghost that take hold of it.
 const GRIP := 42.0
 
@@ -26,10 +28,12 @@ class Ghost:
 	var behind: Label3D
 
 	func middle() -> Vector3:
-		return (a + b) * 0.5
+		return a if kind == "gun" else (a + b) * 0.5
 
 
 signal changed
+## A ghost of a gun was accepted: the crew should push it there.
+signal gun_wanted(at: Vector3, yaw: float)
 
 var yard: Yard
 var kind := ""
@@ -113,6 +117,10 @@ func move(at: Vector3) -> void:
 
 
 func up() -> void:
+	if _drag == "draw" and _new == null and kind == "gun":
+		# a tap is enough: it points away from the one who plans
+		var away := _flat(_from - planner_at)
+		_stretch(_from + (away.normalized() if away.length() > 0.5 else Vector3.FORWARD) * GUN_ARM)
 	_drag = ""
 	_new = null
 	_show_marks()
@@ -124,6 +132,9 @@ func _stretch(at: Vector3) -> void:
 	if _new == null:
 		if way.length() < 0.6:
 			return  # only a tap so far
+		if kind == "gun":
+			while not ghosts.is_empty():  # there is only one gun to move
+				(ghosts.pop_back() as Ghost).node.queue_free()
 		var ghost := Ghost.new()
 		ghost.kind = kind
 		ghost.a = _from
@@ -141,6 +152,8 @@ func _stretch(at: Vector3) -> void:
 	way = _flat(target) - _flat(chosen.a)
 	if way.length() < SHORTEST or way.length() > LONGEST:
 		target = chosen.a + (way.normalized() if way.length() > 0.01 else Vector3.RIGHT) * clampf(way.length(), SHORTEST, LONGEST)
+	if kind == "gun":
+		target = chosen.a + way.normalized() * GUN_ARM
 	chosen.b = target
 	chosen.side = _front_side(chosen)
 	_show(chosen)
@@ -203,6 +216,8 @@ func _front_side(ghost: Ghost) -> float:
 
 
 func front(ghost: Ghost) -> Vector3:
+	if ghost.kind == "gun":
+		return _flat(ghost.b - ghost.a).normalized()
 	return Yard.front_of(ghost.a, ghost.b, ghost.side)
 
 
@@ -243,7 +258,11 @@ func accept() -> int:
 		_check(ghost)
 		if ghost.good:
 			ghosts.erase(ghost)
-			yard.add_line(ghost.kind, ghost.a, ghost.b, ghost.side)
+			if ghost.kind == "gun":
+				var ahead := front(ghost)
+				gun_wanted.emit(ghost.a, atan2(-ahead.x, -ahead.z))
+			else:
+				yard.add_line(ghost.kind, ghost.a, ghost.b, ghost.side)
 			ghost.node.queue_free()
 			count += 1
 	chosen = ghosts[-1] if not ghosts.is_empty() else null
@@ -289,24 +308,24 @@ func _show(ghost: Ghost) -> void:
 		Yard.fit_ghost(ghost.parts[i], ghost.kind, all[i]["long"], look)
 	var middle := ghost.middle()
 	var long := _flat(ghost.a).distance_to(_flat(ghost.b))
-	var words := tr("PLAN_LONG") % long
+	var words := tr("PLAN_GUN") if ghost.kind == "gun" else tr("PLAN_LONG") % long
 	var data: Dictionary = Yard.PLANS[ghost.kind]
 	if int(data["need"]) > 0:
 		words += "\n%s: %d" % [tr(Yard.NAMES[data["item"]]), all.size() * int(data["need"])]
 	ghost.label.text = words
 	ghost.label.position = Vector3(middle.x, yard.field.terrain.height_at(middle.x, middle.z) + 1.7, middle.z)
 	ghost.label.visible = ghost == chosen
-	for sign: Array in [[ghost.ahead, 3.1], [ghost.behind, -1.5]]:
+	for sign: Array in [[ghost.ahead, 5.0 if ghost.kind == "gun" else 3.1], [ghost.behind, -1.5]]:
 		var at := middle + front(ghost) * float(sign[1])
 		(sign[0] as Label3D).position = Vector3(at.x, yard.field.terrain.height_at(at.x, at.z) + 0.3, at.z)
-		(sign[0] as Label3D).visible = ghost == chosen and ghost.kind == "trench"
+		(sign[0] as Label3D).visible = ghost == chosen and (ghost.kind == "trench" or ghost.kind == "gun" and sign[0] == ghost.ahead)
 	_show_marks()
 
 
 ## Golden discs where the next line can join.
 func _show_marks() -> void:
 	var spots := PackedVector3Array()
-	if kind != "":
+	if kind != "" and kind != "gun":
 		for line in yard.lines:
 			if line["kind"] == kind:
 				spots.append_array([line["a"], line["b"]])

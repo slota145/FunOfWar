@@ -36,7 +36,16 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Działo z obsługą: ładowanie, strzał, łuska
 - [x] Wróg, trzy rosnące fale po przycisku „Jesteśmy gotowi”, wygrana i przegrana
 - [x] Lazaret zamiast śmierci
+- [x] Stawanie przy dziale, przestawianie działa, celowanie ruchem telefonu
 - [ ] Fale bez końca jako osobny tryb
+
+## M3,5 – Wielkie zaplecze
+
+- [x] Złom z nieskończonego złomowiska zamiast drewna
+- [ ] Oddziały pomocników: Zenek i Mietek jako brygadziści
+- [ ] Budynki, które dają kolejnych pomocników
+- [ ] Pojazdy do wydobycia i przewozu złomu
+- [ ] Dźwig ze szczypcami, ciężarówki i kontenery
 
 ## M4 – Prawdziwa armia
 

@@ -42,10 +42,14 @@ func _check_options() -> void:
 	check(AudioServer.is_bus_mute(0), "volume at zero mutes the game")
 	options.get_node("%Volume").value = 0.5
 	check(not AudioServer.is_bus_mute(0) and absf(AudioServer.get_bus_volume_db(0) + 6.0) < 0.1, "volume follows the slider")
+	options.get_node("%Gyro").button_pressed = false
+	check(not game.gyro(), "aiming by turning the phone can be switched off")
 	game.save_settings()
 	game.load_settings()
 	check(is_equal_approx(game.volume(), 0.5), "volume survives a restart")
 	check(game.language() == "en" and game.quality() == "low", "settings survive a restart")
+	check(not game.gyro(), "also the one about turning")
+	game.set_gyro(true)
 	options.go_back()
 	await wait_frames(2)
 	check(_menu.get_node("%Version").text.begins_with("Version"), "menu follows the new language")

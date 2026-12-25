@@ -34,6 +34,10 @@ func _ready() -> void:
 	_fullscreen.toggled.connect(_on_fullscreen_toggled)
 	_fullscreen.visible = not OS.has_feature("mobile")
 	%FullscreenLabel.visible = _fullscreen.visible
+	%Gyro.button_pressed = Game.gyro()
+	%Gyro.toggled.connect(_on_gyro_toggled)
+	%Gyro.visible = OS.has_feature("mobile")
+	%GyroLabel.visible = %Gyro.visible
 	_check.pressed.connect(Updater.check)
 	_back.pressed.connect(go_back)
 	Updater.state_changed.connect(_refresh.unbind(1))
@@ -65,6 +69,11 @@ func _on_volume_drag_ended(_changed: bool) -> void:
 
 func _on_fullscreen_toggled(on: bool) -> void:
 	Game.set_fullscreen(on)
+	Game.save_settings()
+
+
+func _on_gyro_toggled(on: bool) -> void:
+	Game.set_gyro(on)
 	Game.save_settings()
 
 

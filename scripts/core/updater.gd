@@ -20,7 +20,7 @@ extends Node
 signal state_changed(state: String)
 
 ## Base level of the install: bump on every change a pack cannot carry (see above).
-const BASE_LEVEL := 1
+const BASE_LEVEL := 2
 const RELEASE_URL := "https://github.com/slota145/FunOfWar/releases/download/nightly/"
 ## Page with full downloads (APK, Windows and Linux builds), opened when a pack is not enough.
 const FULL_DOWNLOAD_URL := "https://github.com/slota145/FunOfWar/releases/tag/nightly"

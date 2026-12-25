@@ -13,9 +13,10 @@ const START := Vector3(-1, 0, 19)
 const HQ := Vector3(-9, 0, 25)
 const HOSPITAL := Vector3(10.5, 0, 27)
 const BED := Vector3(6.4, 0, 25.4)
-const WOOD := Vector3(-20, 0, 32)
+const SCRAP := Vector3(-20, 0, 32)
 const BAGS := Vector3(-16.5, 0, 32)
 const SAND := Vector3(-11.5, 0, 33)
+const JUNK := Vector3(-20.5, 0, 25.5)
 const GUN := Vector3(2.6, 0, 11.5)
 ## The river along X: its middle and half of its width; the bridge crosses it at x = 0.
 const RIVER := -7.0
@@ -101,7 +102,7 @@ func _chunks() -> int:
 
 
 func _place(what: String) -> Vector3:
-	return {"start": START, "wood": WOOD, "bags": BAGS, "sand": SAND}[what]
+	return {"start": START, "scrap": SCRAP, "bags": BAGS, "sand": SAND, "junk": JUNK}[what]
 
 
 ## The river winds a little, but not at the bridge.
@@ -121,7 +122,7 @@ func _is_deep(x: float, z: float) -> bool:
 func _height(x: float, z: float) -> float:
 	var h := _noise.get_noise_2d(x, z) * 1.3 + 0.35
 	h += smoothstep(30.0, 39.0, maxf(absf(x), z)) * 1.8
-	for flat: Array in [[HQ, 6.0], [HOSPITAL, 6.0], [BAGS, 8.0], [GUN, 4.0], [Vector3(16, 0, 8), 7.0], [Vector3(-17, 0, -23), 8.5],
+	for flat: Array in [[HQ, 6.0], [HOSPITAL, 6.0], [BAGS, 8.0], [JUNK, 4.5], [GUN, 4.0], [Vector3(16, 0, 8), 7.0], [Vector3(-17, 0, -23), 8.5],
 			[Vector3(16, 0, -22), 7.5]]:
 		var far := Vector2(x - flat[0].x, z - flat[0].z).length()
 		h = lerpf(0.0, h, smoothstep(float(flat[1]), float(flat[1]) + 5.0, far))
@@ -149,7 +150,7 @@ func _kind(x: float, z: float) -> int:
 
 
 func _fill_yard() -> void:
-	yard.give("wood", 8)
+	yard.give("scrap", 8)
 	yard.give("bags", 12)
 
 
@@ -174,6 +175,7 @@ func _add_world() -> void:
 	gun = FieldGun.new(field)
 	gun.place(_on_ground(GUN), 0.0)
 	gun.tanks = enemy_tanks
+	guns.append(gun)
 	# a first wall of bags on each side of the road, the rest is up to the player
 	for at: Array in [[Vector3(-3.6, 0, 7.0), 0.0], [Vector3(-5.6, 0, 7.0), 0.0], [Vector3(6.0, 0, 8.4), 0.0]]:
 		_prop("sandbags_straight", at[0], at[1], Vector3(1.0, 0.5, 0.23))
@@ -186,7 +188,7 @@ func _add_world() -> void:
 		var south := at.z > 12.0
 		if absf(at.x) < (24.0 if south else 21.0) and at.z < 36.0 or absf(at.z - _river(at.x)) < RIVER_HALF + 1.5:
 			continue
-		if absf(at.x - _road(at.z)) < 5.0 or at.distance_to(Vector3(20, 0, 27)) < 5.0 or rng.randf() < 0.3:
+		if absf(at.x - _road(at.z)) < 5.0 or at.distance_to(JUNK) < 4.5 or at.distance_to(Vector3(20, 0, 27)) < 5.0 or rng.randf() < 0.3:
 			continue
 		if field.solids.any(func(s: Battlefield.Solid) -> bool: return s.at.distance_to(at) < 2.6):
 			continue
@@ -242,8 +244,10 @@ func _give_posts() -> void:
 		if not one.body in gun.crew:
 			men.append(one)
 	men.append_array(_fighters)
-	for i in 12:  # without cover they stand in the open
-		spots.append(_on_ground(Vector3(-7.0 + (i % 6) * 2.6, 0, 13.0 + i / 6 * 2.0)))
+	for i in 18:  # without cover they stand in the open
+		var open := _on_ground(Vector3(-7.0 + (i % 6) * 2.6, 0, 13.0 + i / 6 * 2.0))
+		if not gun.in_front(open):
+			spots.append(open)
 	for one in men:
 		one.post = Vector3.INF
 	for one in men:
@@ -275,7 +279,7 @@ func _cover() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for one in found:
 		var at: Vector3 = one["at"]
-		if at.z < 0.5 or field.is_deep(at.x, at.z) or _flat_far(field.push_out(at, PlayerSoldier.RADIUS), at) > 0.05:
+		if at.z < 0.5 or gun.in_front(at) or field.is_deep(at.x, at.z) or _flat_far(field.push_out(at, PlayerSoldier.RADIUS), at) > 0.05:
 			continue
 		one["at"] = _on_ground(at)
 		var far := Vector2(at.x, at.z).length()
@@ -437,6 +441,8 @@ func _arrive_tank() -> void:
 	enemy_tanks.append(one)
 	one.destroyed.connect(func() -> void:
 		knocked += 1
+		if manned:
+			knocked_by_player += 1
 		_say("TANK_DOWN", 4.0))
 	_tank_minds[one] = {"way": [Vector3(0, 0, -16), Vector3(0, 0, 2), Vector3(-0.5, 0, 14), Vector3(-3, 0, 19)], "look": 0.0, "aim": Vector3.INF,
 		"stuck": 0.0}
@@ -572,6 +578,15 @@ func _run_assault(delta: float) -> void:
 			_lead_tank(one, delta)
 	if phase == "assault" and enemies_left() == 0:
 		_beat_wave()
+
+
+func _crew_changed() -> void:
+	_built_seen = -1  # whoever had to go needs a place
+
+
+func _gun_ordered(ok: bool) -> void:
+	_say("GUN_ROLLS" if ok else "GUN_NO_WAY", 4.0)
+	_built_seen = -1
 
 
 ## Whoever is nearest takes an empty place at the gun.

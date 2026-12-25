@@ -14,9 +14,13 @@ var controls := BattleControls.new()
 var tanks: Array[Tank] = []
 ## The tank the player sits in, or null.
 var tank: Tank
+## Guns that the player can take over, and the one he stands at, or null.
+var guns: Array[FieldGun] = []
+var manned: FieldGun
 var yard: Yard
 var helpers: Array[Helper] = []
 var _near: Tank
+var _near_gun: FieldGun
 ## What the soldier can do here with his hands (see Yard.what).
 var _offer := {}
 ## The button for work was used up and has to be let go first.
@@ -60,12 +64,15 @@ func _ready() -> void:
 	soldier.position = _on_ground(_place("start"))
 	yard = Yard.new(field)
 	field.add_child(yard)
-	yard.place(_on_ground(_place("wood")), _on_ground(_place("bags")), _on_ground(_place("sand")))
+	yard.place(_on_ground(_place("scrap")), _on_ground(_place("bags")), _on_ground(_place("sand")),
+		_on_ground(_place("junk")))
+	yard.guns = guns
 	planner = Planner.new(yard)
 	field.add_child(planner)
+	planner.gun_wanted.connect(_on_gun_wanted)
 	_fill_yard()
 	var ways := PathMap.new(field)
-	for one: Array in [["HELPER_ZENEK", "engineer", _place("wood") + Vector3(1.5, 0, -2.5)], ["HELPER_MIETEK", "carrier", _place("bags") + Vector3(0.6, 0, -2.5)]]:
+	for one: Array in [["HELPER_ZENEK", "engineer", _place("scrap") + Vector3(1.5, 0, -2.5)], ["HELPER_MIETEK", "carrier", _place("bags") + Vector3(0.6, 0, -2.5)]]:
 		var man := PlayerSoldier.new(field, one[1])
 		field.add_child(man)
 		man.position = _on_ground(one[2])
@@ -105,7 +112,7 @@ func _kind(_x: float, _z: float) -> int:
 	return Terrain.GRASS
 
 
-## Where the soldier starts and where the yard is: "start", "wood", "bags" or "sand".
+## Where the soldier starts and where the yard is: "start", "scrap" and "bags" (the piles), "sand" or "junk".
 func _place(_what: String) -> Vector3:
 	return Vector3.ZERO
 
@@ -171,8 +178,13 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.05)
 	_take_aim(delta)
+	if manned and (soldier.down or manned.crew[0] != soldier):
+		_leave_gun()
 	if tank:
 		_drive(delta)
+	elif manned:
+		manned.aim_by_hand = _aim
+		manned.trigger = controls.trigger
 	elif not _boarding and not soldier.down:
 		_walk(delta)
 	for helper in helpers:
@@ -180,16 +192,24 @@ func _process(delta: float) -> void:
 	_tick(delta)
 	var at := tank.position if tank else soldier.position
 	var eyes := tank.hatch() + Vector3(0, 0.62, 0) if tank else soldier.to_global(Vector3(0, 1.53, -0.10))
-	camera.follow(delta, at, eyes, tank != null, 1.35 if controls.mode == "draw" else 1.0, _lead)
+	if manned:
+		# from above one sees more of what lies ahead; the eyes look over the shield
+		at = manned.position - manned.basis.z * (5.5 if camera.view == PlayerCamera.TOP else 0.0)
+		eyes = manned.to_global(Vector3(-0.3, 1.75, 0.35))
+	camera.follow(delta, at, eyes, tank != null or manned != null, 1.35 if controls.mode == "draw" else 1.0, _lead)
 	_show_head(camera.view != PlayerCamera.EYES)
 	_near = null
-	if tank == null and not _boarding and not soldier.down:
+	_near_gun = null
+	if tank == null and manned == null and not _boarding and not soldier.down:
 		for one in tanks:
 			if one.position.distance_to(soldier.position) < BOARD_FROM:
 				_near = one
-		if _near == null:
+		for gun in guns:
+			if not gun.rolling and soldier.cargo == "" and gun.spot(0).distance_to(soldier.position) < 1.9:
+				_near_gun = gun
+		if _near == null and _near_gun == null:
 			_offer = yard.what(soldier.position, soldier.cargo)
-	if _near or tank or _boarding or soldier.down:
+	if _near or _near_gun or tank or manned or _boarding or soldier.down:
 		_offer = {}
 	_doors_in -= delta
 	if _doors_in <= 0.0:
@@ -204,7 +224,7 @@ func _take_aim(delta: float) -> void:
 	var above := camera.view == PlayerCamera.TOP
 	controls.from_above = above
 	camera.look(controls.take_look())
-	var ignore: Node3D = tank
+	var ignore: Node3D = tank if tank else manned
 	var from := tank.position if tank else soldier.position
 	if not controls.trigger:
 		_aim_left -= delta
@@ -224,7 +244,7 @@ func _take_aim(delta: float) -> void:
 	else:
 		_lead = Vector2.ZERO
 	if above and _aim_left <= 0.0 and controls.aim_at == Vector2.INF:
-		_aim = from + _facing * 9.0 + Vector3.UP * 1.2
+		_aim = from + _facing * (24.0 if manned else 9.0) + Vector3.UP * 1.2
 
 
 func _walk(delta: float) -> void:
@@ -271,14 +291,21 @@ func _on_pressed(what: String) -> void:
 				_set_mode("play")
 				soldier_drops()
 				_climb_in(_near)
+			elif manned:
+				_leave_gun()
+			elif _near_gun:
+				_spent = true
+				_man_gun(_near_gun)
 		"view":
 			camera.view = (camera.view + 1) % 3
 			if camera.view == PlayerCamera.BEHIND:
 				var to := _aim - (tank.position if tank else soldier.position)
+				if manned:
+					to = -manned.basis.z
 				camera.yaw = atan2(-to.x, -to.z)
 				camera.pitch = -0.12
 		"build":
-			if tank == null and not _boarding:
+			if tank == null and manned == null and not _boarding:
 				_set_mode("choose")
 		"cancel":
 			if controls.mode == "draw" and not planner.ghosts.is_empty():
@@ -286,6 +313,9 @@ func _on_pressed(what: String) -> void:
 				planner.open(_kind_drawn)
 			else:
 				_set_mode("choose" if controls.mode == "draw" else "play")
+		"gun":
+			if controls.mode != "play" and controls.has_gun:
+				_set_mode("draw", what)
 		"sandbags", "wire", "trench":
 			if controls.mode != "play":
 				_set_mode("draw", what)
@@ -306,7 +336,7 @@ func _on_pressed(what: String) -> void:
 			helper.next_order()
 			Sounds.at(field, "voice_yes", helper.body.position, -4.0)
 		"tool", "rifle", "shovel":
-			if tank == null:
+			if tank == null and manned == null:
 				var next := what
 				if what == "tool":
 					next = "rifle" if soldier.tool == "shovel" else "shovel"
@@ -315,6 +345,46 @@ func _on_pressed(what: String) -> void:
 			camera.zoom = clampf(camera.zoom * (0.9 if what == "closer" else 1.1), 0.6, 1.9)
 		"menu":
 			_set_paused(true)
+
+
+# --- the gun ---
+
+func _man_gun(gun: FieldGun) -> void:
+	_set_mode("play")
+	gun.take_over(soldier)
+	manned = gun
+	_aim_left = 0.0
+	_facing = -gun.basis.z
+	camera.yaw = gun.rotation.y
+	camera.pitch = -0.08
+	Sounds.at(field, "voice_yes", gun.position, -6.0)
+	_crew_changed()
+
+
+func _leave_gun() -> void:
+	var gun := manned
+	manned = null
+	gun.leave()
+	if not soldier.down:
+		soldier.position = _on_ground(gun.to_global(FieldGun.PLACES[0] + Vector3(-0.5, 0, 0.8)))
+	_crew_changed()
+
+
+## Somebody came to a gun or left it.
+func _crew_changed() -> void:
+	pass
+
+
+func _on_gun_wanted(at: Vector3, yaw: float) -> void:
+	var ok := not guns.is_empty() and guns[0].roll_to(_on_ground(at), yaw, helpers[0].ways)
+	if ok:
+		_set_mode("play")
+	_gun_ordered(ok)
+
+
+## The crew knows where to push the gun, or that there is no way.
+func _gun_ordered(_ok: bool) -> void:
+	pass
 
 
 # --- plans of fortifications ---
@@ -361,7 +431,7 @@ func _plan_near() -> Yard.Plan:
 	return null
 
 
-## Nobody climbs into a tank with a log.
+## Nobody climbs into a tank with his arms full.
 func soldier_drops() -> void:
 	if soldier.cargo != "":
 		yard.act(soldier, yard.offer("drop", null), 0.0)
@@ -451,14 +521,15 @@ func _hide_roof() -> void:
 
 func _refresh_hud() -> void:
 	controls.insets = _content.insets
-	controls.can_use = tank != null or _near != null or not _offer.is_empty()
-	controls.use_text = "TOUCH_LEAVE" if tank else str(_offer.get("text", "TOUCH_ENTER"))
+	controls.can_use = tank != null or manned != null or _near_gun != null or _near != null or not _offer.is_empty()
+	controls.use_text = "TOUCH_LEAVE" if tank else "TOUCH_LEAVE_GUN" if manned else "TOUCH_MAN_GUN" if _near_gun else str(_offer.get("text", "TOUCH_ENTER"))
 	controls.has_ghosts = not planner.ghosts.is_empty()
 	controls.can_turn = planner.chosen != null and planner.chosen.kind == "trench"
 	controls.can_remove = controls.mode == "choose" and _plan_near() != null
-	controls.has_tools = tank == null
+	controls.has_tools = tank == null and manned == null
+	controls.has_gun = guns.any(func(g: FieldGun) -> bool: return g.has_crew())
 	controls.tool_text = "TOUCH_RIFLE" if soldier.tool == "shovel" else "TOUCH_SHOVEL"
-	controls.ready_share = tank.ready_share() if tank else soldier.ready_share()
+	controls.ready_share = tank.ready_share() if tank else (manned.ready_share() if manned else soldier.ready_share())
 	controls.gun_sight = Vector2.INF
 	if camera.view != PlayerCamera.TOP:
 		controls.sight = controls.size * 0.5
@@ -468,19 +539,21 @@ func _refresh_hud() -> void:
 		controls.sight = camera.unproject_position(_aim)
 	else:
 		controls.sight = Vector2.INF
-	if tank:
-		var barrel := tank.rig.barrel_transform()
+	if tank or manned:
+		var barrel := manned.muzzle() if manned else tank.rig.barrel_transform()
 		var far := barrel.origin.distance_to(_aim)
 		var spot := barrel.origin - barrel.basis.z.normalized() * far
 		if not camera.is_position_behind(spot):
 			controls.gun_sight = camera.unproject_position(spot)
 	_show_line_of_fire()
-	_prompt.visible = (_near != null or not _offer.is_empty()) and not controls.touch and controls.mode == "play"
+	_prompt.visible = (_near != null or _near_gun != null or not _offer.is_empty()) and not controls.touch and controls.mode == "play"
 	_prompt.text = tr("PROMPT_HOLD" if _offer.get("hold", false) else "PROMPT_USE") % tr(controls.use_text)
 	_hint.visible = not controls.touch or controls.mode == "draw" and not controls.has_ghosts
-	var hint := "HINT_TANK" if tank else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
+	var hint := "HINT_TANK" if tank else "HINT_GUN" if manned else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
 	if controls.mode != "play":
-		hint = "HINT_CHOOSE" if controls.mode == "choose" else ("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW")
+		hint = "HINT_CHOOSE" if controls.mode == "choose" else ("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn == "gun" else "HINT_DRAW")
+		if hint == "HINT_CHOOSE" and controls.has_gun:
+			hint = "HINT_CHOOSE_GUN"
 	_hint.text = tr(hint) + ("\n" + tr("HINT_REMOVE") if controls.can_remove else "")
 	var words := PackedStringArray()
 	for helper in helpers:
@@ -496,8 +569,8 @@ func _show_line_of_fire() -> void:
 		return
 	var from: Vector3
 	var way: Vector3
-	if tank:
-		var barrel := tank.rig.barrel_transform()
+	if tank or manned:
+		var barrel := manned.muzzle() if manned else tank.rig.barrel_transform()
 		from = barrel.origin
 		way = -barrel.basis.z.normalized() * from.distance_to(_aim)
 	elif soldier.tool == "rifle" and soldier.cargo == "" and (_aim_left > 0.0 or controls.trigger):
@@ -506,7 +579,7 @@ func _show_line_of_fire() -> void:
 	else:
 		return
 	# a little farther than the aim, which lies just on the surface
-	var hit := field.cast(from, from + way + way.normalized() * 0.3, tank)
+	var hit := field.cast(from, from + way + way.normalized() * 0.3, manned if manned else tank, false, manned.position if manned else Vector3.INF)
 	controls.line_from = camera.unproject_position(from)
 	controls.line_to = camera.unproject_position(hit.get("position", from + way))
 

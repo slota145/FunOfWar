@@ -26,6 +26,8 @@ var _way := PackedVector3Array()
 var _fetching: Yard.Plan
 var _rest := 0.0
 var _stuck := 0.0
+## Seconds for which he squeezes past somebody who stands in the way.
+var _squeeze := 0.0
 var _tries := 0
 var _nearest := 1000.0
 var _label: Label3D
@@ -110,7 +112,7 @@ func _choose() -> Dictionary:
 					return yard.offer("deliver", plan)
 		return yard.offer("store", cargo)
 	if order == "gather":
-		return _source("wood" if _soon("wood") <= _soon("bags") else "bags")
+		return _source("scrap" if _soon("scrap") <= _soon("bags") else "bags")
 	# plans in the order in which the player placed them; where a mate works already, only if nothing else is left
 	for together: bool in [false, true]:
 		for plan in yard.plans:
@@ -153,7 +155,7 @@ func _soon(kind: String) -> int:
 		if mate == self or mate.order != "gather":
 			continue
 		var do: String = mate.job.get("do", "")
-		if mate.body.cargo == kind or kind == "bags" and do == "fill" or kind == "wood" and do in ["chop", "pick"]:
+		if mate.body.cargo == kind or kind == "bags" and do == "fill" or kind == "scrap" and do in ["rummage", "pick"]:
 			out += 1
 	return out
 
@@ -166,16 +168,12 @@ func _keep_apart(delta: float) -> void:
 	for mate in mates:
 		if mate != self:
 			others.append(mate.body.position)
-	body.keep_apart(others, APART, delta)
+	_squeeze = 1.5 if _stuck > 0.5 else _squeeze - delta
+	body.keep_apart(others, APART if _squeeze <= 0.0 else APART * 0.4, delta)
 
 
 ## Where to get more of something that is not in the pile.
 func _source(kind: String) -> Dictionary:
-	if kind == "bags":
-		for item in yard.loose:
-			if item["kind"] == kind and not _mate_at(item["node"]) and _may(yard.offer("pick", item)):
-				return yard.offer("pick", item)
-		return yard.offer("fill", null)
 	var best := {}
 	var nearest := 1000.0
 	for item in yard.loose:
@@ -183,14 +181,7 @@ func _source(kind: String) -> Dictionary:
 		if item["kind"] == kind and far < nearest and not _mate_at(item["node"]) and _may(yard.offer("pick", item)):
 			nearest = far
 			best = yard.offer("pick", item)
-	if not best.is_empty():
-		return best
-	for solid in yard.field.solids:
-		var far := body.position.distance_to(solid.at) + solid.at.distance_to(yard.pile_at["wood"])
-		if solid.kind == "tree" and not solid.fallen and far < nearest and not _mate_at(solid) and _may(yard.offer("chop", solid)):
-			nearest = far
-			best = yard.offer("chop", solid)
-	return best
+	return best if not best.is_empty() else yard.offer("fill" if kind == "bags" else "rummage", null)
 
 
 func _at_job() -> bool:
@@ -204,8 +195,8 @@ func _at_job() -> bool:
 			return yard._pile_far(job["target"], at) < 0.9
 		"fill":
 			return Vector2(at.x - yard.sand_at.x, at.z - yard.sand_at.z).length() < 1.9
-		"chop":
-			return Vector2(at.x - job["at"].x, at.z - job["at"].z).length() < 1.15
+		"rummage":
+			return yard.junk_far(at) < 0.75
 	return Vector2(at.x - job["at"].x, at.z - job["at"].z).length() < 0.9
 
 
