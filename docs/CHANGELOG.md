@@ -2,6 +2,17 @@
 
 ## Poprawki do 0.1.0
 
+- **Nieskończona obrona!** „Graj” to teraz fale bez końca, każda większa od poprzedniej. Ile wytrzymasz?
+- **Cztery budynki ze złomu**, w „Buduj”:
+  - **barak** (12 złomu): czterech nowych pomocników przyjeżdża ciężarówką, najwyżej trzy baraki,
+  - **magazyn** (8): więcej miejsca na złom i worki, bo stosy mają teraz limit 20 sztuk,
+  - **warsztat** (14): wszyscy pracują o jedną trzecią szybciej,
+  - **kanciapa brygadzisty** (10): po każdej fali brygadziści sami planują naprawę worków i zasieków.
+- **Oddziały:** Zenek i Mietek są brygadzistami. Rozkaz dla jednego słucha cały jego oddział. Nowi dzielą się po równo,
+  a ludzi przeniesiesz w „Buduj” przyciskami „+1 Zenek” i „+1 Mietek”.
+- Budynek rośnie warstwa po warstwie, z rusztowaniem.
+- **Wraki czołgów zamieniają się w złom.** Sprzątanie po gościach też się opłaca.
+- Po odpartej fali sztab trochę się łata.
 - **Stań przy dziale!** Podejdź i naciśnij „Do działa!”: celujesz i strzelasz sam, a kolega ładuje.
 - **Worki przed działem już go nie blokują.** Te tuż przed lufą robią się niższe, a nad dalszymi działo strzela górą.
   Strzelcy nie stają też przed lufą. Mądra decyzja.

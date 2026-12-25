@@ -94,6 +94,19 @@ func shift(x: float, z: float, by: int) -> void:
 	_change(_index(x, z), by, SOIL)
 
 
+## Makes the ground flat at [param y] in a box turned by [param yaw]; from now on that is its original height.
+func level(at: Vector3, half: Vector3, yaw: float, y: float) -> void:
+	var top := roundi(y / VOXEL)
+	for i in _disc(at, Vector2(half.x, half.z).length()):
+		@warning_ignore("integer_division")
+		var middle := _centre(i % size, i / size)
+		var own := (Vector3(middle.x, 0, middle.y) - Vector3(at.x, 0, at.z)).rotated(Vector3.UP, -yaw)
+		if absf(own.x) <= half.x and absf(own.z) <= half.z:
+			_first[i] = top
+			_tops[i] = top
+			_change(i, 0, SOIL)
+
+
 ## Throws up to [param count] voxels of soil on a heap, the lowest columns first.
 ## Holes stay open.
 func pile(at: Vector3, radius: float, count: int) -> void:

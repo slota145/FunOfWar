@@ -91,6 +91,16 @@ static func warm_up(names: Array[String]) -> void:
 		_load_kind(one)
 
 
+## Only the picture of a kind, without rooms to break: for ghosts of what is not built yet.
+static func picture(named: String) -> Node3D:
+	var out := Node3D.new()
+	for mesh: Mesh in _load_kind(named)["meshes"]:
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		out.add_child(node)
+	return out
+
+
 static func forget_kinds() -> void:
 	_kinds.clear()
 

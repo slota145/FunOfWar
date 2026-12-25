@@ -1,11 +1,15 @@
 class_name PlayScreen
 extends Screen
 ## What all playable places have in common: the player's soldier, tanks to drive, the camera, the controls,
-## building with two helpers, and the pause. The places themselves say what is there (see "for the place").
+## building with two foremen and their squads, and the pause. The places themselves say what is there (see "for the place").
 
 ## How long the aim stays after the finger is gone.
 const AIM_KEPT := 2.0
 const BOARD_FROM := 3.9
+## People that come with every barracks, and how they look.
+const NEWCOMERS := 4
+const NEWCOMER_LOOKS: Array[String] = ["mechanic", "soldier", "carrier", "engineer"]
+const NEWCOMER_NAMES := 12
 
 var field := Battlefield.new()
 var soldier: PlayerSoldier
@@ -18,6 +22,7 @@ var tank: Tank
 var guns: Array[FieldGun] = []
 var manned: FieldGun
 var yard: Yard
+## The first two are the foremen.
 var helpers: Array[Helper] = []
 var _near: Tank
 var _near_gun: FieldGun
@@ -39,6 +44,10 @@ var _noise := FastNoiseLite.new()
 var _sun: DirectionalLight3D
 var _hidden: VoxelBuilding
 var _doors_in := 0.0
+var _ways: PathMap
+var _lorry: Lorry
+## Barracks whose people are still on their way.
+var _awaited: Array[VoxelBuilding] = []
 var _options: Screen
 
 @onready var _hint: Label = %Hint
@@ -71,12 +80,14 @@ func _ready() -> void:
 	field.add_child(planner)
 	planner.gun_wanted.connect(_on_gun_wanted)
 	_fill_yard()
-	var ways := PathMap.new(field)
+	yard.raised.connect(_on_raised)
+	VoxelBuilding.warm_up(Yard.HOUSES)
+	_ways = PathMap.new(field)
 	for one: Array in [["HELPER_ZENEK", "engineer", _place("scrap") + Vector3(1.5, 0, -2.5)], ["HELPER_MIETEK", "carrier", _place("bags") + Vector3(0.6, 0, -2.5)]]:
 		var man := PlayerSoldier.new(field, one[1])
 		field.add_child(man)
 		man.position = _on_ground(one[2])
-		helpers.append(Helper.new(one[0], man, yard, ways, soldier))
+		helpers.append(Helper.new(one[0], man, yard, _ways, soldier))
 	for helper in helpers:
 		helper.mates = helpers
 	camera = PlayerCamera.new(field)
@@ -135,6 +146,21 @@ func _step_helper(helper: Helper, delta: float) -> void:
 	helper.step(delta)
 
 
+## Where the truck with new people comes from and where it stops; without a road they come out of their barracks.
+func _lorry_way() -> PackedVector3Array:
+	return PackedVector3Array()
+
+
+## A new helper is on the field.
+func _joined(_helper: Helper) -> void:
+	pass
+
+
+## Something worth telling the player about the base.
+func _tell(_key: String) -> void:
+	pass
+
+
 ## One frame of whatever goes on here.
 func _tick(_delta: float) -> void:
 	pass
@@ -189,6 +215,7 @@ func _process(delta: float) -> void:
 		_walk(delta)
 	for helper in helpers:
 		_step_helper(helper, delta)
+	_bring_people(delta)
 	_tick(delta)
 	var at := tank.position if tank else soldier.position
 	var eyes := tank.hatch() + Vector3(0, 0.62, 0) if tank else soldier.to_global(Vector3(0, 1.53, -0.10))
@@ -316,8 +343,8 @@ func _on_pressed(what: String) -> void:
 		"gun":
 			if controls.mode != "play" and controls.has_gun:
 				_set_mode("draw", what)
-		"sandbags", "wire", "trench":
-			if controls.mode != "play":
+		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut":
+			if controls.mode != "play" and yard.may(what):
 				_set_mode("draw", what)
 		"turn":
 			planner.turn_round()
@@ -331,6 +358,8 @@ func _on_pressed(what: String) -> void:
 			var old := _plan_near()
 			if old and controls.mode == "choose":
 				yard.remove_line(old)
+		"to_0", "to_1":
+			_send_to(helpers[int(what.right(1))])
 		"order_0", "order_1":
 			var helper := helpers[int(what.right(1))]
 			helper.next_order()
@@ -345,6 +374,63 @@ func _on_pressed(what: String) -> void:
 			camera.zoom = clampf(camera.zoom * (0.9 if what == "closer" else 1.1), 0.6, 1.9)
 		"menu":
 			_set_paused(true)
+
+
+# --- the squads ---
+
+func _on_raised(house: VoxelBuilding) -> void:
+	Sounds.at(field, "voice_yes", house.position, -4.0)
+	_ways.forget()
+	if house.kind == "barracks":
+		_awaited.append(house)
+	_tell("RAISED_" + house.kind.to_upper())
+
+
+func _bring_people(delta: float) -> void:
+	if _lorry:
+		_lorry.step(delta)
+	if _lorry or _awaited.is_empty():
+		return
+	var house := _awaited[0]
+	var way := _lorry_way()
+	if way.is_empty():
+		_awaited.pop_front()
+		for i in NEWCOMERS:
+			_welcome(house.to_global(Vector3(0.7 * i - 1.0, 0, -4.2)), house)
+		return
+	_lorry = Lorry.new(field, _on_ground(way[0]), _on_ground(way[1]), NEWCOMERS)
+	_lorry.jumped.connect(func(at: Vector3) -> void: _welcome(at, house))
+	_lorry.gone.connect(func() -> void:
+		_lorry = null
+		_awaited.erase(house))
+
+
+## A new man jumps down, joins the smaller squad and walks to his barracks.
+func _welcome(at: Vector3, house: VoxelBuilding) -> void:
+	var number := helpers.size() - 2
+	var man := PlayerSoldier.new(field, NEWCOMER_LOOKS[number % NEWCOMER_LOOKS.size()])
+	field.add_child(man)
+	man.position = _on_ground(at)
+	var rig := man.rig
+	rig.position.y = 0.9
+	rig.create_tween().tween_property(rig, "position:y", 0.0, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	var one := Helper.new("HELPER_NEW_%d" % (number % NEWCOMER_NAMES + 1), man, yard, _ways, soldier)
+	one.home = _on_ground(house.to_global(Vector3(1.1 * (number % NEWCOMERS) - 1.6, 0, -4.6)))
+	one.mates = helpers
+	helpers.append(one)
+	one.join(helpers[0] if helpers[0].squad().size() <= helpers[1].squad().size() else helpers[1])
+	one.order = one.boss.order
+	Sounds.at(field, "steps_grass", man.position, -8.0)
+	_joined(one)
+
+
+## The one of the other squad who came last changes over.
+func _send_to(foreman: Helper) -> void:
+	var others := helpers[1 if foreman == helpers[0] else 0].squad()
+	if others.is_empty():
+		return
+	others[-1].join(foreman)
+	Sounds.at(field, "voice_yes", others[-1].body.position, -4.0)
 
 
 # --- the gun ---
@@ -527,6 +613,8 @@ func _refresh_hud() -> void:
 	controls.can_turn = planner.chosen != null and planner.chosen.kind == "trench"
 	controls.can_remove = controls.mode == "choose" and _plan_near() != null
 	controls.has_tools = tank == null and manned == null
+	controls.squads = [helpers[0].squad().size(), helpers[1].squad().size()]
+	controls.closed = Yard.HOUSES.filter(func(kind: String) -> bool: return not yard.may(kind))
 	controls.has_gun = guns.any(func(g: FieldGun) -> bool: return g.has_crew())
 	controls.tool_text = "TOUCH_RIFLE" if soldier.tool == "shovel" else "TOUCH_SHOVEL"
 	controls.ready_share = tank.ready_share() if tank else (manned.ready_share() if manned else soldier.ready_share())
@@ -548,16 +636,22 @@ func _refresh_hud() -> void:
 	_show_line_of_fire()
 	_prompt.visible = (_near != null or _near_gun != null or not _offer.is_empty()) and not controls.touch and controls.mode == "play"
 	_prompt.text = tr("PROMPT_HOLD" if _offer.get("hold", false) else "PROMPT_USE") % tr(controls.use_text)
-	_hint.visible = not controls.touch or controls.mode == "draw" and not controls.has_ghosts
+	_hint.visible = not controls.touch or controls.mode == "draw" and (not controls.has_ghosts or _kind_drawn in Yard.HOUSES)
 	var hint := "HINT_TANK" if tank else "HINT_GUN" if manned else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
 	if controls.mode != "play":
 		hint = "HINT_CHOOSE" if controls.mode == "choose" else ("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn == "gun" else "HINT_DRAW")
 		if hint == "HINT_CHOOSE" and controls.has_gun:
 			hint = "HINT_CHOOSE_GUN"
+	if controls.mode == "draw" and _kind_drawn in Yard.HOUSES:  # what it is good for
+		var data: Dictionary = Yard.PLANS[_kind_drawn]
+		hint = "%s (%s: %d)" % [tr("HINT_" + _kind_drawn.to_upper()), tr(Yard.NAMES[data["item"]]), data["need"]]
+		if not controls.touch:
+			hint += "\n" + tr("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_HOUSE")
 	_hint.text = tr(hint) + ("\n" + tr("HINT_REMOVE") if controls.can_remove else "")
 	var words := PackedStringArray()
-	for helper in helpers:
-		words.append("%s (%s): %s" % [tr(helper.name), tr("ORDER_" + helper.order.to_upper()), tr(helper.mood)])
+	for helper: Helper in helpers.slice(0, 2):
+		var squad := helper.squad().size()
+		words.append("%s%s (%s): %s" % [tr(helper.name), " +%d" % squad if squad > 0 else "", tr("ORDER_" + helper.order.to_upper()), tr(helper.mood)])
 	%Helper.text = "\n".join(words)
 	_frames.text = tr("FRAMES") % Engine.get_frames_per_second()
 

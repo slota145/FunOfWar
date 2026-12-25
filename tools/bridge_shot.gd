@@ -83,7 +83,7 @@ func _run() -> void:
 	_battle.camera.view = 1
 	_battle.soldier.hurt(500.0, Vector3.ZERO, null)
 	await _shot("7_hospital", 8.0)
-	_battle._finish("won")
+	_battle._finish()
 	await _shot("8_end", 0.1)
 	quit()
 

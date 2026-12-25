@@ -1,7 +1,8 @@
 extends "res://tests/test_base.gd"
 ## Voxel buildings: loading, rooms inside, what bullets and shells do, falling parts, local updates.
 
-const KINDS: Array[String] = ["house", "barn", "windmill", "shed", "chicken_coop", "well", "outhouse"]
+const KINDS: Array[String] = ["house", "barn", "windmill", "shed", "chicken_coop", "well", "outhouse",
+	"barracks", "storehouse", "workshop", "foreman_hut"]
 const FRONT := -2.7  # outside of the front wall of the house
 
 

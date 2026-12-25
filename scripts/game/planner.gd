@@ -28,7 +28,7 @@ class Ghost:
 	var behind: Label3D
 
 	func middle() -> Vector3:
-		return a if kind == "gun" else (a + b) * 0.5
+		return a if Yard.is_spot(kind) else (a + b) * 0.5
 
 
 signal changed
@@ -117,9 +117,9 @@ func move(at: Vector3) -> void:
 
 
 func up() -> void:
-	if _drag == "draw" and _new == null and kind == "gun":
-		# a tap is enough: it points away from the one who plans
-		var away := _flat(_from - planner_at)
+	if _drag == "draw" and _new == null and Yard.is_spot(kind):
+		# a tap is enough: a gun points away from the one who plans, a building has its door towards him
+		var away := _flat(_from - planner_at) * (1.0 if kind == "gun" else -1.0)
 		_stretch(_from + (away.normalized() if away.length() > 0.5 else Vector3.FORWARD) * GUN_ARM)
 	_drag = ""
 	_new = null
@@ -132,8 +132,8 @@ func _stretch(at: Vector3) -> void:
 	if _new == null:
 		if way.length() < 0.6:
 			return  # only a tap so far
-		if kind == "gun":
-			while not ghosts.is_empty():  # there is only one gun to move
+		if Yard.is_spot(kind):
+			while not ghosts.is_empty():  # one after another
 				(ghosts.pop_back() as Ghost).node.queue_free()
 		var ghost := Ghost.new()
 		ghost.kind = kind
@@ -141,7 +141,7 @@ func _stretch(at: Vector3) -> void:
 		add_child(ghost.node)
 		ghost.label = Yard.make_sign(ghost.node, Vector3.ZERO)
 		ghost.ahead = Yard.make_sign(ghost.node, Vector3.ZERO)
-		ghost.ahead.text = tr("PLAN_FRONT")
+		ghost.ahead.text = tr("PLAN_DOOR" if kind in Yard.HOUSES else "PLAN_FRONT")
 		ghost.ahead.modulate = Color("ffd15a")
 		ghost.behind = Yard.make_sign(ghost.node, Vector3.ZERO)
 		ghost.behind.text = tr("PLAN_BACK")
@@ -152,7 +152,7 @@ func _stretch(at: Vector3) -> void:
 	way = _flat(target) - _flat(chosen.a)
 	if way.length() < SHORTEST or way.length() > LONGEST:
 		target = chosen.a + (way.normalized() if way.length() > 0.01 else Vector3.RIGHT) * clampf(way.length(), SHORTEST, LONGEST)
-	if kind == "gun":
+	if Yard.is_spot(kind):
 		target = chosen.a + way.normalized() * GUN_ARM
 	chosen.b = target
 	chosen.side = _front_side(chosen)
@@ -174,6 +174,8 @@ func _shift(by: Vector3) -> void:
 
 ## The place on another line of the same kind where an end would join: {"at", "line"} or {}.
 func snap(at: Vector3, what: String, but: Ghost = null) -> Dictionary:
+	if Yard.is_spot(what):
+		return {}
 	var lines: Array[Dictionary] = []
 	lines.assign(yard.lines.filter(func(l: Dictionary) -> bool: return l["kind"] == what))
 	for ghost in ghosts:
@@ -216,7 +218,7 @@ func _front_side(ghost: Ghost) -> float:
 
 
 func front(ghost: Ghost) -> Vector3:
-	if ghost.kind == "gun":
+	if Yard.is_spot(ghost.kind):
 		return _flat(ghost.b - ghost.a).normalized()
 	return Yard.front_of(ghost.a, ghost.b, ghost.side)
 
@@ -308,24 +310,27 @@ func _show(ghost: Ghost) -> void:
 		Yard.fit_ghost(ghost.parts[i], ghost.kind, all[i]["long"], look)
 	var middle := ghost.middle()
 	var long := _flat(ghost.a).distance_to(_flat(ghost.b))
-	var words := tr("PLAN_GUN") if ghost.kind == "gun" else tr("PLAN_LONG") % long
+	var spot := Yard.is_spot(ghost.kind)
+	var words := tr(Yard.PLANS[ghost.kind]["name"]) if spot else tr("PLAN_LONG") % long
 	var data: Dictionary = Yard.PLANS[ghost.kind]
 	if int(data["need"]) > 0:
 		words += "\n%s: %d" % [tr(Yard.NAMES[data["item"]]), all.size() * int(data["need"])]
 	ghost.label.text = words
 	ghost.label.position = Vector3(middle.x, yard.field.terrain.height_at(middle.x, middle.z) + 1.7, middle.z)
+	if ghost.kind in Yard.HOUSES:  # above the door
+		ghost.label.position += front(ghost) * Vector3(data["half"]).z + Vector3.UP * 1.2
 	ghost.label.visible = ghost == chosen
-	for sign: Array in [[ghost.ahead, 5.0 if ghost.kind == "gun" else 3.1], [ghost.behind, -1.5]]:
+	for sign: Array in [[ghost.ahead, Vector3(data["half"]).z + 3.5 if spot else 3.1], [ghost.behind, -1.5]]:
 		var at := middle + front(ghost) * float(sign[1])
 		(sign[0] as Label3D).position = Vector3(at.x, yard.field.terrain.height_at(at.x, at.z) + 0.3, at.z)
-		(sign[0] as Label3D).visible = ghost == chosen and (ghost.kind == "trench" or ghost.kind == "gun" and sign[0] == ghost.ahead)
+		(sign[0] as Label3D).visible = ghost == chosen and (ghost.kind == "trench" or spot and sign[0] == ghost.ahead)
 	_show_marks()
 
 
 ## Golden discs where the next line can join.
 func _show_marks() -> void:
 	var spots := PackedVector3Array()
-	if kind != "" and kind != "gun":
+	if kind != "" and not Yard.is_spot(kind):
 		for line in yard.lines:
 			if line["kind"] == kind:
 				spots.append_array([line["a"], line["b"]])

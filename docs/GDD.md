@@ -93,7 +93,7 @@ Ustalone z autorem:
 - Przegrywamy, gdy wróg zniszczy **sztab za mostem**. Most to tylko droga, więc linii obrony może być kilka.
 - Broni **mała drużyna**: gracz, Zenek, Mietek i sześciu strzelców, którzy sami zajmują okopy i miejsca za workami,
   oraz działo z obsługą.
-- Szturm to **trzy rosnące fale** z przerwami na naprawy, w ostatniej jest czołg. Fale bez końca będą osobnym trybem.
+- „Graj” to **nieskończona obrona**: fale bez końca z przerwami na budowanie (trzy pierwsze to dawna krótka bitwa).
 - Osobna mapa pod „Graj”; poligon zostaje i ma własny przycisk.
 
 - Gracz może **sam stanąć przy dziale** i **przestawić je**: ustawia ducha, a obsługa pcha działo na miejsce.
@@ -103,23 +103,38 @@ Ustalone z autorem:
 Na próbę (do oceny w grze):
 
 - Przy dziale gracz obraca lufę szybciej i strzela częściej niż obsługa; sam, bez ładowniczego, ładuje dwa razy wolniej.
-- Fale: 8, 13 i 18 piechurów, z ostatnią czołg. Kolejna fala też czeka na „Jesteśmy gotowi”.
+- Fale: 8, 13 i 18 piechurów, potem po 4 więcej; od trzeciej jeden czołg, co dwie fale kolejny. Naraz na polu jest
+  najwyżej 50 wrogów, reszta czeka za wzgórzem. Po fali sztab odzyskuje 25%, a z wraku zostaje 5 złomu. Kolejna fala też czeka na „Jesteśmy gotowi”.
 - Gracz trafia mocniej i leczy się sam po 5 sekundach spokoju. Po trafieniu budzi się w lazarecie po 6 sekundach.
 - Strzelcy wracają do zdrowia między falami, Zenek i Mietek po kilkunastu sekundach.
 - Mostu nie da się zburzyć, a drut i worki wróg rozbiera, gdy nie ma innej drogi.
-- Trudność: gdy gracz stoi bezczynnie, rozsądne umocnienia powinny zwykle wystarczyć, a bez nich bywa różnie.
+- Trudność: gdy gracz stoi bezczynnie, rozsądne umocnienia powinny zwykle wystarczyć na trzy fale,
+  a z dwoma barakami i naprawami na mniej więcej pięć. Bez umocnień bywa różnie.
   Sprawdza to `tools/bridge_sim.gd`, które rozgrywa całe bitwy bez obrazu.
 
-## Rozbudowa zaplecza (plan)
+## Rozbudowa zaplecza
 
 **Ustalone z autorem:** na początku skupiamy się na **nieskończonej obronie i budowaniu bazy**, a kontratak przyjdzie później.
 Referencje: `base_buildings.jpg`, `scrapyard.jpg` i `work_vehicles.jpg` w `docs/references/`.
 
 Pomysły autora, ustalona kolejność:
 
-1. **Oddziały i budynki:** Zenek i Mietek zostają brygadzistami, a budynki za złom dają im kolejnych ludzi.
+1. **Oddziały i budynki** (zrobione): Zenek i Mietek są brygadzistami, a budynki za złom dają im kolejnych ludzi.
 2. **Maszyny:** pojazdy do wydobycia i do przewozu złomu, dźwig ze szczypcami na złomowisku do ładowania ciężarówek
    i kontenerów.
+
+**Ustalone z autorem o oddziałach:**
+
+- Barak daje czterech ludzi, którzy **przyjeżdżają ciężarówką**.
+- Nowi dzielą się **po równo** między oddziały, a gracz może ich przenosić.
+- Od razu wszystkie cztery budynki: barak, magazyn, warsztat i kanciapa brygadzisty.
+
+**Na próbę (do oceny w grze):**
+
+- Koszt w złomie: barak 12, magazyn 8, warsztat 14, kanciapa 10. Najwyżej 3 baraki i 3 magazyny, po jednym z reszty.
+- Stos mieści 20 sztuk, każdy magazyn dodaje 20. Warsztat przyspiesza pracę o 35%.
+- Kanciapa: po odpartej fali brygadziści sami planują odbudowę zniszczonych worków i zasieków.
+- Budynku nie wolno postawić na drodze, tuż przed sztabem ani przy lazarecie. Ziemia pod nim się wyrównuje.
 
 ## Test wielkich bitew
 

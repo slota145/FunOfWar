@@ -41,9 +41,9 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 ## M3,5 – Wielkie zaplecze
 
 - [x] Złom z nieskończonego złomowiska zamiast drewna
-- [ ] Nieskończona obrona: fale bez końca i rozbudowa bazy (teraz najważniejsze, decyzja autora)
-- [ ] Oddziały pomocników: Zenek i Mietek jako brygadziści
-- [ ] Budynki, które dają kolejnych pomocników
+- [x] Nieskończona obrona: fale bez końca i rozbudowa bazy (teraz najważniejsze, decyzja autora)
+- [x] Oddziały pomocników: Zenek i Mietek jako brygadziści
+- [x] Budynki: barak, magazyn, warsztat, kanciapa brygadzisty
 - [ ] Pojazdy do wydobycia i przewozu złomu
 - [ ] Dźwig ze szczypcami, ciężarówki i kontenery
 

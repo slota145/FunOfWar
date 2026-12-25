@@ -1,0 +1,194 @@
+extends "res://tests/test_base.gd"
+## The growing base: buildings of scrap, the truck with new helpers, their squads, and what each building is good for.
+
+const DT := 1.0 / 30.0
+
+var _battle: Control
+var _yard: Node3D
+
+
+func run() -> void:
+	seed(8)
+	change_scene_to_file(game.BRIDGE)
+	await wait_frames(3)
+	_battle = current_scene
+	_battle.set_process(false)
+	_battle.controls.set_process(false)
+	_battle.field.set_process(false)
+	_battle.field.terrain.threaded = false
+	_yard = _battle.yard
+	_check_words()
+	_check_room_on_the_map()
+	var house: Node3D = await _check_building()
+	await _check_truck(house)
+	await _check_squads()
+	await _check_storehouse()
+	_check_workshop()
+	_check_hut()
+
+
+func _check_words() -> void:
+	var missing := []
+	for language: String in ["pl", "en"]:
+		game.set_language(language)
+		for kind: String in _yard.HOUSES:
+			for key: String in ["PLAN_", "HINT_", "RAISED_"]:
+				if tr(key + kind.to_upper()) == key + kind.to_upper():
+					missing.append(key + kind)
+		for i in _battle.NEWCOMER_NAMES:
+			if tr("HELPER_NEW_%d" % (i + 1)).begins_with("HELPER"):
+				missing.append(i)
+	check(missing.is_empty(), "every building and newcomer has its words %s" % str(missing))
+
+
+func _check_room_on_the_map() -> void:
+	for kind: String in _yard.HOUSES:
+		var spots: Array[Vector3] = []
+		for x in range(-26, 27, 2):
+			for z in range(9, 36, 2):
+				var at := Vector3(x, 0, z)
+				if _yard.fits(kind, at, 0.0) and spots.all(func(p: Vector3) -> bool: return p.distance_to(at) > 8.0):
+					spots.append(at)
+		check(spots.size() >= 6, "%s: enough places to choose from (%d)" % [kind, spots.size()])
+	check(not _yard.fits("barracks", Vector3(0, 0, 14), 0.0), "not on the road")
+	check(not _yard.fits("barracks", Vector3(-12, 0, 17.5), 0.0), "not right in front of the headquarters")
+	check(not _yard.fits("barracks", Vector3(10, 0, -20), 0.0), "not on the other bank")
+
+
+func _play(seconds: float, done := Callable()) -> float:
+	var t := 0.0
+	while t < seconds and not (done.is_valid() and done.call()):
+		_battle._process(DT)
+		_battle.field._process(DT)
+		t += DT
+		if roundi(t / DT) % 40 == 0:
+			await process_frame
+	return t
+
+
+func _place(kind: String, at: Vector3) -> void:
+	_battle._on_pressed("build")
+	_battle._on_pressed(kind)
+	var planner: Node3D = _battle.planner
+	planner.down(_battle._on_ground(at), 1.0)
+	planner.up()
+	check(planner.ghosts.size() == 1 and planner.ghosts[0].good, "%s: a tap leaves a ghost" % kind)
+	_battle._on_pressed("accept")
+	_battle._on_pressed("cancel")
+	_battle._on_pressed("cancel")
+
+
+func _check_building() -> Node3D:
+	_battle.soldier.position = _battle._on_ground(Vector3(4, 0, 30))
+	var at := Vector3(4.5, 0, 18)
+	_place("barracks", at)
+	check(_yard.plans.size() == 1 and _yard.plans[0].kind == "barracks", "accepted it is one plan")
+	var plan: RefCounted = _yard.plans[0]
+	var door: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, plan.yaw)
+	check(door.dot((_battle.soldier.position - at).normalized()) > 0.9, "the door faces the one who planned it")
+	await _play(200.0, func() -> bool: return plan.site.solid != null)
+	check(plan.site.solid != null, "the first hammer blow opens the site")
+	var ground := {}
+	for x: float in [-1.8, 0.0, 1.8]:
+		for z: float in [-2.9, 0.0, 2.9]:
+			var p: Vector3 = plan.at + Vector3(x, 0, z).rotated(Vector3.UP, plan.yaw)
+			ground[_battle.field.terrain.height_at(p.x, p.z)] = true
+	check(ground.size() == 1, "on level ground")
+	var t: float = await _play(500.0, func() -> bool: return not _yard.houses.is_empty())
+	check(_yard.houses.size() == 1 and _yard.plans.is_empty(), "two helpers put up the barracks by themselves (%.0f s more)" % t)
+	check(not _battle.field.solids.any(func(s: RefCounted) -> bool: return s.kind == "site"), "the site is gone")
+	var house: Node3D = _yard.houses[0]
+	check(house.door_count() == 1 and house.integrity() == 1.0, "and the house is whole")
+	return house
+
+
+func _check_truck(house: Node3D) -> void:
+	await _play(1.0)
+	check(_battle._lorry != null and _battle.helpers.size() == 2, "the truck is coming")
+	await _play(40.0, func() -> bool: return _battle._lorry == null)
+	check(_battle._lorry == null and _battle.helpers.size() == 6, "four people jump off and it leaves (%d)" % _battle.helpers.size())
+	check(not _battle.field.solids.any(func(s: RefCounted) -> bool: return s.kind == "vehicle" and s.at.distance_to(Vector3(-3.2, 0, 34)) < 6.0),
+		"nothing is left on the road")
+	var names := {}
+	for helper: RefCounted in _battle.helpers:
+		names[helper.name] = true
+	check(names.size() == 6 and _battle._fighters.size() == 6, "each has a name and can fight")
+	check(_battle.helpers[0].squad().size() == 2 and _battle.helpers[1].squad().size() == 2, "two for each foreman")
+	await _play(30.0)
+	var home := 0
+	for helper: RefCounted in _battle.helpers.slice(2):
+		home += 1 if helper.body.position.distance_to(house.position) < 9.0 else 0
+	check(home == 4, "they find their barracks (%d)" % home)
+
+
+func _check_squads() -> void:
+	_battle._on_pressed("order_0")
+	await _play(0.2)
+	var orders: Array = _battle.helpers.map(func(h: RefCounted) -> String: return h.order)
+	check(orders.count("gather") == 3 and orders.count("build") == 3, "a foreman passes his orders on %s" % str(orders))
+	_battle._on_pressed("to_0")
+	await _play(0.2)
+	check(_battle.helpers[0].squad().size() == 3 and _battle.helpers[1].squad().size() == 1, "one changes over")
+	_battle._refresh_hud()
+	check(_battle.get_node("%Helper").text.contains("+3") and _battle.get_node("%Helper").text.count("\n") == 1, "the player sees both squads")
+	var before: int = _yard.stock["scrap"] + _yard.stock["bags"]
+	await _play(60.0)
+	check(_yard.stock["scrap"] + _yard.stock["bags"] >= before + 6, "a whole squad gathers quickly (%d in a minute)"
+		% (_yard.stock["scrap"] + _yard.stock["bags"] - before))
+
+
+func _check_storehouse() -> void:
+	_yard.give("scrap", 100)
+	_yard.stock = {"scrap": 20, "bags": 20}
+	_yard._refresh()
+	check(_yard.is_full("scrap") and _yard.is_full("bags"), "the piles are full")
+	await _play(15.0)
+	check(_yard.stock["scrap"] == 20 and _battle.helpers[0].mood == "MOOD_FULL", "then nobody gathers any more (%s)" % _battle.helpers[0].mood)
+	_raise("storehouse", Vector3(17, 0, 18))
+	check(_yard.room() == 40, "a storehouse doubles the room")
+	await _play(30.0)
+	check(_yard.stock["scrap"] + _yard.stock["bags"] > 40, "and they go on")
+
+
+func _raise(kind: String, at: Vector3) -> void:
+	var plan: RefCounted = _yard.add_plan(kind, _battle._on_ground(at), 0.0)
+	plan.got = plan.data()["need"]
+	plan.strokes = plan.got * plan.data()["strokes"]
+	_yard._show(plan)
+
+
+func _check_workshop() -> void:
+	var time := func() -> float:
+		var man: Node3D = _battle.soldier
+		man.put_down()
+		man.remove_meta("pulls")
+		man.position = _battle._on_ground(_yard.junk_at + Vector3(0, 0, 2.2))
+		var t := 0.0
+		while not _yard.act(man, _yard.offer("rummage", null), DT) and t < 60.0:
+			t += DT
+		man.put_down()
+		return t
+	var before: float = time.call()
+	_raise("workshop", Vector3(-17, 0, 14))
+	var after: float = time.call()
+	check(after < before * 0.8, "with a workshop the work goes faster (%.1f s, was %.1f s)" % [after, before])
+	check(not _yard.may("workshop") and "workshop" in _closed(), "one workshop is enough")
+
+
+func _closed() -> Array:
+	_battle._refresh_hud()
+	return _battle.controls.closed
+
+
+func _check_hut() -> void:
+	var solid: RefCounted = _yard.works[0]["solid"]
+	_battle.field.break_up(solid)
+	_battle._beat_wave()
+	check(_yard.plans.is_empty(), "without the hut nobody plans repairs")
+	_raise("foreman_hut", Vector3(18, 0, 34))
+	_battle._beat_wave()
+	check(_yard.plans.size() == 1 and _yard.plans[0].kind == "sandbags" and _yard.plans[0].at.distance_to(solid.at) < 0.3,
+		"with it the broken wall is planned again")
+	_battle.hq = 50.0
+	_battle._beat_wave()
+	check(_battle.hq == 75.0, "a beaten wave gives time to patch the headquarters")

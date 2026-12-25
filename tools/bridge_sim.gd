@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays the defence of the bridge without a picture and without the player, to balance it.
-## Run: godot --headless --path . -s res://tools/bridge_sim.gd -- <seed> [forts] [seconds]
-## "forts": with a trench, walls of bags and wire built before the first wave.
+## Run: godot --headless --path . -s res://tools/bridge_sim.gd -- <seed> [forts] [base] [mend]
+## "forts": with a trench, walls of bags and wire built before the first wave. "base": with two barracks and their people.
+## "mend": broken bags and wire are whole again after every wave (as with a foreman's hut and time to work).
 
 const DT := 1.0 / 30.0
 
@@ -25,6 +26,11 @@ func _run() -> void:
 	battle.field.terrain.threaded = false
 	if args.has("forts"):
 		fortify(battle)
+	if args.has("base"):
+		for at: Vector3 in [Vector3(4, 0, 22), Vector3(19, 0, 18)]:
+			battle._welcome(at, battle.field.buildings[1])
+			for i in 3:
+				battle._welcome(at + Vector3(i + 1, 0, 0), battle.field.buildings[1])
 	# who is knocked out by what, and where
 	var falls := {}
 	var watch := func(man: Node3D, by: Node3D) -> void:
@@ -44,8 +50,11 @@ func _run() -> void:
 	var began := 0.0
 	var wave := 0
 	var most := 0
-	while battle.phase in ["quiet", "assault"] and t < 420.0:
+	while battle.phase in ["quiet", "assault"] and t < 900.0:
 		if battle.phase == "quiet" and t > began + 8.0:
+			if args.has("mend"):
+				battle.yard.mend()
+				_finish_plans(battle)
 			battle.start_wave()
 			began = t
 		var before := Time.get_ticks_usec()
@@ -63,7 +72,7 @@ func _run() -> void:
 		if roundi(t / DT) % 200 == 0:
 			await process_frame  # freed nodes go away
 	print("seed %s %s: %s in wave %d after %.0f s, headquarters %.0f, knocked %d; %.2f ms a frame, slowest %.0f, at most %d people" % [args[0],
-		"forts" if args.has("forts") else "bare", battle.phase, mini(battle.wave + 1, 3), t, battle.hq, battle.knocked,
+		" ".join(args.slice(1)) if args.size() > 1 else "bare", battle.phase, battle.wave + 1, t, battle.hq, battle.knocked,
 		(Time.get_ticks_msec() - clock) / (t / DT), slowest, most])
 	falls.sort()
 	for key: String in falls:
@@ -83,6 +92,11 @@ static func fortify(battle: Control) -> void:
 	yard.add_line("trench", Vector3(6, 0, 11.5), Vector3(11, 0, 10), -1.0)
 	yard.add_line("sandbags", Vector3(-9.6, 0, 7.0), Vector3(-6.8, 0, 7.0), 1.0)
 	yard.add_line("wire", Vector3(-3, 0, 3.6), Vector3(3, 0, 3.6), 1.0)
+	_finish_plans(battle)
+
+
+static func _finish_plans(battle: Control) -> void:
+	var yard: Node3D = battle.yard
 	for plan: RefCounted in yard.plans.duplicate():
 		if plan.kind == "trench":
 			for p: Vector3 in yard._trench_points(plan):

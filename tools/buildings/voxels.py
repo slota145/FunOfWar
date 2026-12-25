@@ -69,6 +69,16 @@ PALETTE = {
     "red": ("b23b2c", CLOTH, PLAIN),
     "dark": ("1f1812", WOOD, PLAIN),
     "water": ("3c5a63", CLOTH, PLAIN),
+    "olive_x": ("7f7a50", WOOD, ALONG_X),
+    "olive_y": ("7f7a50", WOOD, ALONG_Y),
+    "olive_z": ("7f7a50", WOOD, ALONG_Z),
+    "paint_x": ("667847", WOOD, ALONG_X),
+    "paint_z": ("667847", WOOD, ALONG_Z),
+    "sheet_x": ("66717a", METAL, ALONG_X),
+    "sheet_y": ("66717a", METAL, ALONG_Y),
+    "rust_x": ("7d5644", METAL, ALONG_X),
+    "rust_y": ("7d5644", METAL, ALONG_Y),
+    "green_x": ("748453", METAL, ALONG_X),
 }
 INDEX = {name: i + 1 for i, name in enumerate(PALETTE)}
 assert len(PALETTE) <= 62

@@ -28,7 +28,13 @@ const BUTTONS: Array[Array] = [
 	["wire", "PLAN_WIRE", Vector2(255, 110), 66.0, "choose"],
 	["trench", "PLAN_TRENCH", Vector2(405, 110), 66.0, "choose"],
 	["gun", "PLAN_GUN", Vector2(555, 110), 66.0, "choose"],
-	["remove", "TOUCH_REMOVE", Vector2(255, 250), 56.0, "choose"],
+	["barracks", "PLAN_BARRACKS", Vector2(405, 260), 66.0, "choose"],
+	["storehouse", "PLAN_STOREHOUSE", Vector2(555, 260), 66.0, "choose"],
+	["workshop", "PLAN_WORKSHOP", Vector2(705, 260), 66.0, "choose"],
+	["foreman_hut", "PLAN_FOREMAN_HUT", Vector2(855, 260), 66.0, "choose"],
+	["to_0", "TOUCH_TO_ZENEK", Vector2(405, 400), 52.0, "choose"],
+	["to_1", "TOUCH_TO_MIETEK", Vector2(530, 400), 52.0, "choose"],
+	["remove", "TOUCH_REMOVE", Vector2(255, 260), 56.0, "choose"],
 	["cancel", "TOUCH_BACK", Vector2(105, 270), 56.0, "choose draw"],
 	["accept", "TOUCH_ACCEPT", Vector2(105, 120), 74.0, "draw"],
 	["undo", "TOUCH_UNDO", Vector2(255, 78), 52.0, "draw"],
@@ -48,6 +54,9 @@ var mode := "play"
 var can_remove := false
 ## There is a gun that can be pushed somewhere else.
 var has_gun := false
+## People in the two squads, and buildings of which there are enough already.
+var squads := [0, 0]
+var closed: Array = []
 ## There are ghosts to accept or take back, and one of them has a front.
 var has_ghosts := false
 var can_turn := false
@@ -190,6 +199,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("trench")
 			KEY_4:
 				pressed.emit("gun")
+			KEY_5:
+				pressed.emit("barracks")
+			KEY_6:
+				pressed.emit("storehouse")
+			KEY_7:
+				pressed.emit("workshop")
+			KEY_8:
+				pressed.emit("foreman_hut")
+			KEY_N:
+				pressed.emit("to_0")
+			KEY_M:
+				pressed.emit("to_1")
 			KEY_X:
 				pressed.emit("remove")
 			KEY_R:
@@ -265,7 +286,13 @@ func _shown(button: String) -> bool:
 	for one in BUTTONS:
 		if one[0] == button and one[4] != "" and not mode in (one[4] as String).split(" "):
 			return false
+	if button in closed:
+		return false
 	match button:
+		"to_0":
+			return int(squads[1]) > 0
+		"to_1":
+			return int(squads[0]) > 0
 		"use":
 			return can_use
 		"remove":

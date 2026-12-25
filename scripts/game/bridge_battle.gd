@@ -1,13 +1,12 @@
 extends PlayScreen
-## The defence of the bridge. The enemy comes over it in three growing waves and goes for our headquarters.
+## The endless defence of the bridge. The enemy comes over it in ever greater waves and goes for our headquarters.
 ## Between the waves there is all the time in the world: the next one starts when the player says so.
 
-## Soldiers and tanks of each wave, and seconds in which they arrive.
-const WAVES: Array[Dictionary] = [
-	{"men": 8, "tanks": 0, "within": 5.0, "scout": "SCOUT_1"},
-	{"men": 13, "tanks": 0, "within": 12.0, "scout": "SCOUT_2"},
-	{"men": 18, "tanks": 1, "within": 18.0, "scout": "SCOUT_3"},
-]
+## Enemies who are on the field at once; the others wait behind the hills.
+const CROWD := 50
+## What a beaten wave gives back to the headquarters, and scrap left by a wrecked tank.
+const HQ_MENDED := 25.0
+const WRECK_SCRAP := 5
 const RIFLEMEN := 6
 const START := Vector3(-1, 0, 19)
 const HQ := Vector3(-9, 0, 25)
@@ -31,7 +30,7 @@ const HELPER_NAP := 14.0
 const HQ_STRENGTH := 100.0
 const LOOKS: Array[String] = ["soldier", "soldier", "engineer", "soldier", "machine_gunner", "officer"]
 
-## "quiet", "assault", "won" or "lost".
+## "quiet", "assault" or "lost".
 var phase := "quiet"
 ## Waves beaten so far.
 var wave := 0
@@ -46,9 +45,9 @@ var naps := 0
 var _hq_solid: Battlefield.Solid
 ## Heads of the helpers for the fight, in the order of [member helpers].
 var _fighters: Array[Trooper] = []
-var _ways: PathMap
 var _coming: Array[float] = []
 var _tanks_coming := 0
+var _next_tank := 0.0
 var _clock := 0.0
 var _nap := 0.0
 var _unhurt := 100.0
@@ -78,12 +77,8 @@ func _ready() -> void:
 		_unhurt = 0.0
 		camera.jolt(0.35))
 	field.struck.connect(_on_struck)
-	_ways = helpers[0].ways
 	for helper in helpers:
-		helper.body.damage = 34.0
-		field.people.append(helper.body)
-		helper.body.fell.connect(_on_ours_fell)
-		_fighters.append(Trooper.new(helper.body, _ways))
+		_joined(helper)
 	for i in RIFLEMEN:
 		squad.append(_recruit(_on_ground(HQ + Vector3(3.5 + i % 3, 0, -4.0 - i / 3))))
 	for i in 2:
@@ -149,7 +144,32 @@ func _kind(x: float, z: float) -> int:
 	return Terrain.ROAD if absf(x - _road(z)) < 1.7 + _noise.get_noise_2d(x * 5.0, z * 5.0) * 0.5 else Terrain.GRASS
 
 
+## Buildings must not close the road, hide the headquarters from view or stand among the wounded.
+func _keep_clear(at: Vector3) -> bool:
+	return at.z < 9.0 or absf(at.x - _road(at.z)) < 2.8 or _flat_far(at, HQ) < 7.0 or _flat_far(at, BED) < 4.0
+
+
+func _lorry_way() -> PackedVector3Array:
+	return PackedVector3Array([Vector3(_road(38.0), 0, field.terrain.reach() - 1.0), Vector3(_road(32.0), 0, 30.5)])
+
+
+func _joined(helper: Helper) -> void:
+	helper.body.damage = 34.0
+	field.people.append(helper.body)
+	helper.body.fell.connect(_on_ours_fell)
+	_fighters.append(Trooper.new(helper.body, _ways))
+	_built_seen = -1
+
+
+func _tell(key: String) -> void:
+	_say(key, 6.0)
+
+
 func _fill_yard() -> void:
+	yard.keep_clear = _keep_clear
+	for solid in field.solids:
+		if solid.strength > 0.0:
+			yard.works.append({"kind": "sandbags", "at": solid.at, "yaw": solid.yaw, "long": solid.half.x * 2.0, "solid": solid})
 	yard.give("scrap", 8)
 	yard.give("bags", 12)
 
@@ -323,7 +343,9 @@ func _step_helper(helper: Helper, delta: float) -> void:
 	var head := _fighters[helpers.find(helper)]
 	var post := head.post
 	if helper.order == "follow":
-		var beside := soldier.position + Vector3(1.3 if helper == helpers[0] else -1.3, 0, 0.8)
+		var number := helpers.find(helper)
+		@warning_ignore("integer_division")
+		var beside := soldier.position + Vector3(1.3 if number % 2 == 0 else -1.3, 0, 0.8 + number / 2 * 0.9)
 		head.post = beside if _flat_far(beside, man.position) > 2.5 else man.position
 	head.step(delta)
 	head.post = post
@@ -395,19 +417,27 @@ func _on_pressed(what: String) -> void:
 	super(what)
 
 
+## What comes in a wave (the first one is 0): {"men", "tanks", "within": seconds in which they arrive}.
+static func wave_data(number: int) -> Dictionary:
+	var men := 8 + 5 * mini(number, 2) + 4 * maxi(0, number - 2)
+	@warning_ignore("integer_division")
+	return {"men": men, "tanks": number / 2 if number >= 2 else 0, "within": minf(5.0 + 6.5 * number, 45.0)}
+
+
 func start_wave() -> void:
 	if phase != "quiet":
 		return
 	_set_mode("play")
 	phase = "assault"
 	_give_posts()
-	var data := WAVES[wave]
+	var data := wave_data(wave)
 	_clock = 0.0
 	_coming.clear()
 	for i in int(data["men"]):
 		# they come in groups of four
 		_coming.append(float(data["within"]) * (i / 4) / maxf(1.0, ceilf(int(data["men"]) / 4.0) - 1.0) + (i % 4) * 0.7)
 	_tanks_coming = data["tanks"]
+	_next_tank = 10.0
 	Sounds.flat(field, "whistle", -4.0)
 	_say("WAVE_COMES", 5.0)
 
@@ -506,6 +536,21 @@ func _clear_way(one: Tank) -> void:
 	for solid: Battlefield.Solid in field.solids.duplicate():
 		if solid.strength > 0.0 and solid.at.distance_to(one.position - one.basis.z * 2.8) < 2.6:
 			field.break_up(solid)
+	for other: Tank in enemy_tanks.duplicate():
+		if other != one and other.wrecked and _flat_far(other.position, one.position) < 8.0:
+			_salvage(other)
+
+
+## A wreck falls apart into scrap for whoever wants to fetch it.
+func _salvage(wreck: Tank) -> void:
+	field.effects.burst("smoke", wreck.position + Vector3.UP, Vector3.UP, Color(0.45, 0.42, 0.38, 0.8))
+	Sounds.at(field, "wall_collapse", wreck.position, -6.0)
+	for i in WRECK_SCRAP:
+		yard.drop("scrap", wreck.position + Vector3(1.1, 0, 0).rotated(Vector3.UP, TAU * i / WRECK_SCRAP), i * 1.3)
+	enemy_tanks.erase(wreck)
+	_tank_minds.erase(wreck)
+	field.solids.erase(wreck.solid)
+	wreck.queue_free()
 
 
 func _on_enemy_fell(man: PlayerSoldier, by: PlayerSoldier) -> void:
@@ -557,11 +602,12 @@ func _tick(delta: float) -> void:
 
 func _run_assault(delta: float) -> void:
 	_clock += delta
-	while not _coming.is_empty() and _coming[0] <= _clock:
+	while not _coming.is_empty() and _coming[0] <= _clock and enemies.size() < CROWD:
 		_coming.pop_front()
 		_arrive()
-	if _tanks_coming > 0 and _clock > 10.0:
+	if _tanks_coming > 0 and _clock > _next_tank:
 		_tanks_coming -= 1
+		_next_tank = _clock + 16.0
 		_arrive_tank()
 	for head: Trooper in enemies.duplicate():
 		if head.gave_up:
@@ -619,11 +665,11 @@ func _beat_wave() -> void:
 		if not helper.body.down:
 			helper.body.health = 100.0
 	_built_seen = -1
-	if wave >= WAVES.size():
-		_finish("won")
-		return
+	hq = minf(HQ_STRENGTH, hq + HQ_MENDED)
+	for one: Tank in enemy_tanks.duplicate():
+		_salvage(one)
 	phase = "quiet"
-	_say("WAVE_BEATEN", 8.0)
+	_say("WAVE_MENDED" if yard.count_of("foreman_hut") > 0 and yard.mend() > 0 else "WAVE_BEATEN", 8.0)
 
 
 func _lose() -> void:
@@ -632,7 +678,7 @@ func _lose() -> void:
 	Sounds.at(field, "explosion_big", _hq_solid.at)
 	var tent := _hq_solid.node
 	tent.create_tween().tween_property(tent, "scale:y", 0.12, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	_finish("lost")
+	_finish()
 
 
 ## A third of the people in each frame.
@@ -658,7 +704,7 @@ func _add_hud() -> void:
 	_top.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_top.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top.custom_minimum_size = Vector2(400, 0)
+	_top.custom_minimum_size = Vector2(450, 0)
 	_content.add_child(_top)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -668,6 +714,8 @@ func _add_hud() -> void:
 	_top.add_child(_title)
 	for row: Array in [[_hq_bar, "BAR_HQ", Color("d0a63e")], [_health_bar, "BAR_YOU", Color("7f9a45")]]:
 		var line := HBoxContainer.new()
+		line.custom_minimum_size = Vector2(350, 0)
+		line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var words := Label.new()
 		words.text = row[1]
@@ -713,16 +761,17 @@ func _show_state() -> void:
 	if soldier.down:
 		words = tr("HOSPITAL_WAIT") % ceili(_nap)
 	elif phase == "assault":
-		words = tr("WAVE_NOW") % [wave + 1, WAVES.size(), enemies_left()]
+		words = tr("WAVE_NOW") % [wave + 1, enemies_left()]
 	elif phase == "quiet":
-		words = tr(WAVES[wave]["scout"])
+		var next := wave_data(wave)
+		words = tr("SCOUT") % [wave + 1, next["men"]] + (tr("SCOUT_TANKS") % next["tanks"] if int(next["tanks"]) > 0 else "")
 	if _news_left > 0.0 and not soldier.down:
 		words = tr(_news) + "\n" + words
 	_title.text = words
 
 
-func _finish(how: String) -> void:
-	phase = how
+func _finish() -> void:
+	phase = "lost"
 	_set_mode("play")
 	controls.release()
 	controls.hide()
@@ -738,13 +787,13 @@ func _finish(how: String) -> void:
 	panel.add_child(rows)
 	var head := Label.new()
 	head.theme_type_variation = &"HeaderLabel"
-	head.text = "END_WON" if how == "won" else "END_LOST"
+	head.text = "END_LOST"
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(head)
 	var words := Label.new()
 	words.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.text = tr("END_SCORE") % [knocked, knocked_by_player, gun.shots, naps]
+	words.text = tr("END_SCORE") % [wave, knocked, knocked_by_player, gun.shots, naps]
 	rows.add_child(words)
 	for button: Array in [["END_AGAIN", scene_file_path], ["PAUSE_MENU", Game.MAIN_MENU]]:
 		var one := Button.new()
@@ -757,7 +806,7 @@ func _finish(how: String) -> void:
 
 
 func go_back() -> void:
-	if phase in ["won", "lost"]:
+	if phase == "lost":
 		_leave_for(Game.MAIN_MENU)
 	else:
 		super()

@@ -8,6 +8,8 @@ const APART := 0.75
 
 ## Key of his name.
 var name := ""
+## His foreman, whose orders he follows, or null: then he is one himself.
+var boss: Helper
 ## Everybody who works here, himself included.
 var mates: Array[Helper] = []
 var body: PlayerSoldier
@@ -50,14 +52,40 @@ func _init(called: String, man: PlayerSoldier, at: Yard, map: PathMap, boss: Nod
 
 func next_order() -> void:
 	order = ORDERS[(ORDERS.find(order) + 1) % ORDERS.size()]
+	_start_afresh()
+
+
+func _start_afresh() -> void:
 	job = {}
 	_fetching = null
 	_way.clear()
 	_rest = 0.0
 
 
+## The people of this foreman, without himself.
+func squad() -> Array[Helper]:
+	var out: Array[Helper] = []
+	out.assign(mates.filter(func(m: Helper) -> bool: return m.boss == self))
+	return out
+
+
+## Joins the squad of another foreman.
+func join(foreman: Helper) -> void:
+	boss = foreman
+	_label.modulate = foreman.color()
+	_label.font_size = 32
+
+
+## The names of a squad share a colour.
+func color() -> Color:
+	return Color("ffd98a") if mates.find(self) == 0 else Color("a9d8ff")
+
+
 func step(delta: float) -> void:
 	_t += delta
+	if boss and order != boss.order:
+		order = boss.order
+		_start_afresh()
 	_keep_apart(delta)
 	_rest -= delta
 	if not job.is_empty() and not yard.valid(job, body.cargo):
@@ -110,9 +138,14 @@ func _choose() -> Dictionary:
 				if plan.data()["item"] == cargo and plan.lacks() > _coming(plan) and _may(yard.offer("deliver", plan)):
 					_fetching = plan
 					return yard.offer("deliver", plan)
-		return yard.offer("store", cargo)
+		if not yard.is_full(cargo):
+			return yard.offer("store", cargo)
+		var here := yard.offer("drop", null)  # no room in the pile
+		here["at"] = body.position
+		return here
 	if order == "gather":
-		return _source("scrap" if _soon("scrap") <= _soon("bags") else "bags")
+		var kind := "scrap" if _soon("scrap") <= _soon("bags") else "bags"
+		return _source(kind) if _soon(kind) < yard.room() else {}
 	# plans in the order in which the player placed them; where a mate works already, only if nothing else is left
 	for together: bool in [false, true]:
 		for plan in yard.plans:
@@ -203,9 +236,18 @@ func _at_job() -> bool:
 ## Where to stand for the job.
 func _spot() -> Vector3:
 	var at: Vector3 = job["at"]
+	# people spread around large things
+	var number := mates.find(self)
+	if job["do"] in ["fill", "rummage"] and number >= 2:
+		return at + Vector3(0.9, 0, 0).rotated(Vector3.UP, number * 2.4)
 	if job["do"] in ["build", "deliver"]:
 		var plan: Yard.Plan = job["target"]
 		var side := signf(plan.to_own(body.position).z)
+		if plan.site:
+			var along := fposmod(number * 0.38 + 0.2, 1.0) * 2.0 - 1.0
+			if number % 3 == 0:
+				return at + Vector3(along * plan.half.x, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.7)).rotated(Vector3.UP, plan.yaw)
+			return at + Vector3((1.0 if number % 3 == 1 else -1.0) * (plan.half.x + 0.7), 0, along * plan.half.z).rotated(Vector3.UP, plan.yaw)
 		return at + Vector3(0, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.6)).rotated(Vector3.UP, plan.yaw)
 	return at
 
@@ -243,7 +285,7 @@ func _walk(delta: float, to: Vector3) -> bool:
 func _wait(delta: float) -> void:
 	var to := leader.position if order == "follow" else home
 	var far := Vector2(to.x - body.position.x, to.z - body.position.z).length()
-	mood = "MOOD_FOLLOW" if order == "follow" else "MOOD_IDLE"
+	mood = "MOOD_FOLLOW" if order == "follow" else ("MOOD_FULL" if order == "gather" else "MOOD_IDLE")
 	if mood == "MOOD_IDLE" and mates.any(func(m: Helper) -> bool: return m != self and not m.job.is_empty()):
 		mood = "MOOD_SUPERVISE"
 	if far > (3.0 if order == "follow" else 2.5) or not _way.is_empty() and far > 2.0:

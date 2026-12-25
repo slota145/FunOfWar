@@ -129,7 +129,7 @@ func _check_gun() -> void:
 func _check_waves() -> void:
 	_battle.knocked = 0
 	_battle.hq = 100000.0  # this check is about the waves, not about the balance
-	for wave in 3:
+	for wave in 4:
 		_battle._on_pressed("ready")
 		_play(DT)
 		check(_battle.phase == "assault" and not _battle._ready_button.visible, "wave %d starts on demand" % (wave + 1))
@@ -147,8 +147,11 @@ func _check_waves() -> void:
 					if not tank.wrecked:
 						tank.hurt(50.0)
 		check(met > 4 and _battle.wave == wave + 1, "wave %d came and was beaten (%d at once)" % [wave + 1, met])
-	check(_battle.phase == "won" and _battle.enemy_tanks.size() == 1, "after three waves and a tank the bridge is ours")
-	check(_battle.knocked == 40, "every enemy is counted (%d)" % _battle.knocked)
+	check(_battle.phase == "quiet" and _battle.enemy_tanks.is_empty(), "after the last tank there is always another wave")
+	check(_battle.yard.loose.size() == 2 * _battle.WRECK_SCRAP, "wrecks are left as scrap (%d)" % _battle.yard.loose.size())
+	check(_battle.knocked == 8 + 13 + 18 + 1 + 22 + 1, "every enemy is counted (%d)" % _battle.knocked)
+	var before: Dictionary = _battle.wave_data(40)
+	check(before["men"] > 100 and before["tanks"] > 10 and before["within"] <= 45.0, "and they grow without end")
 	check(_battle.field.people.all(func(m: Node3D) -> bool: return m.side > 0), "nobody is left behind")
 
 

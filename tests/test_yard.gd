@@ -44,7 +44,7 @@ func _check_words() -> void:
 	var missing := []
 	for key: String in ["USE_DELIVER", "USE_STORE", "USE_DROP", "USE_PICK", "USE_BUILD", "USE_RUMMAGE", "USE_FILL", "USE_TAKE",
 			"ORDER_BUILD", "ORDER_GATHER", "ORDER_FOLLOW", "HELPER_ZENEK", "HELPER_MIETEK", "MOOD_SUPERVISE", "MOOD_IDLE", "MOOD_FOLLOW", "MOOD_DELIVER", "MOOD_BUILD",
-			"MOOD_STORE", "MOOD_TAKE", "MOOD_PICK", "MOOD_RUMMAGE", "MOOD_FILL", "MOOD_DROP"]:
+			"MOOD_STORE", "MOOD_TAKE", "MOOD_PICK", "MOOD_RUMMAGE", "MOOD_FILL", "MOOD_DROP", "MOOD_FULL"]:
 		if tr(key) == key:
 			missing.append(key)
 	check(missing.is_empty(), "every job and mood has its words %s" % str(missing))
