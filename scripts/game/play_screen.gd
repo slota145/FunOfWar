@@ -1,7 +1,7 @@
 class_name PlayScreen
 extends Screen
 ## What all playable places have in common: the player's soldier, tanks to drive, the camera, the controls,
-## building with two foremen and their squads, and the pause. The places themselves say what is there (see "for the place").
+## building with foremen and their squads, and the pause. The places themselves say what is there (see "for the place").
 
 ## How long the aim stays after the finger is gone.
 const AIM_KEPT := 2.0
@@ -15,6 +15,7 @@ var field := Battlefield.new()
 var soldier: PlayerSoldier
 var camera: PlayerCamera
 var controls := BattleControls.new()
+var hud := BattleHud.new()
 var tanks: Array[Tank] = []
 ## The tank the player sits in, or null.
 var tank: Tank
@@ -24,7 +25,7 @@ var machine: Machine
 var guns: Array[FieldGun] = []
 var manned: FieldGun
 var yard: Yard
-## The first two are the foremen.
+## Everybody who works for the player; those without a boss are foremen.
 var helpers: Array[Helper] = []
 var _near: Tank
 var _near_machine: Machine
@@ -93,13 +94,19 @@ func _ready() -> void:
 		field.add_child(man)
 		man.position = _on_ground(one[2])
 		helpers.append(Helper.new(one[0], man, yard, _ways, soldier))
+		helpers[-1].face = one[1]
 	for helper in helpers:
 		helper.mates = helpers
+		helper._label.modulate = helper.color()
 	camera = PlayerCamera.new(field)
 	add_child(camera)
 	camera.current = true
 	add_child(controls)
 	move_child(controls, _content.get_index())
+	add_child(hud)
+	move_child(hud, controls.get_index() + 1)
+	controls.hud = hud
+	hud.pressed.connect(_on_pressed)
 	controls.pressed.connect(_on_pressed)
 	controls.drawn.connect(_on_drawn)
 	%Resume.pressed.connect(_set_paused.bind(false))
@@ -208,6 +215,7 @@ func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	delta = minf(delta, 0.05)
+	field.now += delta
 	_take_aim(delta)
 	if manned and (soldier.down or manned.crew[0] != soldier):
 		_leave_gun()
@@ -368,6 +376,9 @@ func _drive(delta: float) -> void:
 
 
 func _on_pressed(what: String) -> void:
+	if ":" in what:
+		_on_squad_pressed(what.split(":"))
+		return
 	match what:
 		"use":
 			if tank or machine:
@@ -408,7 +419,7 @@ func _on_pressed(what: String) -> void:
 			else:
 				_set_mode("choose" if controls.mode == "draw" else "play")
 		"gun":
-			if controls.mode != "play" and controls.has_gun:
+			if controls.mode != "play" and guns.any(func(g: FieldGun) -> bool: return g.has_crew()):
 				_set_mode("draw", what)
 		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut":
 			if controls.mode != "play" and yard.may(what):
@@ -431,11 +442,13 @@ func _on_pressed(what: String) -> void:
 			if old and controls.mode == "choose":
 				yard.remove_line(old)
 		"to_0", "to_1":
-			_send_to(helpers[int(what.right(1))])
+			_send_to(foremen()[int(what.right(1))])
 		"order_0", "order_1":
-			var helper := helpers[int(what.right(1))]
+			var helper := foremen()[int(what.right(1))]
 			helper.next_order()
 			Sounds.at(field, "voice_yes", helper.body.position, -4.0)
+		"squads":  # with a key: the next card, and after the last one none
+			hud.press("squad:%d" % (hud.card + 1) if hud.card + 1 < foremen().size() else "close")
 		"tool", "rifle", "shovel":
 			if is_free():
 				var next := what
@@ -483,10 +496,31 @@ func _bring_people(delta: float) -> void:
 		_awaited.erase(house))
 
 
-## A new man jumps down, joins the smaller squad and walks to his barracks.
+func foremen() -> Array[Helper]:
+	var out: Array[Helper] = []
+	out.assign(helpers.filter(func(h: Helper) -> bool: return h.boss == null))
+	return out
+
+
+## "give", squad or "all", order; or "move", number of a helper, squad.
+func _on_squad_pressed(words: PackedStringArray) -> void:
+	var all := foremen()
+	if words[0] == "give":
+		var called := all if words[1] == "all" else all.slice(int(words[1]), int(words[1]) + 1)
+		for foreman in called:
+			foreman.give_order(words[2])
+		Sounds.at(field, "voice_yes", called[0].body.position, -4.0)
+	elif words[0] == "move":
+		var man := helpers[int(words[1])]
+		man.join(all[int(words[2])])
+		Sounds.at(field, "voice_yes", man.body.position, -4.0)
+
+
+## A new man jumps down, joins the smallest squad and walks to his barracks.
 func _welcome(at: Vector3, house: VoxelBuilding) -> void:
-	var number := helpers.size() - 2
-	var man := PlayerSoldier.new(field, NEWCOMER_LOOKS[number % NEWCOMER_LOOKS.size()])
+	var number := helpers.size() - foremen().size()
+	var look := NEWCOMER_LOOKS[number % NEWCOMER_LOOKS.size()]
+	var man := PlayerSoldier.new(field, look)
 	field.add_child(man)
 	man.position = _on_ground(at)
 	var rig := man.rig
@@ -494,17 +528,25 @@ func _welcome(at: Vector3, house: VoxelBuilding) -> void:
 	rig.create_tween().tween_property(rig, "position:y", 0.0, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	var one := Helper.new("HELPER_NEW_%d" % (number % NEWCOMER_NAMES + 1), man, yard, _ways, soldier)
 	one.home = _on_ground(house.to_global(Vector3(1.1 * (number % NEWCOMERS) - 1.6, 0, -4.6)))
+	one.face = look
 	one.mates = helpers
+	var smallest := foremen()[0]
+	for foreman in foremen():
+		if foreman.squad().size() < smallest.squad().size():
+			smallest = foreman
 	helpers.append(one)
-	one.join(helpers[0] if helpers[0].squad().size() <= helpers[1].squad().size() else helpers[1])
+	one.join(smallest)
 	one.order = one.boss.order
 	Sounds.at(field, "steps_grass", man.position, -8.0)
 	_joined(one)
 
 
-## The one of the other squad who came last changes over.
+## The one of the largest other squad who came last changes over.
 func _send_to(foreman: Helper) -> void:
-	var others := helpers[1 if foreman == helpers[0] else 0].squad()
+	var others: Array[Helper] = []
+	for one in foremen():
+		if one != foreman and one.squad().size() > others.size():
+			others = one.squad()
 	if others.is_empty():
 		return
 	others[-1].join(foreman)
@@ -556,6 +598,8 @@ func _gun_ordered(_ok: bool) -> void:
 func _set_mode(mode: String, kind := "") -> void:
 	controls.mode = mode
 	_kind_drawn = kind
+	if mode != "play":
+		hud.close_card()
 	if mode == "draw":
 		planner.planner_at = soldier.position
 		planner.open(kind)
@@ -703,16 +747,11 @@ func _refresh_hud() -> void:
 	controls.use_text = "TOUCH_LEAVE" if tank or machine else "TOUCH_LEAVE_GUN" if manned else "TOUCH_MAN_GUN" if _near_gun else str(_offer.get("text", "TOUCH_ENTER"))
 	controls.has_ghosts = not planner.ghosts.is_empty()
 	controls.can_turn = planner.chosen != null and planner.chosen.kind == "trench"
-	controls.can_remove = controls.mode == "choose" and _plan_near() != null
 	controls.has_tools = is_free()
-	controls.on_offer = yard.on_offer()
 	var crane := machine as Crane
 	var grabs := crane != null and yard.big.is_in_place(crane)
 	controls.has_trigger = machine == null or grabs
 	controls.fire_text = "TOUCH_FIRE" if not grabs else "TOUCH_LET_GO" if crane.held > 0 else "TOUCH_GRAB"
-	controls.squads = [helpers[0].squad().size(), helpers[1].squad().size()]
-	controls.closed = Yard.HOUSES.filter(func(kind: String) -> bool: return not yard.may(kind))
-	controls.has_gun = guns.any(func(g: FieldGun) -> bool: return g.has_crew())
 	controls.tool_text = "TOUCH_RIFLE" if soldier.tool == "shovel" else "TOUCH_SHOVEL"
 	controls.ready_share = tank.ready_share() if tank else (manned.ready_share() if manned else soldier.ready_share())
 	controls.gun_sight = Vector2.INF
@@ -738,14 +777,10 @@ func _refresh_hud() -> void:
 	_show_line_of_fire()
 	_prompt.visible = (_near != null or _near_machine != null or _near_gun != null or not _offer.is_empty()) and not controls.touch and controls.mode == "play"
 	_prompt.text = tr("PROMPT_HOLD" if _offer.get("hold", false) else "PROMPT_USE") % tr(controls.use_text)
-	_hint.visible = not controls.touch or controls.mode == "draw" and (not controls.has_ghosts or _kind_drawn in Yard.HOUSES)
+	_hint.visible = not controls.touch and controls.mode != "choose" or controls.mode == "draw" and (not controls.has_ghosts or _kind_drawn in Yard.HOUSES)
 	var hint := "HINT_CRANE" if grabs else "HINT_CRANE_GO" if crane else "HINT_MACHINE" if machine else "HINT_TANK" if tank else "HINT_GUN" if manned else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
 	if controls.mode != "play":
-		hint = "HINT_CHOOSE" if controls.mode == "choose" else ("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn == "gun" else "HINT_DRAW")
-		if hint == "HINT_CHOOSE" and controls.has_gun:
-			hint = "HINT_CHOOSE_GUN"
-		if controls.mode == "choose" and not controls.on_offer.is_empty():
-			hint = tr(hint) + "\n" + tr("HINT_MACHINES")
+		hint = "HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn == "gun" else "HINT_DRAW"
 	if controls.mode == "draw" and _kind_drawn in Yard.HOUSES:  # what it is good for
 		var data: Dictionary = Yard.PLANS[_kind_drawn]
 		hint = "%s (%s: %d)" % [tr("HINT_" + _kind_drawn.to_upper()), tr(Yard.NAMES[data["item"]]), data["need"]]
@@ -753,13 +788,50 @@ func _refresh_hud() -> void:
 			hint = tr("HINT_BAD_HOUSE")
 		if not controls.touch:
 			hint += "\n" + tr("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_HOUSE")
-	_hint.text = tr(hint) + ("\n" + tr("HINT_REMOVE") if controls.can_remove else "")
-	var words := PackedStringArray()
-	for helper: Helper in helpers.slice(0, 2):
-		var squad := helper.squad().size()
-		words.append("%s%s (%s): %s" % [tr(helper.name), " +%d" % squad if squad > 0 else "", tr("ORDER_" + helper.order.to_upper()), tr(helper.mood)])
-	%Helper.text = "\n".join(words)
+	_hint.text = tr(hint)
+	_refresh_panels()
 	_frames.text = tr("FRAMES") % Engine.get_frames_per_second()
+
+
+## The panels: squads, piles, and what can be built.
+func _refresh_panels() -> void:
+	hud.insets = controls.insets
+	hud.mode = controls.mode
+	hud.keys = not controls.touch
+	hud.stock = yard.stock.duplicate()
+	hud.room = yard.room()
+	hud.can_remove = controls.mode == "choose" and _plan_near() != null
+	hud.squads.clear()
+	for foreman in foremen():
+		var people: Array[Dictionary] = []
+		var squad: Array[Helper] = [foreman]
+		squad.append_array(foreman.squad())
+		for one in squad:
+			people.append({"name": one.name, "face": one.face, "mood": "MOOD_HOSPITAL" if one.body.down else one.mood, "number": helpers.find(one)})
+		hud.squads.append({"name": foreman.name, "face": foreman.face, "order": foreman.order, "count": squad.size(), "people": people})
+	hud.closed = _closed_kinds() if controls.mode == "choose" else {}
+	hud.refresh()
+
+
+## What cannot be built now, and why.
+func _closed_kinds() -> Dictionary:
+	var out := {}
+	for kind in Yard.HOUSES:
+		if not yard.may(kind):
+			out[kind] = "CLOSED_ENOUGH"
+	if not guns.any(func(g: FieldGun) -> bool: return g.has_crew()):
+		out["gun"] = "CLOSED_GUN"
+	for kind in Yard.MACHINES:
+		if not kind in yard.on_offer():
+			if yard.big == null:
+				out[kind] = "CLOSED_HERE"
+			elif yard.count_of("workshop") == 0:
+				out[kind] = "CLOSED_WORKSHOP"
+			elif kind == "crane" and not yard.big.has("work_truck"):
+				out[kind] = "CLOSED_TRUCK"
+			else:
+				out[kind] = "CLOSED_ENOUGH"
+	return out
 
 
 ## From above one sees where the bullet goes: the line ends at the first thing in its way.
@@ -787,6 +859,9 @@ func _show_line_of_fire() -> void:
 # --- the pause ---
 
 func go_back() -> void:
+	if hud.card >= 0 and not get_tree().paused:
+		hud.close_card()
+		return
 	if controls.mode != "play" and not get_tree().paused:
 		_on_pressed("cancel")
 		return
@@ -800,6 +875,7 @@ func _set_paused(on: bool) -> void:
 	get_tree().paused = on
 	_pause.visible = on
 	controls.visible = not on
+	hud.visible = not on
 	if on:
 		%Resume.grab_focus()
 

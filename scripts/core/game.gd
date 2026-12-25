@@ -30,6 +30,8 @@ var settings := ConfigFile.new()
 func _ready() -> void:
 	if Updater.pack_loaded:
 		reload_translations()
+		# the engine has taken the theme of the installed build
+		get_tree().root.theme = ResourceLoader.load("res://ui/theme.tres", "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as Theme
 	load_settings()
 	get_tree().node_added.connect(_on_node_added)
 

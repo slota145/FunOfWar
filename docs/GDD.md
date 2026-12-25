@@ -44,6 +44,21 @@ kucharz, czołgista, magazynier) i własną broń. Odznaki z referencji pomijamy
   doklejają się do istniejących i zaplanowanych.
 - Budowanie: gracz zatwierdza plan w terenie, pomocnicy przynoszą materiały i budują, a gracz może im pomóc.
 
+## Interfejs
+
+Wybór autora: **malowane blaszki z nitami** (referencje `ui_*.jpg` w `docs/references/`), ikony zamiast słów, każda grupa
+przycisków ma swój kolor. Środek ekranu zostaje pusty.
+
+- **Po lewej oddziały** (życzenie autora: miejsce na więcej niż dwa): portret brygadzisty, kolor, liczba ludzi, rozkaz.
+  Mieści się sześć, przy większej liczbie pasek ma strony. Dotknięcie otwiera kartę: rozkazy, ludzie i to, co robią,
+  przenoszenie wybranego do innego oddziału. „Wszyscy” to jeden rozkaz dla całej ekipy.
+- **U góry stan bitwy:** numer fali, sztab, zdrowie, liczba wrogów, przycisk „Jesteśmy gotowi!” i komunikaty.
+- **Po prawej stosy:** złom i worki. Pełny stos świeci na złoto.
+- **„Buduj”:** panel z zakładkami (umocnienia, budynki, pojazdy) i kartami z obrazkiem oraz kosztem. Czerwony koszt nie
+  blokuje planowania, bo materiał można donieść. Szara karta mówi, czego brakuje.
+- Portrety i obrazki budynków powstają z modeli z gry, ikony pochodzą z arkusza autora.
+- Skąd biorą się kolejni brygadziści: do ustalenia.
+
 ## Pomocnicy
 
 Coraz więcej ludzi do logistyki, produkcji i walki u boku gracza. Mają imiona, ksywki, cechy i awanse

@@ -11,40 +11,24 @@ signal drawn(phase: String, place: Vector2)
 const STICK_SIZE := 90.0
 const LOOK_BY_MOUSE := 0.0028
 const LOOK_BY_TOUCH := 0.006
-const CREAM := Color("f7f0d6")
-const GREEN := Color(0.30, 0.33, 0.20, 0.72)
-const GOLD := Color("ffd15a")
-## Name, text, place from the bottom right corner (a negative x: from the left, a negative y: from the top), radius,
-## and the mode in which it is there ("" = always).
+## Name, icon, place from the bottom right corner (a negative x: from the left, a negative y: from the top), radius,
+## the mode in which it is there ("" = always), and the colour of the button.
 const BUTTONS: Array[Array] = [
-	["fire", "TOUCH_FIRE", Vector2(105, 120), 74.0, "play"],
-	["fire_left", "TOUCH_FIRE", Vector2(-115, 345), 62.0, "play"],
-	["tool", "TOUCH_SHOVEL", Vector2(255, 78), 52.0, "play"],
-	["use", "TOUCH_ENTER", Vector2(90, 270), 56.0, "play"],
-	["build", "TOUCH_BUILD", Vector2(375, 72), 48.0, "play"],
-	["order_0", "HELPER_ZENEK", Vector2(485, 72), 48.0, "play"],
-	["order_1", "HELPER_MIETEK", Vector2(595, 72), 48.0, "play"],
-	["sandbags", "PLAN_SANDBAGS", Vector2(105, 110), 66.0, "choose"],
-	["wire", "PLAN_WIRE", Vector2(255, 110), 66.0, "choose"],
-	["trench", "PLAN_TRENCH", Vector2(405, 110), 66.0, "choose"],
-	["gun", "PLAN_GUN", Vector2(555, 110), 66.0, "choose"],
-	["barracks", "PLAN_BARRACKS", Vector2(405, 260), 66.0, "choose"],
-	["storehouse", "PLAN_STOREHOUSE", Vector2(555, 260), 66.0, "choose"],
-	["workshop", "PLAN_WORKSHOP", Vector2(705, 260), 66.0, "choose"],
-	["foreman_hut", "PLAN_FOREMAN_HUT", Vector2(855, 260), 66.0, "choose"],
-	["to_0", "TOUCH_TO_ZENEK", Vector2(405, 400), 52.0, "choose"],
-	["to_1", "TOUCH_TO_MIETEK", Vector2(530, 400), 52.0, "choose"],
-	["work_truck", "PLAN_WORK_TRUCK", Vector2(660, 400), 54.0, "choose"],
-	["bulldozer", "PLAN_BULLDOZER", Vector2(790, 400), 54.0, "choose"],
-	["crane", "PLAN_CRANE", Vector2(920, 400), 54.0, "choose"],
-	["remove", "TOUCH_REMOVE", Vector2(255, 260), 56.0, "choose"],
-	["cancel", "TOUCH_BACK", Vector2(105, 270), 56.0, "choose draw"],
-	["accept", "TOUCH_ACCEPT", Vector2(105, 120), 74.0, "draw"],
-	["undo", "TOUCH_UNDO", Vector2(255, 78), 52.0, "draw"],
-	["turn", "TOUCH_TURN", Vector2(375, 72), 52.0, "draw"],
-	["view", "TOUCH_VIEW", Vector2(60, -60), 46.0, "play"],
-	["menu", "TOUCH_MENU", Vector2(170, -60), 46.0, ""],
+	["fire", "crosshair", Vector2(122, 122), 84.0, "play", "red"],
+	["fire_left", "crosshair", Vector2(-290, 268), 50.0, "play", "red"],
+	["tool", "shovel", Vector2(284, 200), 50.0, "play", "brown"],
+	["build", "hammer", Vector2(206, 292), 52.0, "play", "gold"],
+	["use", "hand", Vector2(82, 296), 56.0, "play", "blue"],
+	["cancel", "cancel", Vector2(96, 296), 52.0, "draw", "red"],
+	["accept", "accept", Vector2(122, 122), 84.0, "draw", "green"],
+	["undo", "undo", Vector2(284, 92), 50.0, "draw", "gold"],
+	["turn", "turn", Vector2(284, 210), 50.0, "draw", "blue"],
+	["menu", "pause", Vector2(62, -62), 38.0, "", "olive"],
+	["view", "camera", Vector2(62, -146), 38.0, "play", "olive"],
 ]
+## Icons of what one can do with one's hands.
+const USE_ICONS := {"TOUCH_ENTER": "wheel", "TOUCH_LEAVE": "door", "TOUCH_LEAVE_GUN": "door", "TOUCH_MAN_GUN": "gun", "USE_BUILD": "hammer",
+	"USE_RUMMAGE": "scrap", "USE_SCOOP": "scrap", "USE_FILL": "bags"}
 
 var touch := OS.has_feature("mobile")
 ## x to the right, y forward.
@@ -54,14 +38,8 @@ var trigger := false
 var using := false
 ## "play", "choose" (what to build) or "draw" (where).
 var mode := "play"
-var can_remove := false
-## There is a gun that can be pushed somewhere else.
-var has_gun := false
-## People in the two squads, and buildings of which there are enough already.
-var squads := [0, 0]
-var closed: Array = []
-## Machines that can be ordered.
-var on_offer: Array = []
+## Panels over the field; they get fingers and clicks first.
+var hud: BattleHud
 ## Whether there is something to shoot (or to grab) with, and what the button says.
 var has_trigger := true
 var fire_text := "TOUCH_FIRE"
@@ -94,13 +72,12 @@ var _stick_now := Vector2.ZERO
 var _aim_finger := -1
 ## Finger -> name of the button it holds.
 var _held := {}
-var _font: Font
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	_font = get_theme_default_font()
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	Input.emulate_touch_from_mouse = false
 
 
@@ -124,7 +101,8 @@ func _process(delta: float) -> void:
 		aim_at = get_viewport().get_mouse_position() if from_above else Vector2.INF
 	var catch := Input.MOUSE_MODE_VISIBLE
 	if not touch and not get_tree().paused:
-		catch = Input.MOUSE_MODE_HIDDEN if from_above else Input.MOUSE_MODE_CAPTURED
+		var points := mode == "choose" or hud != null and hud.wants_mouse()
+		catch = Input.MOUSE_MODE_VISIBLE if points else Input.MOUSE_MODE_HIDDEN if from_above else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != catch:
 		Input.mouse_mode = catch
 	queue_redraw()
@@ -177,7 +155,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		_back_to_mouse()
 		var click := event as InputEventMouseButton
-		if click.button_index == MOUSE_BUTTON_LEFT:
+		if click.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _on_panel(click.pressed, click.position):
+			_aim_finger = -1
+		elif click.button_index == MOUSE_BUTTON_LEFT:
 			_aim_finger = 0 if click.pressed and mode == "play" else -1  # only clicks that no panel took
 			if mode == "draw":
 				drawn.emit("down" if click.pressed else "up", click.position)
@@ -189,7 +169,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mode == "draw" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			drawn.emit("move", (event as InputEventMouseMotion).position)
 		if not touch and not from_above:
-			_look += (event as InputEventMouseMotion).screen_relative * LOOK_BY_MOUSE
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+				_look += (event as InputEventMouseMotion).screen_relative * LOOK_BY_MOUSE
 	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
 		_back_to_mouse()
 		match (event as InputEventKey).physical_keycode:
@@ -241,6 +222,23 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("order_0")
 			KEY_J:
 				pressed.emit("order_1")
+			KEY_T:
+				pressed.emit("squads")
+
+
+## Whether a panel took this press.
+func _on_panel(down: bool, at: Vector2) -> bool:
+	if hud == null:
+		return false
+	if not down:
+		hud.hold("")
+		return false
+	var what := hud.hit(at)
+	if what == "none":
+		return false
+	hud.hold(what)
+	hud.press(what)
+	return true
 
 
 func _back_to_mouse() -> void:
@@ -266,6 +264,8 @@ func _on_touch(event: InputEvent) -> void:
 		return
 	var tap := event as InputEventScreenTouch
 	if not tap.pressed:
+		if str(_held.get(tap.index, "")) == "panel":
+			_on_panel(false, tap.position)
 		_held.erase(tap.index)
 		if tap.index == _stick_finger:
 			_stick_finger = -1
@@ -281,6 +281,9 @@ func _on_touch(event: InputEvent) -> void:
 			if not str(button[0]).begins_with("fire"):
 				pressed.emit(button[0])
 			return
+	if _on_panel(true, tap.position):
+		_held[tap.index] = "panel"
+		return
 	var for_stick := tap.position.x < size.x * 0.38 and tap.position.y > size.y * 0.30
 	if mode == "draw":  # nearly the whole screen is for drawing
 		for_stick = tap.position.distance_to(_stick_home()) < STICK_SIZE * 1.5
@@ -300,34 +303,25 @@ func _shown(button: String) -> bool:
 	for one in BUTTONS:
 		if one[0] == button and one[4] != "" and not mode in (one[4] as String).split(" "):
 			return false
-	if button in closed:
-		return false
 	match button:
-		"to_0":
-			return int(squads[1]) > 0
-		"to_1":
-			return int(squads[0]) > 0
-		"work_truck", "bulldozer", "crane":
-			return button in on_offer
-		"fire", "fire_left":
+		"fire":
 			return has_trigger
+		"fire_left":
+			return has_trigger and not (hud and hud.card >= 0)
 		"use":
 			return can_use
-		"remove":
-			return can_remove
-		"gun":
-			return has_gun
 		"accept", "undo":
 			return has_ghosts
 		"turn":
 			return can_turn
-		"tool", "build", "order_0", "order_1":
+		"tool", "build":
 			return has_tools
 	return true
 
 
 func _stick_home() -> Vector2:
-	return Vector2(insets.x + 150.0, size.y - insets.w - 150.0)
+	var off := 116.0 if mode == "choose" else 152.0  # the build panel needs room
+	return Vector2(insets.x + off, size.y - insets.w - off)
 
 
 func _place(button: Array) -> Vector2:
@@ -342,12 +336,12 @@ func _draw() -> void:
 		_draw_touch()
 	_draw_line_of_fire()
 	if gun_sight != Vector2.INF:
-		draw_arc(gun_sight, 9.0, 0, TAU, 20, Color(CREAM, 0.9), 3.0, true)
+		draw_arc(gun_sight, 9.0, 0, TAU, 20, Color(UiKit.CREAM, 0.9), 3.0, true)
 	if sight == Vector2.INF:
 		return
-	var color := CREAM if ready_share >= 1.0 else Color(CREAM, 0.55)
+	var color := UiKit.CREAM if ready_share >= 1.0 else Color(UiKit.CREAM, 0.55)
 	draw_arc(sight, 17.0, 0, TAU, 32, Color(0, 0, 0, 0.35), 6.0, true)
-	draw_arc(sight, 17.0, -PI / 2, -PI / 2 + TAU * ready_share, 32, GOLD if ready_share < 1.0 else color, 3.0, true)
+	draw_arc(sight, 17.0, -PI / 2, -PI / 2 + TAU * ready_share, 32, UiKit.GOLD if ready_share < 1.0 else color, 3.0, true)
 	draw_circle(sight, 2.5, color, true, -1.0, true)
 
 
@@ -355,39 +349,55 @@ func _draw_line_of_fire() -> void:
 	if line_from == Vector2.INF or line_to == Vector2.INF or line_from.distance_to(line_to) < 12.0:
 		return
 	var ends := PackedVector2Array([line_from, line_to])
-	var color := GOLD if ready_share >= 1.0 else CREAM
+	var color := UiKit.GOLD if ready_share >= 1.0 else UiKit.CREAM
 	draw_polyline_colors(ends, PackedColorArray([Color(0, 0, 0, 0.05), Color(0, 0, 0, 0.35)]), 6.0, true)
 	draw_polyline_colors(ends, PackedColorArray([Color(color, 0.25), Color(color, 0.9)]), 2.5, true)
 	draw_circle(line_to, 5.0, Color(color, 0.95), true, -1.0, true)
 
 
 func _draw_touch() -> void:
-	var from := _stick_from if _stick_finger >= 0 else _stick_home()
-	var now := (_stick_now - _stick_from).limit_length(STICK_SIZE) if _stick_finger >= 0 else Vector2.ZERO
-	draw_circle(from, STICK_SIZE, Color(GREEN, 0.40), true, -1.0, true)
-	draw_arc(from, STICK_SIZE, 0, TAU, 48, Color(CREAM, 0.45), 3.0, true)
-	draw_circle(from + now, 36.0, Color(CREAM, 0.65), true, -1.0, true)
+	_draw_stick()
 	for button in BUTTONS:
 		if not _shown(button[0]):
 			continue
 		var at := _place(button)
 		var radius: float = button[3]
-		var down: bool = _held.values().has(button[0])
-		draw_circle(at, radius, Color(GOLD, 0.55) if down else GREEN, true, -1.0, true)
-		draw_arc(at, radius, 0, TAU, 48, GOLD if button[0] == "use" else Color(CREAM, 0.7), 3.0, true)
-		var words := tr(button[1])
+		UiKit.round_button(self, at, radius, button[5], _icon_of(button), _held.values().has(button[0]), 0.96)
 		if button[0] == "use":
-			words = tr(use_text)
-		elif tool_text == "TOUCH_RIFLE" and has_tools and str(button[0]).begins_with("fire"):
-			words = tr("TOUCH_DIG")
-		elif str(button[0]).begins_with("fire"):
-			words = tr(fire_text)
-		elif button[0] == "tool":
-			words = tr(tool_text)
-		elif button[0] == "cancel" and has_ghosts:
-			words = tr("TOUCH_CANCEL")
-		var letters := 22
-		while letters > 13 and _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > radius * 1.75:
-			letters -= 1
-		var wide := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
-		draw_string(_font, at + Vector2(-wide * 0.5, letters * 0.36), words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters, CREAM)
+			_draw_words(tr(use_text), at - Vector2(0, radius + 17))
+
+
+func _icon_of(button: Array) -> String:
+	match button[0]:
+		"fire", "fire_left":
+			return "grab" if fire_text != "TOUCH_FIRE" else "shovel" if tool_text == "TOUCH_RIFLE" and has_tools else "crosshair"
+		"tool":
+			return "rifle" if tool_text == "TOUCH_RIFLE" else "shovel"
+		"use":
+			return USE_ICONS.get(use_text, "hand")
+	return button[1]
+
+
+## A small plate with words that stays on the screen.
+func _draw_words(words: String, at: Vector2) -> void:
+	var wide := UiKit.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 24.0
+	at.x = minf(at.x, size.x - insets.z - 10.0 - wide * 0.5)
+	UiKit.plate(get_canvas_item(), Rect2(at - Vector2(wide * 0.5, 16), Vector2(wide, 32)), UiKit.DEEP, UiKit.CREAM.darkened(0.2), 8, false)
+	UiKit.write(self, words, at, 18, 0.0, UiKit.CREAM, 0, 0)
+
+
+func _draw_stick() -> void:
+	var from := _stick_from if _stick_finger >= 0 else _stick_home()
+	var now := (_stick_now - _stick_from).limit_length(STICK_SIZE) if _stick_finger >= 0 else Vector2.ZERO
+	var wide := STICK_SIZE + (0.0 if mode == "choose" else 14.0)
+	draw_circle(from, wide, Color(UiKit.DEEP, 0.45), true, -1.0, true)
+	draw_arc(from, wide, 0, TAU, 64, Color(UiKit.DARK, 0.7), 7.0, true)
+	draw_arc(from, wide, 0, TAU, 64, Color(UiKit.CREAM, 0.75), 3.5, true)
+	for k in 4:
+		var out := Vector2.RIGHT.rotated(k * PI / 2)
+		var tip := from + out * (wide - 14.0)
+		var side := out.orthogonal() * 11.0
+		draw_colored_polygon(PackedVector2Array([tip, tip - out * 14.0 + side, tip - out * 14.0 - side]), Color(UiKit.CREAM, 0.7))
+	draw_circle(from + now, 43.0, Color(UiKit.DARK, 0.8), true, -1.0, true)
+	draw_circle(from + now, 40.0, Color(UiKit.OLIVE.lightened(0.12), 0.95), true, -1.0, true)
+	draw_arc(from + now, 33.0, 0, TAU, 48, Color(UiKit.CREAM, 0.35), 2.5, true)

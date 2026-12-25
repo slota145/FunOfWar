@@ -47,6 +47,8 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Pojazdy do wydobycia i przewozu złomu
 - [x] Dźwig ze szczypcami, ciężarówki i kontenery
 - [x] Rekord fal w menu
+- [x] Nowy, czytelny interfejs z blaszek: menu, oddziały, panel budowy, ikony (referencje autora)
+- [ ] Więcej niż dwa oddziały (interfejs jest gotowy, do ustalenia, skąd biorą się nowi brygadziści)
 
 ## M4 – Prawdziwa armia
 

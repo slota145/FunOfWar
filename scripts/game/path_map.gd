@@ -82,7 +82,7 @@ func _free_near(cell: Vector2i) -> Vector2i:
 
 
 func _refresh() -> void:
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := field.now if field.now > 0.0 else Time.get_ticks_msec() / 1000.0
 	if now < _until:
 		return
 	_until = now + FRESH

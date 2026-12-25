@@ -35,6 +35,8 @@ class Solid:
 
 
 var terrain := Terrain.new()
+## Seconds of the game where somebody counts them (PlayScreen): simulations run faster than the real clock.
+var now := 0.0
 var effects: Effects
 var buildings: Array[VoxelBuilding] = []
 var solids: Array[Solid] = []

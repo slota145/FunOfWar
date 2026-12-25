@@ -64,7 +64,7 @@ func _check_place() -> void:
 func _check_quiet() -> void:
 	_play(20.0)
 	check(_battle.phase == "quiet" and _battle.enemies.is_empty(), "the enemy waits until the player is ready")
-	check(_battle._ready_button.visible and _battle.squad.size() == 8, "the squad and the button are there")
+	check(_battle.hud.shows("ready") and _battle.squad.size() == 8, "the squad and the button are there")
 
 
 func _check_cover() -> void:
@@ -132,7 +132,7 @@ func _check_waves() -> void:
 	for wave in 4:
 		_battle._on_pressed("ready")
 		_play(DT)
-		check(_battle.phase == "assault" and not _battle._ready_button.visible, "wave %d starts on demand" % (wave + 1))
+		check(_battle.phase == "assault" and not _battle.hud.shows("ready"), "wave %d starts on demand" % (wave + 1))
 		var met := 0
 		var waited := 0.0
 		while _battle.phase == "assault" and waited < 200.0:
@@ -175,7 +175,7 @@ func _check_words() -> void:
 		_battle.soldier.hurt(500.0, Vector3.ZERO, null)
 		_battle._nap = 4.2
 		_battle._show_state()
-		check(_battle._title.text.contains("5") and not _battle._title.text.contains("HOSPITAL"), "the hospital says how long it takes (%s)" % language)
+		check(_battle.hud.news.contains("5") and not _battle.hud.news.contains("HOSPITAL"), "the hospital says how long it takes (%s)" % language)
 		_battle.soldier.revive(_battle.BED)
 
 
@@ -266,7 +266,7 @@ func _check_moving_the_gun() -> void:
 	var goal: Vector3 = _battle._on_ground(Vector3(-1.5, 0, 16))
 	_battle._on_pressed("build")
 	_play(0.1)
-	check(_battle.controls._shown("gun"), "the gun can be chosen")
+	check(not _battle.hud.closed.has("gun"), "the gun can be chosen")
 	_battle._on_pressed("gun")
 	var planner: Node3D = _battle.planner
 	planner.down(goal, 1.0)

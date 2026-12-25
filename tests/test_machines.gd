@@ -49,7 +49,7 @@ func _check_words() -> void:
 	var missing := []
 	for language: String in ["en", "pl"]:
 		game.set_language(language)
-		for key: String in ["PLAN_WORK_TRUCK", "PLAN_BULLDOZER", "PLAN_CRANE", "HINT_MACHINES", "MACHINE_ORDERED", "MACHINE_NO_PLACE",
+		for key: String in ["PLAN_WORK_TRUCK", "PLAN_BULLDOZER", "PLAN_CRANE", "MACHINE_ORDERED", "MACHINE_NO_PLACE",
 				"MACHINE_READY", "MACHINE_NO_DRIVER", "SIGN_NO_DRIVER", "SIGN_BIG_JUNK", "SIGN_CRANE", "MOOD_DRIVE", "MOOD_LOADED", "MOOD_LOAD",
 				"MOOD_UNLOAD", "MOOD_PUSH", "MOOD_CRANE", "MOOD_TO_MACHINE", "USE_LOAD", "USE_SCOOP", "TOUCH_GRAB", "TOUCH_LET_GO",
 				"HINT_MACHINE", "HINT_CRANE", "HINT_CRANE_GO", "MENU_RECORD", "END_RECORD", "WAVE_RECORD"]:
@@ -78,9 +78,12 @@ func _check_order() -> void:
 	check(_yard.on_offer() == ["work_truck", "bulldozer"], "a workshop offers the truck and the bulldozer; the crane has nothing to load yet")
 	_battle._refresh_hud()
 	_battle.controls.mode = "choose"
-	check(_battle.controls._shown("work_truck") and not _battle.controls._shown("crane"), "the buttons say the same")
+	_battle.hud.tab = 2
+	_battle._refresh_hud()
+	check(_battle.hud.shows("work_truck") and not _battle.hud.shows("crane"), "the buttons say the same")
 	_battle.controls.mode = "play"
-	check(not _battle.controls._shown("work_truck"), "and are gone in the game")
+	_battle._refresh_hud()
+	check(not _battle.hud.shows("work_truck"), "and are gone in the game")
 	_battle._on_pressed("build")
 	_battle._on_pressed("work_truck")
 	check(_yard.plans.size() == 1 and _battle._news == "MACHINE_ORDERED", "one tap orders it")
@@ -248,7 +251,8 @@ func _check_player_grabs() -> void:
 	_big.dump = 10
 	_battle.controls.trigger = true
 	await _play(6.0)
-	check(crane.held == 5 and _big.dump == 5 and crane.state == "", "one press: down, grab, and up (%d)" % crane.held)
+	# the bulldozer may bring something in the meantime
+	check(crane.held == 5 and _big.dump >= 5 and crane.state == "", "one press: down, grab, and up (%d, %d left, state \"%s\")" % [crane.held, _big.dump, crane.state])
 	_battle.controls.trigger = false
 	await _play(0.2)
 	check(_battle.controls.fire_text == "TOUCH_LET_GO", "the button says what comes next")

@@ -37,19 +37,16 @@ UPDATE_RETRY,Spróbuj ponownie,Try again
 UPDATE_ONLY_EXPORTED,Aktualizacje działają w zainstalowanej grze (nie w edytorze).,Updates work in the installed game (not in the editor).
 UPDATE_SEE_MENU,Nowa wersja czeka w menu głównym.,A new version is waiting in the main menu.
 INFO_MISSING,Brak pliku z opisem.,The document is missing.
-HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   B: buduj   |   H, J: rozkazy","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   B: build   |   H, J: orders"
-HINT_SHOVEL,"WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   B: buduj   |   H, J: rozkazy","WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   B: build   |   H, J: orders"
+HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   B: buduj   |   T: oddziały","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   B: build   |   T: squads"
+HINT_SHOVEL,WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   B: buduj   |   T: oddziały,WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   B: build   |   T: squads
 HINT_TANK,"W, S: jazda   |   A, D: skręt   |   Lewy przycisk: ognia!   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   Left button: fire!   |   F: get out   |   V: view   |   Esc: pause"
 TOUCH_FIRE,Ognia!,Fire!
-TOUCH_DIG,Kop!,Dig!
 TOUCH_SHOVEL,Łopata,Shovel
 TOUCH_RIFLE,Karabin,Rifle
 TOUCH_ENTER,Wsiądź,Get in
 TOUCH_LEAVE,Wysiądź,Get out
-TOUCH_VIEW,Widok,View
-TOUCH_MENU,Pauza,Pause
 FRAMES,%d kl./s,%d fps
-PAUSE_TITLE,"Przerwa na kawę","Coffee break"
+PAUSE_TITLE,Przerwa na kawę,Coffee break
 PAUSE_RESUME,Do roboty!,Back to work!
 PAUSE_AGAIN,Od nowa,Start again
 PAUSE_MENU,Menu główne,Main menu
@@ -60,7 +57,7 @@ BENCH_STOP,Przerwij,Stop
 BENCH_STAGE,Bitwa %d z %d: %d żołnierzy,Battle %d of %d: %d soldiers
 BENCH_VARIANT,Szukamy winnego: próba %d z %d,Looking for the culprit: try %d of %d
 BENCH_HOUSE,Na koniec dom idzie w drzazgi,"Finally, a house goes to pieces"
-BENCH_VERDICT,"Płynnie: do %d żołnierzy. Da się grać: do %d.","Smooth: up to %d soldiers. Playable: up to %d."
+BENCH_VERDICT,Płynnie: do %d żołnierzy. Da się grać: do %d.,Smooth: up to %d soldiers. Playable: up to %d.
 BENCH_COL_MEN,Żołnierze,Soldiers
 BENCH_COL_FPS,Klatki na sekundę,Frames per second
 BENCH_COL_LOW,W najgorszych chwilach,At the worst moments
@@ -72,22 +69,12 @@ BENCH_NOTE,"Kopiują się też szczegóły dla twórców: model urządzenia, sys
 BENCH_COPY,Kopiuj wyniki,Copy the results
 BENCH_COPIED,Skopiowane!,Copied!
 BENCH_AGAIN,Jeszcze raz,Once more
-HINT_CHOOSE,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)
-5-8: budynki   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)
-5-8: buildings   |   B: back"
-HINT_DRAW,"Przeciągnij od początku do końca umocnienia. Złote kółka: tu dokleisz kolejne.","Drag from one end of the line to the other. Golden discs: join the next one here."
-HINT_GHOST,"Enter: zatwierdź   |   Ciągnij za środek: przesuń   |   Z: cofnij   |   R: odwróć przód okopu   |   Prawy przycisk: anuluj","Enter: accept   |   Drag the middle: move   |   Z: undo   |   R: turn a trench round   |   Right button: cancel"
+HINT_DRAW,Przeciągnij od początku do końca umocnienia. Złote kółka: tu dokleisz kolejne.,Drag from one end of the line to the other. Golden discs: join the next one here.
+HINT_GHOST,Enter: zatwierdź   |   Ciągnij za środek: przesuń   |   Z: cofnij   |   R: odwróć przód okopu   |   Prawy przycisk: anuluj,Enter: accept   |   Drag the middle: move   |   Z: undo   |   R: turn a trench round   |   Right button: cancel
 PLAN_LONG,%.1f m,%.1f m
-HINT_REMOVE,X: usuń plan obok,X: remove the plan next to you
 PROMPT_USE,F: %s,F: %s
 PROMPT_HOLD,Trzymaj F: %s,Hold F: %s
-TOUCH_BUILD,Buduj,Build
 TOUCH_REMOVE,Usuń plan,Remove
-TOUCH_CANCEL,Anuluj,Cancel
-TOUCH_BACK,Wróć,Back
-TOUCH_ACCEPT,Zatwierdź,Accept
-TOUCH_UNDO,Cofnij,Undo
-TOUCH_TURN,Odwróć,Turn
 PLAN_SANDBAGS,Worki,Sandbags
 PLAN_WIRE,Zasieki,Wire
 PLAN_TRENCH,Okop,Trench
@@ -110,7 +97,7 @@ ORDER_FOLLOW,za mną,follow me
 MOOD_IDLE,Podziwia chmury,Admires the clouds
 MOOD_FOLLOW,Depcze Ci po piętach,Is right on your heels
 MOOD_DELIVER,Dźwiga i sapie,Carries and puffs
-MOOD_BUILD,"Buduje, aż miło","Builds with gusto"
+MOOD_BUILD,"Buduje, aż miło",Builds with gusto
 MOOD_STORE,Niesie na stos,Heads for the pile
 MOOD_TAKE,Idzie po materiał,Fetches material
 MOOD_PICK,Zbiera z ziemi,Picks things up
@@ -126,14 +113,12 @@ MOOD_FIGHT,Broni mostu,Holds the bridge
 READY,Jesteśmy gotowi!,We are ready!
 SIGN_HQ,Sztab,Headquarters
 SIGN_HOSPITAL,Lazaret,Field hospital
-BAR_HQ,Sztab,HQ
-BAR_YOU,Ty,You
 BRIDGE_WELCOME,Buduj! Wróg grzecznie poczeka.,Build! The enemy waits politely.
 WAVE_COMES,Idą!,Here they come!
 WAVE_BEATEN,Odparci! Czas na naprawy i herbatę.,Beaten! Time for repairs and tea.
 TANK_DOWN,Czołg z głowy!,That tank is done for!
 HOSPITAL_WAIT,Oj! Pobudka w lazarecie za %d...,Ouch! Hospital: waking up in %d...
-HOSPITAL_WAKE,"Plaster na nosie i do roboty!","A plaster on the nose and back to work!"
+HOSPITAL_WAKE,Plaster na nosie i do roboty!,A plaster on the nose and back to work!
 END_LOST,Sztab padł...,The headquarters fell...
 END_SCORE,"Odparte fale: %d
 Unieszkodliwieni wrogowie: %d
@@ -151,15 +136,9 @@ PLAN_GUN,Działo,Gun
 TOUCH_MAN_GUN,Do działa!,Man the gun
 TOUCH_LEAVE_GUN,Odejdź,Leave
 HINT_GUN,"Mysz: celowanie, lewy przycisk: ognia!   |   F: odejdź   |   V: widok   |   Esc: pauza","Mouse: aim, left button: fire!   |   F: leave   |   V: view   |   Esc: pause"
-HINT_CHOOSE_GUN,"1: worki z piaskiem (4 worki na 2 m)   |   2: zasieki (2 złomu na 2 m)   |   3: okop (sama łopata)
-4: przestaw działo   |   5-8: budynki   |   B: wróć","1: sandbags (4 bags per 2 m)   |   2: barbed wire (2 scrap per 2 m)   |   3: trench (just a shovel)
-4: move the gun   |   5-8: buildings   |   B: back"
-HINT_DRAW_GUN,"Dotknij, gdzie ma stanąć działo. Przeciągnij w stronę, w którą ma celować.","Tap where the gun should stand. Drag towards what it should aim at."
+HINT_DRAW_GUN,"Dotknij, gdzie ma stanąć działo. Przeciągnij w stronę, w którą ma celować.",Tap where the gun should stand. Drag towards what it should aim at.
 GUN_ROLLS,Obsługa pcha działo!,The crew is pushing the gun!
 GUN_NO_WAY,Tam działo nie dojedzie.,The gun cannot get there.
-SCOUT,"Zwiad: fala %d, piechota: %d","Scouts: wave %d, infantry: %d"
-SCOUT_TANKS,", czołgi: %d",", tanks: %d"
-WAVE_NOW,"Fala %d, wrogów: %d","Wave %d, enemies: %d"
 WAVE_MENDED,Odparci! Brygadziści już planują naprawy.,Beaten! The foremen are already planning repairs.
 PLAN_BARRACKS,Barak,Barracks
 PLAN_STOREHOUSE,Magazyn,Storehouse
@@ -169,14 +148,12 @@ PLAN_DOOR,WEJŚCIE,DOOR
 HINT_DRAW_HOUSE,"Kliknij, gdzie ma stanąć. Przeciągnij w stronę, w którą ma być wejście.",Click where it should stand. Drag towards where the door should be.
 HINT_BARRACKS,Barak: czterech nowych pomocników przyjedzie ciężarówką.,Barracks: four new helpers will arrive by truck.
 HINT_STOREHOUSE,Magazyn: więcej miejsca na złom i worki.,Storehouse: more room for scrap and bags.
-HINT_WORKSHOP,"Warsztat: wszyscy pracują szybciej i można składać pojazdy do złomu.","Workshop: everybody works faster, and scrap vehicles can be put together."
+HINT_WORKSHOP,Warsztat: wszyscy pracują szybciej i można składać pojazdy do złomu.,"Workshop: everybody works faster, and scrap vehicles can be put together."
 HINT_FOREMAN_HUT,Kanciapa: po każdej fali brygadziści sami planują naprawę worków i zasieków.,Foreman's hut: after every wave the foremen plan repairs of bags and wire.
 RAISED_BARRACKS,Barak stoi! Nowi już jadą.,The barracks are up! New people are on their way.
 RAISED_STOREHOUSE,Magazyn stoi! Zmieści się więcej skarbów.,The storehouse is up! More room for treasures.
 RAISED_WORKSHOP,"Warsztat działa! Robota idzie szybciej, a pod „Buduj” czekają pojazdy.","The workshop is running! Work goes faster, and there are vehicles under ""Build""."
 RAISED_FOREMAN_HUT,Kanciapa gotowa! Brygadziści mają gdzie planować.,The foreman's hut is ready! Now there is a place for planning.
-TOUCH_TO_ZENEK,+1 Zenek,+1 Zenek
-TOUCH_TO_MIETEK,+1 Mietek,+1 Mietek
 MOOD_FULL,Nie ma już gdzie kłaść,Has no more room to put it
 HELPER_NEW_1,Heniek,Heniek
 HELPER_NEW_2,Staszek,Staszek
@@ -194,10 +171,9 @@ HINT_BAD_HOUSE,"Tu nie stanie: za blisko drogi, działa, sztabu albo czegoś inn
 PLAN_WORK_TRUCK,Ciężarówka,Truck
 PLAN_BULLDOZER,Spychacz,Bulldozer
 PLAN_CRANE,Dźwig,Crane
-HINT_MACHINES,9: ciężarówka (12 złomu)   |   0: spychacz (16 złomu)   |   -: dźwig (20 złomu),9: truck (12 scrap)   |   0: bulldozer (16 scrap)   |   -: crane (20 scrap)
 MACHINE_ORDERED,Zamówione! Ekipa złoży go przy warsztacie. Potrzebny złom i młotki.,Ordered! The crew will put it together by the workshop. Bring scrap and hammers.
 MACHINE_NO_PLACE,Przy warsztacie nie ma miejsca na montaż. Zrób trochę luzu.,There is no room for it by the workshop. Clear some space.
-MACHINE_READY,"Gotowe! Kierowca już biegnie. Możesz go też wygonić i pojechać samodzielnie.","Ready! A driver is on his way. You can also throw him out and drive yourself."
+MACHINE_READY,Gotowe! Kierowca już biegnie. Możesz go też wygonić i pojechać samodzielnie.,Ready! A driver is on his way. You can also throw him out and drive yourself.
 MACHINE_NO_DRIVER,"Gotowe, ale nie ma kierowcy! Postaw barak albo wsiadaj sam.","Ready, but there is no driver! Build barracks or get in yourself."
 SIGN_NO_DRIVER,Szuka kierowcy,Needs a driver
 SIGN_BIG_JUNK,Wielkie złomowisko,The great scrapyard
@@ -216,6 +192,23 @@ TOUCH_LET_GO,Puść!,Let go!
 HINT_MACHINE,"W, S: jazda   |   A, D: skręt   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   F: get out   |   V: view   |   Esc: pause"
 HINT_CRANE_GO,"Podjedź dźwigiem na jego miejsce przy złomowisku.   |   W, S: jazda   |   A, D: skręt   |   F: wysiądź","Drive the crane to its place by the scrapyard.   |   W, S: drive   |   A, D: turn   |   F: get out"
 HINT_CRANE,"W, S, A, D: przesuwaj szczypce   |   Lewy przycisk: łap albo puść   |   F: wysiądź   |   V: widok","W, S, A, D: move the grab   |   Left button: grab or let go   |   F: get out   |   V: view"
-MENU_RECORD,Rekord fal: %d,Record of waves: %d
+MENU_RECORD,"Rekord fal:
+%d","Best waves:
+%d"
 END_RECORD,Nowy rekord!,A new record!
 WAVE_RECORD,Nowy rekord! Tylu fal jeszcze nie było.,A new record! Never so many waves before.
+SQUAD_ALL,Wszyscy,All
+SQUAD_ALL_TITLE,Cała ekipa,The whole crew
+SQUAD_EMPTY,"Brygadzista bez brygady.
+Postaw barak, a przyjadą
+nowi ludzie!","A foreman with no crew.
+Build barracks and new
+people will come!"
+SQUAD_MOVE,"Wybierz kogoś, aby go przenieść",Choose somebody to move him
+MOOD_HOSPITAL,Drzemie w lazarecie,Naps in the hospital
+CLOSED_ENOUGH,Więcej nie trzeba,That is enough
+CLOSED_GUN,Brak obsługi,No crew
+CLOSED_HERE,Tylko na moście,Only at the bridge
+CLOSED_WORKSHOP,Najpierw warsztat,Workshop first
+CLOSED_TRUCK,Najpierw ciężarówka,Truck first
+COST_LINE,%d na 2 m,%d per 2 m

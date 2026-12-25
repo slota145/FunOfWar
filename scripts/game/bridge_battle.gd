@@ -71,11 +71,6 @@ var _news := ""
 var _news_left := 0.0
 ## The most waves beaten before this battle.
 var _record := 0
-var _top := VBoxContainer.new()
-var _title := Label.new()
-var _hq_bar := ProgressBar.new()
-var _health_bar := ProgressBar.new()
-var _ready_button := Button.new()
 var _end := CenterContainer.new()
 
 
@@ -98,7 +93,6 @@ func _ready() -> void:
 		var man := _recruit(gun.spot(i), "soldier" if i == 0 else "carrier")
 		squad.append(man)
 		gun.crew[i] = man.body
-	_add_hud()
 	_give_posts()
 	_say("BRIDGE_WELCOME", 14.0)
 
@@ -772,74 +766,19 @@ func _keep_apart(delta: float) -> void:
 
 # --- what the player reads ---
 
-func _add_hud() -> void:
-	_top.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_top.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_top.custom_minimum_size = Vector2(450, 0)
-	_content.add_child(_top)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_title.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.06, 0.8))
-	_title.add_theme_constant_override("outline_size", 6)
-	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_top.add_child(_title)
-	for row: Array in [[_hq_bar, "BAR_HQ", Color("d0a63e")], [_health_bar, "BAR_YOU", Color("7f9a45")]]:
-		var line := HBoxContainer.new()
-		line.custom_minimum_size = Vector2(350, 0)
-		line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var words := Label.new()
-		words.text = row[1]
-		words.custom_minimum_size = Vector2(76, 0)
-		words.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.06, 0.8))
-		words.add_theme_constant_override("outline_size", 6)
-		line.add_child(words)
-		var bar: ProgressBar = row[0]
-		bar.show_percentage = false
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.custom_minimum_size = Vector2(0, 16)
-		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var full := StyleBoxFlat.new()
-		full.bg_color = row[2]
-		full.set_corner_radius_all(5)
-		var empty := StyleBoxFlat.new()
-		empty.bg_color = Color(0.1, 0.1, 0.06, 0.6)
-		empty.set_corner_radius_all(5)
-		bar.add_theme_stylebox_override("fill", full)
-		bar.add_theme_stylebox_override("background", empty)
-		line.add_child(bar)
-		_top.add_child(line)
-	_ready_button.text = "READY"
-	_ready_button.focus_mode = Control.FOCUS_NONE
-	_ready_button.custom_minimum_size = Vector2(300, 60)
-	_ready_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_ready_button.pressed.connect(start_wave)
-	_top.add_child(_ready_button)
-
-
 func _say(key: String, seconds: float) -> void:
 	_news = key
 	_news_left = seconds
 
 
 func _show_state() -> void:
-	_hq_bar.value = hq
-	_health_bar.value = soldier.health
-	_ready_button.visible = phase == "quiet" and controls.mode == "play"
-	_top.visible = phase in ["quiet", "assault"]
-	var words := ""
-	if soldier.down:
-		words = tr("HOSPITAL_WAIT") % ceili(_nap)
-	elif phase == "assault":
-		words = tr("WAVE_NOW") % [wave + 1, enemies_left()]
-	elif phase == "quiet":
-		var next := wave_data(wave)
-		words = tr("SCOUT") % [wave + 1, next["men"]] + (tr("SCOUT_TANKS") % next["tanks"] if int(next["tanks"]) > 0 else "")
-	if _news_left > 0.0 and not soldier.down:
-		words = tr(_news) + "\n" + words
-	_title.text = words
+	var tanks := _tanks_coming + enemy_tanks.filter(func(t: Tank) -> bool: return not t.wrecked).size()
+	var next := wave_data(wave)
+	var quiet := phase == "quiet"
+	hud.battle = {"wave": wave + 1, "hq": hq / HQ_STRENGTH, "health": soldier.health / 100.0,
+		"men": int(next["men"]) if quiet else enemies_left() - tanks, "tanks": int(next["tanks"]) if quiet else tanks}
+	hud.can_start = quiet
+	hud.news = tr("HOSPITAL_WAIT") % ceili(_nap) if soldier.down else tr(_news) if _news_left > 0.0 else ""
 
 
 func _finish() -> void:
@@ -847,6 +786,7 @@ func _finish() -> void:
 	_set_mode("play")
 	controls.release()
 	controls.hide()
+	hud.hide()
 	controls.set_process_unhandled_input(false)
 	_prompt.hide()
 	_end.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -872,7 +812,7 @@ func _finish() -> void:
 	best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	best.add_theme_color_override("font_color", Color("ffd15a"))
 	best.add_theme_font_size_override("font_size", 30)
-	best.text = tr("END_RECORD") if wave > _record else tr("MENU_RECORD") % _record
+	best.text = tr("END_RECORD") if wave > _record else (tr("MENU_RECORD") % _record).replace("\n", " ")
 	best.visible = wave > 0 or _record > 0
 	rows.add_child(best)
 	for button: Array in [["END_AGAIN", scene_file_path], ["PAUSE_MENU", Game.MAIN_MENU]]:

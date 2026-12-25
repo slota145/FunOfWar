@@ -2,6 +2,15 @@
 
 ## Poprawki do 0.1.0
 
+- **Nowy wygląd wszystkiego, co klikasz!** Malowane blaszki z nitami, ikony zamiast napisów i wyraźne kolory
+  (według obrazków autora gry): menu, przyciski, panele i okna.
+- **Oddziały po lewej stronie:** każdy brygadzista ma portret, kolor, liczbę ludzi i ikonkę rozkazu. Dotknij go, a wysunie się
+  karta: rozkazy, kto co teraz robi i przenoszenie wybranego człowieka do innego oddziału.
+- **„Wszyscy”:** jeden rozkaz dla całej ekipy naraz.
+- **Panel „Buduj” z obrazkami i kosztami:** umocnienia, budynki i pojazdy w osobnych zakładkach. Czerwony koszt: tylu sztuk
+  jeszcze nie ma na stosie. Szara karta mówi, czego brakuje.
+- **Złom i worki** zawsze widać w prawym górnym rogu, a u góry są paski sztabu i Twojego zdrowia oraz liczba wrogów.
+- Na PC karty i panele klikasz myszą, a klawisz T otwiera karty oddziałów.
 - **Pojazdy do złomu!** Na wschodzie mapy leży wielkie złomowisko, a w „Buduj” (gdy stoi warsztat) zamówisz:
   - **ciężarówkę** (12 złomu): wozi do bazy 16 kawałków naraz,
   - **spychacz** (16): zgarnia złom na kupkę, żeby ładowało się szybciej; bez ciężarówki pcha go aż do bazy,
@@ -16,7 +25,7 @@
   - **warsztat** (14): wszyscy pracują o jedną trzecią szybciej,
   - **kanciapa brygadzisty** (10): po każdej fali brygadziści sami planują naprawę worków i zasieków.
 - **Oddziały:** Zenek i Mietek są brygadzistami. Rozkaz dla jednego słucha cały jego oddział. Nowi dzielą się po równo,
-  a ludzi przeniesiesz w „Buduj” przyciskami „+1 Zenek” i „+1 Mietek”.
+  a ludzi przeniesiesz na karcie oddziału.
 - Gdy w wybranym miejscu coś przeszkadza, budynek sam przeskakuje na najbliższe wolne.
 - Budynek rośnie warstwa po warstwie, z rusztowaniem.
 - **Wraki czołgów zamieniają się w złom.** Sprzątanie po gościach też się opłaca.

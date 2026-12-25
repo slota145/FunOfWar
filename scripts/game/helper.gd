@@ -8,6 +8,8 @@ const APART := 0.75
 
 ## Key of his name.
 var name := ""
+## The model of his body, for his portrait.
+var face := "soldier"
 ## His foreman, whose orders he follows, or null: then he is one himself.
 var boss: Helper
 ## Everybody who works here, himself included.
@@ -56,8 +58,13 @@ func _init(called: String, man: PlayerSoldier, at: Yard, map: PathMap, boss: Nod
 
 
 func next_order() -> void:
-	order = ORDERS[(ORDERS.find(order) + 1) % ORDERS.size()]
-	_start_afresh()
+	give_order(ORDERS[(ORDERS.find(order) + 1) % ORDERS.size()])
+
+
+func give_order(new_order: String) -> void:
+	if order != new_order:
+		order = new_order
+		_start_afresh()
 
 
 func _start_afresh() -> void:
@@ -81,9 +88,10 @@ func join(foreman: Helper) -> void:
 	_label.font_size = 32
 
 
-## The names of a squad share a colour.
+## The names of a squad share a colour, the same as on the screen.
 func color() -> Color:
-	return Color("ffd98a") if mates.find(self) == 0 else Color("a9d8ff")
+	var foremen := mates.filter(func(m: Helper) -> bool: return m.boss == null)
+	return UiKit.squad_color(maxi(0, foremen.find(self))).lightened(0.5)
 
 
 func step(delta: float) -> void:

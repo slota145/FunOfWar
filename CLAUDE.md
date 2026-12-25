@@ -48,6 +48,14 @@ tools/screenshot.sh [folder] [pl|en]      # zrzuty menu bez monitora -> build/sc
 tools/build.sh                            # APK, Windows, Linux i paczki aktualizacji -> build/
 ```
 
+## Interfejs
+
+Styl wybrany przez autora: **malowane blaszki z nitami** (`docs/references/ui_*.jpg`). Ma pomieścić więcej oddziałów niż dwa.
+`scripts/ui/ui_kit.gd` (blaszki, ikony, napisy), `plate_style.gd` (blaszki w `ui/theme.tres`), `battle_hud.gd` (oddziały, karta, stosy,
+stan bitwy, panel „Buduj”), `scripts/game/battle_controls.gd` (okrągłe przyciski i wszystkie palce).
+Obrazki w `assets/ui/` robi `tools/ui/make_ui.py` (wycina ikony z referencji), portrety i budynki `tools/ui/shoot_models.gd`.
+Zdjęcia: `tools/ui_shot.gd`.
+
 ## Modele
 
 Modele powstają z kodu w Blenderze: `tools/blender/build.sh` zapisuje je w `assets/models/` (nie edytuj ich ręcznie).

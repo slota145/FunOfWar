@@ -76,9 +76,7 @@ func _on_overlay_closed(button: Button) -> void:
 
 func _refresh_texts() -> void:
 	_version.text = Game.version_label()
-	# the record takes the place of the motto, so that everything still fits on the screen
-	%Record.visible = Game.best_waves() > 0
-	%Tagline.visible = not %Record.visible
+	%Medal.visible = Game.best_waves() > 0
 	%Record.text = tr("MENU_RECORD") % Game.best_waves()
 	_on_update_state(Updater.state)
 
