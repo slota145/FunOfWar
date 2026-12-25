@@ -12,9 +12,11 @@ const ORDER_ICONS := {"build": "hammer", "gather": "crate", "follow": "boot"}
 const MOOD_ICONS := {"MOOD_IDLE": "sleep", "MOOD_SUPERVISE": "whistle", "MOOD_FOLLOW": "boot", "MOOD_BUILD": "hammer", "MOOD_DELIVER": "crate", "MOOD_STORE": "crate",
 	"MOOD_TAKE": "crate", "MOOD_PICK": "crate", "MOOD_DROP": "crate", "MOOD_RUMMAGE": "scrap", "MOOD_FILL": "bags", "MOOD_FULL": "sleep", "MOOD_FIGHT": "rifle",
 	"MOOD_DRIVE": "wheel", "MOOD_LOADED": "wheel", "MOOD_UNLOAD": "wheel", "MOOD_PUSH": "wheel", "MOOD_CRANE": "grab", "MOOD_TO_MACHINE": "wheel", "MOOD_LOAD": "scrap",
-	"MOOD_HOSPITAL": "tent"}
-const TABS: Array[Array] = [["wire", ["sandbags", "wire", "trench", "gun"]], ["foreman_hut", ["barracks", "storehouse", "workshop", "foreman_hut"]],
-	["truck", ["work_truck", "bulldozer", "crane"]]]
+	"MOOD_HOSPITAL": "tent", "MOOD_SUPPLY": "ammo", "MOOD_ARM": "smg", "MOOD_DISARM": "smg"}
+const GEAR := {"smg": "smg", "launcher": "launcher", "grenades": "grenade"}
+const TABS: Array[Array] = [["wire", ["sandbags", "wire", "trench", "gun", "nest"]],
+	["foreman_hut", ["barracks", "storehouse", "workshop", "foreman_hut", "armoury"]],
+	["truck", ["work_truck", "bulldozer", "crane"]], ["smg", ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg"]]]
 const KEYS := {"sandbags": "1", "wire": "2", "trench": "3", "gun": "4", "barracks": "5", "storehouse": "6", "workshop": "7",
 	"foreman_hut": "8", "work_truck": "9", "bulldozer": "0", "crane": "-", "remove": "X"}
 const BADGE := Vector2(110, 57)
@@ -30,6 +32,12 @@ var room := 20
 var closed := {}
 ## Nothing costs anything (a switch for testing).
 var free := false
+## What the player holds: {"icon", "count", "short"} or {}.
+var hands := {}
+## Free things on the rack: kind -> count, or {} without an armoury.
+var rack := {}
+## Order -> [how many are ready, how many are ordered].
+var made := {}
 var can_remove := false
 ## {"wave", "hq", "health": 0 to 1, "men", "tanks"} or {} where nobody attacks.
 var battle := {}
@@ -69,7 +77,7 @@ func refresh() -> void:
 		people = squads[card]["people"]
 		if not people.any(func(p: Dictionary) -> bool: return p["number"] == chosen):
 			chosen = -1
-	var now := hash([squads.map(func(s: Dictionary) -> Array: return [s["name"], s["face"], s["order"], s["count"]]), people, stock, room, closed, free,
+	var now := hash([squads.map(func(s: Dictionary) -> Array: return [s["name"], s["face"], s["order"], s["count"]]), people, stock, room, closed, free, hands, rack, made,
 		can_remove, battle, can_start, news, mode, keys, insets, card, chosen, tab, _held, _page, _strip_page, size, TranslationServer.get_locale()])
 	if now != _seen:
 		_seen = now
@@ -220,7 +228,8 @@ func _add_card() -> void:
 	var color := UiKit.OLIVE if everybody else UiKit.squad_color(card).darkened(0.22)
 	var people: Array = [] if everybody else squads[card]["people"]
 	var rows := 3 if people.size() == 1 else ceili(mini(people.size() - 1, PEOPLE) / 4.0)
-	var under := 214.0 + rows * 55.0
+	var gear := not rack.is_empty() and not everybody
+	var under := 214.0 + rows * 55.0 + (58.0 if gear else 0.0)
 	var high := 204.0 if everybody else under + (62.0 if others.size() > 0 else 6.0)
 	var item := get_canvas_item()
 	var panel := Rect2(from, Vector2(296, high))
@@ -278,6 +287,8 @@ func _add_card() -> void:
 			for line in tr("SQUAD_EMPTY").split("\n"):
 				UiKit.write(self, line, r.position + Vector2(132, y), 19, 256)
 				y += 27.0)
+	if gear:
+		_add_gear(from + Vector2(13, under - 57), told, color)
 	if others.is_empty():
 		return
 	var ready := chosen >= 0
@@ -295,6 +306,25 @@ func _add_card() -> void:
 			var paint := UiKit.squad_color(number)
 			UiKit.plate(item, r, paint.darkened(0.2) if down else paint, paint.lightened(0.4), 7, false)
 			UiKit.portrait(self, squads[number]["face"], r.grow(-4)))
+
+
+## Guns for the one who is chosen (or the foreman): gold is what he has, the number is what lies on the rack.
+func _add_gear(from: Vector2, told: Dictionary, color: Color) -> void:
+	var x := 0.0
+	for kind: String in GEAR:
+		var state: String = told["gear"].get(kind, "")
+		var some := int(rack[kind]) > 0 or state != ""
+		_add("kit:%d:%s" % [told["number"], kind] if some else "", Rect2(from + Vector2(x, 0), Vector2(86, 51)), func(r: Rect2, down: bool) -> void:
+			var has := state == "has"
+			var paint := UiKit.GOLD.darkened(0.12) if has else color.darkened(0.3) if down or not some else color.lightened(0.08)
+			UiKit.plate(get_canvas_item(), r, paint, UiKit.CREAM if state != "" else color.lightened(0.3), 8, false, 3.0 if state != "" else 2.0)
+			UiKit.put(self, GEAR[kind], r.position + Vector2(33 if kind != "grenades" else 28, 25), 52 if kind != "grenades" else 40,
+				Color.WHITE if some else Color(1, 1, 1, 0.4))
+			if state in ["comes", "goes"]:
+				UiKit.put(self, "boot", r.position + Vector2(70, 26), 24)
+			elif state == "":
+				UiKit.write(self, str(rack[kind]), r.position + Vector2(71, 27), 20, 26, UiKit.CREAM if some else UiKit.CREAM.darkened(0.4)))
+		x += 92.0
 
 
 static func _cell(from: Vector2, spot: int) -> Rect2:
@@ -323,6 +353,12 @@ func _add_piles() -> void:
 			UiKit.put(self, kind, r.position + Vector2(16, 17), 42)
 			UiKit.write(self, "%d/%d" % [have, room], r.position + Vector2(75, 18), 20, 76, UiKit.GOLD if have >= room else UiKit.CREAM))
 		y += 44.0
+	if hands.is_empty() or mode != "play":
+		return
+	_add("", Rect2(size.x - insets.z - 234, y, 118, 36), func(r: Rect2, _down: bool) -> void:
+		UiKit.plate(get_canvas_item(), r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 9, false)
+		UiKit.put(self, hands["icon"], r.position + Vector2(27, 17), 46)
+		UiKit.write(self, str(hands["count"]), r.position + Vector2(83, 18), 20, 60, Color("ff7a5c") if hands["short"] else UiKit.CREAM))
 
 
 ## The middle of what lies at the top: a card pushes it aside on a narrow screen.
@@ -457,5 +493,9 @@ func _draw_kind(r: Rect2, down: bool, kind: String) -> void:
 		UiKit.put(self, "shovel", low.get_center(), 30)
 	elif kind == "gun":
 		UiKit.put(self, "people", low.get_center(), 28)
-	if keys:
+	if made.has(kind):
+		var count: Array = made[kind]
+		UiKit.write(self, str(count[0]) + ("  +%d" % count[1] if count[1] > 0 else ""), Vector2(middle, r.position.y + 136), 20, r.size.x - 20,
+			UiKit.GOLD if count[1] > 0 else UiKit.CREAM)
+	if keys and KEYS.has(kind):
 		UiKit.write(self, KEYS.get(kind, ""), r.position + Vector2(r.size.x - 24, 46), 18, 0, UiKit.GOLD)

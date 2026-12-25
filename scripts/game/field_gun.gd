@@ -25,6 +25,7 @@ const ROLL := 1.15
 const ROLL_TURN := 1.1
 const PUSHING: Array[Vector3] = [Vector3(-0.42, 0, 0.72), Vector3(0.42, 0, 0.72)]
 const KICK := 0.7
+const LOAD := 14
 ## Own space, the barrel along -Z: gunner, loader, crates, the breech and the aiming wheel.
 const PLACES: Array[Vector3] = [Vector3(-0.52, 0, 0.65), Vector3(0.62, 0, 0.85)]
 const CRATES := Vector3(1.35, 0, 1.9)
@@ -38,6 +39,8 @@ var side := 1
 var crew: Array[PlayerSoldier] = [null, null]
 var tanks: Array[Tank] = []
 var shots := 0
+## Rounds beside it; -1: they never run out.
+var ammo := -1
 ## The player while he is the gunner, or null; what he aims at and whether he wants to fire.
 var player: PlayerSoldier
 var aim_by_hand := Vector3.INF
@@ -66,6 +69,10 @@ var _bags_in := 0.0
 
 func _init(on: Battlefield) -> void:
 	field = on
+	_build()
+
+
+func _build() -> void:
 	SoldierRig.load_model("gun_carriage", self)
 	_barrel = SoldierRig.load_model("gun_barrel", self)
 	_shell = SoldierRig.load_model("shell", self)
@@ -77,6 +84,15 @@ func place(at: Vector3, yaw: float) -> void:
 	_yaw = yaw
 	solid = field.add_solid("prop", self, at, yaw, Vector3(0.95, 0.6, 0.55))
 	_crates = field.add_solid("prop", SoldierRig.load_model("ammo_crate", field), _crate_place(), yaw + 0.4, Vector3(0.45, 0.2, 0.3))
+
+
+func full_load() -> int:
+	return LOAD
+
+
+## Where its place faces, whatever it aims at.
+func home_yaw() -> float:
+	return _yaw
 
 
 func owns(other: Battlefield.Solid) -> bool:
@@ -202,6 +218,11 @@ func in_front(at: Vector3) -> bool:
 	return p.z < 2.4 and p.z > -9.0 and absf(p.x) < 1.3 + maxf(0.0, -p.z) * 0.12
 
 
+## Where the gunner steps back to.
+func door() -> Vector3:
+	return to_global(PLACES[0] + Vector3(-0.5, 0, 0.8))
+
+
 func has_crew() -> bool:
 	return crew.any(func(m: PlayerSoldier) -> bool: return m != null and not m.down)
 
@@ -234,7 +255,7 @@ func step(delta: float) -> void:
 		_barrel.rotation.x = _pitch
 		return
 	if men > 0:
-		if _since > (BREATH_BY_HAND if player else BREATH):
+		if _since > (BREATH_BY_HAND if player else BREATH) * (PlayerSoldier.HUNGER if ammo == 0 else 1.0):
 			_load = minf(_load + delta * (1.0 if men == 2 else 0.5), LOADED)
 		_look -= delta
 		if player:
@@ -301,6 +322,8 @@ func _fire() -> void:
 	_load = 0.0
 	_since = 0.0
 	shots += 1
+	if ammo > 0:
+		ammo -= 1
 	var from := muzzle().origin
 	var way := -_barrel.global_basis.z.normalized()
 	field.shell(from, way, VoxelBuilding.SHELL, 1.1, self, side, player)

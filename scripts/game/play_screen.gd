@@ -274,7 +274,7 @@ func _process(delta: float) -> void:
 			if not gun.rolling and soldier.cargo == "" and gun.spot(0).distance_to(soldier.position) < 1.9:
 				_near_gun = gun
 		if _near == null and _near_gun == null:
-			_offer = yard.what(soldier.position, soldier.cargo)
+			_offer = yard.what(soldier.position, soldier.cargo, soldier)
 			if _near_machine and _offer.get("do", "") != "load":
 				_offer = {}
 			else:
@@ -374,6 +374,14 @@ func _work_machine(delta: float) -> void:
 		yard.big.put_in_place(machine)
 
 
+## The next thing in the hands of the player: one gun after another, then the shovel.
+func _next_tool() -> String:
+	if soldier.tool == "shovel":
+		return soldier.kit[0]
+	var place := soldier.kit.find(soldier.gun)
+	return soldier.kit[place + 1] if place + 1 < soldier.kit.size() else "shovel"
+
+
 ## Neither in a vehicle nor at a gun.
 func is_free() -> bool:
 	return tank == null and manned == null and machine == null
@@ -430,16 +438,20 @@ func _on_pressed(what: String) -> void:
 			else:
 				_set_mode("choose" if controls.mode == "draw" else "play")
 		"gun":
-			if controls.mode != "play" and guns.any(func(g: FieldGun) -> bool: return g.has_crew()):
+			if controls.mode != "play" and guns.any(func(g: FieldGun) -> bool: return not g is GunNest and g.has_crew()):
 				_set_mode("draw", what)
-		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut":
-			if controls.mode != "play" and yard.may(what):
+		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut", "armoury", "nest":
+			if controls.mode != "play" and yard.may(what) and (not what in ["nest", "armoury"] or yard.arms and (what == "armoury" or yard.arms.is_open())):
 				_set_mode("draw", what)
 		"work_truck", "bulldozer", "crane":
 			if controls.mode == "choose" and what in yard.on_offer():
 				_tell("MACHINE_ORDERED" if yard.order(what) else "MACHINE_NO_PLACE")
 				_set_mode("play")
 				Sounds.at(field, "voice_yes", helpers[0].body.position, -6.0)
+		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg":
+			if controls.mode == "choose" and yard.arms and yard.arms.may(what):
+				yard.arms.order(what)
+				Sounds.at(field, "hammer", soldier.position, -8.0)
 		"turn":
 			planner.turn_round()
 		"undo":
@@ -464,8 +476,13 @@ func _on_pressed(what: String) -> void:
 			if is_free():
 				var next := what
 				if what == "tool":
-					next = "rifle" if soldier.tool == "shovel" else "shovel"
-				soldier.tool = next
+					next = _next_tool()
+				if next in PlayerSoldier.GUNS:
+					soldier.take_gun(next)
+				soldier.tool = "shovel" if next == "shovel" else "rifle"
+		"grenade":
+			if is_free() and not _boarding:
+				soldier.throw_grenade(_aim)
 		"closer", "farther":
 			camera.zoom = clampf(camera.zoom * (0.9 if what == "closer" else 1.1), 0.6, 1.9)
 		"menu":
@@ -522,6 +539,9 @@ func _on_squad_pressed(words: PackedStringArray) -> void:
 		for foreman in called:
 			foreman.give_order(words[2])
 		Sounds.at(field, "voice_yes", called[0].body.position, -4.0)
+	elif words[0] == "kit":
+		helpers[int(words[1])].wish(words[2])
+		Sounds.at(field, "voice_yes", helpers[int(words[1])].body.position, -6.0)
 	elif words[0] == "move":
 		var man := helpers[int(words[1])]
 		man.join(all[int(words[2])])
@@ -589,9 +609,11 @@ func _man_gun(gun: FieldGun) -> void:
 func _leave_gun() -> void:
 	var gun := manned
 	manned = null
+	if not is_instance_valid(gun):
+		return
 	gun.leave()
 	if not soldier.down:
-		soldier.position = _on_ground(gun.to_global(FieldGun.PLACES[0] + Vector3(-0.5, 0, 0.8)))
+		soldier.position = _on_ground(gun.door())
 	_crew_changed()
 
 
@@ -771,6 +793,9 @@ func _refresh_hud() -> void:
 	var grabs := crane != null and yard.big.is_in_place(crane)
 	controls.has_trigger = machine == null or grabs
 	controls.fire_text = "TOUCH_FIRE" if not grabs else "TOUCH_LET_GO" if crane.held > 0 else "TOUCH_GRAB"
+	controls.has_grenades = is_free() and soldier.grenades >= 0 and soldier.cargo == ""
+	controls.grenades = soldier.grenades
+	controls.tool_icon = {"smg": "smg", "launcher": "launcher", "rifle": "rifle"}.get(_next_tool(), "shovel")
 	controls.tool_text = "TOUCH_RIFLE" if soldier.tool == "shovel" else "TOUCH_SHOVEL"
 	controls.ready_share = tank.ready_share() if tank else (manned.ready_share() if manned else soldier.ready_share())
 	controls.gun_sight = Vector2.INF
@@ -799,7 +824,7 @@ func _refresh_hud() -> void:
 	_hint.visible = not controls.touch and controls.mode != "choose" or controls.mode == "draw" and (not controls.has_ghosts or _kind_drawn in Yard.HOUSES)
 	var hint := "HINT_CRANE" if grabs else "HINT_CRANE_GO" if crane else "HINT_MACHINE" if machine else "HINT_TANK" if tank else "HINT_GUN" if manned else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
 	if controls.mode != "play":
-		hint = "HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn == "gun" else "HINT_DRAW"
+		hint = "HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn in ["gun", "nest"] else "HINT_DRAW"
 	if controls.mode == "draw" and _kind_drawn in Yard.HOUSES:  # what it is good for
 		var data: Dictionary = Yard.PLANS[_kind_drawn]
 		hint = "%s (%s: %d)" % [tr("HINT_" + _kind_drawn.to_upper()), tr(Yard.NAMES[data["item"]]), data["need"]]
@@ -826,11 +851,40 @@ func _refresh_panels() -> void:
 		var squad: Array[Helper] = [foreman]
 		squad.append_array(foreman.squad())
 		for one in squad:
-			people.append({"name": one.name, "face": one.face, "mood": "MOOD_HOSPITAL" if one.body.down else one.mood, "number": helpers.find(one)})
+			people.append({"name": one.name, "face": one.face, "mood": "MOOD_HOSPITAL" if one.body.down else one.mood, "number": helpers.find(one),
+				"gear": _gear_of(one)})
 		hud.squads.append({"name": foreman.name, "face": foreman.face, "order": foreman.order, "count": squad.size(), "people": people})
+	_refresh_arms()
 	hud.free = Game.build_at_once
 	hud.closed = _closed_kinds() if controls.mode == "choose" else {}
 	hud.refresh()
+
+
+func _gear_of(one: Helper) -> Dictionary:
+	var out := {}
+	if yard.arms:
+		for kind in Armoury.GEAR:
+			out[kind] = one.gear(kind)
+	return out
+
+
+## What the armoury has and makes, and what the player holds.
+func _refresh_arms() -> void:
+	hud.hands = {}
+	hud.rack = {}
+	hud.made = {}
+	if yard.arms == null:
+		return
+	if manned:
+		hud.hands = {"icon": "gun" if not manned is GunNest else "mg", "count": manned.ammo, "short": manned.ammo * 4 < manned.full_load()}
+	elif is_free():
+		var count := int(soldier.ammo.get(soldier.gun, 0))
+		hud.hands = {"icon": soldier.gun, "count": count, "short": count * 4 < int(PlayerSoldier.GUNS[soldier.gun]["load"])}
+	if yard.arms.house:
+		for kind in Armoury.GEAR:
+			hud.rack[kind] = yard.arms.spare(kind)
+		for kind in Armoury.MAKES:
+			hud.made[kind] = [int(yard.stock[Armoury.made_of(kind)]), yard.arms.count_of(kind)]
 
 
 ## What cannot be built now, and why.
@@ -839,7 +893,18 @@ func _closed_kinds() -> Dictionary:
 	for kind in Yard.HOUSES:
 		if not yard.may(kind):
 			out[kind] = "CLOSED_ENOUGH"
-	if not guns.any(func(g: FieldGun) -> bool: return g.has_crew()):
+	if yard.arms == null:
+		out["armoury"] = "CLOSED_HERE"
+	for kind: String in ["nest"] + Array(Armoury.MAKES):
+		if yard.arms == null:
+			out[kind] = "CLOSED_HERE"
+		elif not yard.arms.is_open():
+			out[kind] = "CLOSED_ARMOURY"
+		elif kind == "nest" and not yard.may(kind):
+			out[kind] = "CLOSED_ENOUGH"
+		elif kind != "nest" and not yard.arms.may(kind):
+			out[kind] = "CLOSED_FULL"
+	if not guns.any(func(g: FieldGun) -> bool: return not g is GunNest and g.has_crew()):
 		out["gun"] = "CLOSED_GUN"
 	for kind in Yard.MACHINES:
 		if not kind in yard.on_offer():

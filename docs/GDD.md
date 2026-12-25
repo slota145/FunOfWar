@@ -172,6 +172,29 @@ Pomysły autora, ustalona kolejność:
 - Bez dźwigu kierowca ładuje ręcznie, a bez kupki dłużej grzebie w złomie. Każda maszyna przydaje się więc też osobno.
 - Rekord fal zapisuje się po każdej odpartej fali i widać go w menu.
 
+## Zbrojownia
+
+Decyzje autora: osobny budynek, broń wybierana na karcie oddziału, bez amunicji jest słabiej, ale nikt nie przestaje strzelać.
+
+- **Budynek** (16 sztuk złomu, jeden na bazę): dwa stoły przed wejściem, stojak na broń i stos skrzyń po bokach. Wygląd jest tymczasowy.
+- **Zamówienia** z panelu „Buduj”, najwyżej osiem naraz, na każdym stole jedno. Złom noszą i składają pomocnicy z rozkazem „buduj” albo gracz.
+
+| Co | Złom | Do czego |
+|---|---|---|
+| Amunicja (2 skrzynie) | 2 | ładownice ludzi, działo i cekaemy |
+| Pistolet maszynowy | 4 | szybki ogień z bliska |
+| Granaty (3 sztuki) | 2 | grupki wrogów, zostają leje |
+| Rakietnica | 6 | czołgi: trzy celne rakiety |
+| Cekaem | 8 | stanowisko z worków, zatrzymuje piechotę |
+
+- **Rozdawanie:** na karcie oddziału gracz wybiera człowieka i broń. Człowiek idzie po nią do stojaka, a po ponownym kliknięciu ją odnosi.
+  Gracz bierze swoją sam. Rakietnicę pomocnik wyciąga tylko na czołg.
+- **Stanowisko cekaemu** (najwyżej trzy): gracz planuje je jak worki, cekaem zamawia się sam. W czasie szturmu obsadza je dwóch ludzi,
+  może też stanąć gracz. Gdy worki się rozlecą, przepada.
+- **Amunicja:** wszyscy zaczynają z pełnymi ładownicami. Pomocnicy z rozkazem „buduj” albo „zbieraj” zanoszą skrzynie tam, gdzie ich brakuje,
+  a kto stoi blisko, uzupełnia zapas. Kto ma pusto, strzela ok. 2,6 raza wolniej. Wróg amunicji nie liczy.
+- **Siła** (rozegrane bitwy bez gracza, dwa baraki i umocnienia): bez zbrojowni sztab pada około 6. fali, z pełnym stojakiem co najmniej 12 fal odpartych.
+
 ## Test wielkich bitew
 
 **Pomysł autora:** test w menu pokazuje coraz większe bitwy, wszystko mierzy i daje wyniki do skopiowania.

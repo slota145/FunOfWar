@@ -37,7 +37,7 @@ UPDATE_RETRY,Spróbuj ponownie,Try again
 UPDATE_ONLY_EXPORTED,Aktualizacje działają w zainstalowanej grze (nie w edytorze).,Updates work in the installed game (not in the editor).
 UPDATE_SEE_MENU,Nowa wersja czeka w menu głównym.,A new version is waiting in the main menu.
 INFO_MISSING,Brak pliku z opisem.,The document is missing.
-HINT_RIFLE,"WASD: ruch   |   Mysz: celowanie, lewy przycisk: strzał   |   Q: łopata   |   V: widok   |   B: buduj   |   T: oddziały","WASD: move   |   Mouse: aim, left button: shoot   |   Q: shovel   |   V: view   |   B: build   |   T: squads"
+HINT_RIFLE,"WASD: ruch   |   Mysz: cel i strzał   |   Q: broń   |   C: granat   |   V: widok   |   B: buduj   |   T: oddziały","WASD: move   |   Mouse: aim, shoot   |   Q: gun   |   C: grenade   |   V: view   |   B: build   |   T: squads"
 HINT_SHOVEL,WASD: ruch   |   Trzymaj lewy przycisk: kopanie   |   Q: karabin   |   V: widok   |   B: buduj   |   T: oddziały,WASD: move   |   Hold left button: dig   |   Q: rifle   |   V: view   |   B: build   |   T: squads
 HINT_TANK,"W, S: jazda   |   A, D: skręt   |   Lewy przycisk: ognia!   |   F: wysiądź   |   V: widok   |   Esc: pauza","W, S: drive   |   A, D: turn   |   Left button: fire!   |   F: get out   |   V: view   |   Esc: pause"
 TOUCH_FIRE,Ognia!,Fire!
@@ -135,7 +135,7 @@ PLAN_GUN,Działo,Gun
 TOUCH_MAN_GUN,Do działa!,Man the gun
 TOUCH_LEAVE_GUN,Odejdź,Leave
 HINT_GUN,"Mysz: celowanie, lewy przycisk: ognia!   |   F: odejdź   |   V: widok   |   Esc: pauza","Mouse: aim, left button: fire!   |   F: leave   |   V: view   |   Esc: pause"
-HINT_DRAW_GUN,"Dotknij, gdzie ma stanąć działo. Przeciągnij w stronę, w którą ma celować.",Tap where the gun should stand. Drag towards what it should aim at.
+HINT_DRAW_GUN,"Dotknij, gdzie ma stanąć. Przeciągnij w stronę, w którą ma celować.",Tap where it should stand. Drag towards what it should aim at.
 GUN_ROLLS,Obsługa pcha działo!,The crew is pushing the gun!
 GUN_NO_WAY,Tam działo nie dojedzie.,The gun cannot get there.
 WAVE_MENDED,Odparci! Brygadziści już planują naprawy.,Beaten! The foremen are already planning repairs.
@@ -232,3 +232,25 @@ READY_SHORT,Gotowi!,Ready!
 DEV_BUILD,Budowanie od ręki,Instant building
 DEV_BUILD_NOTE,"Do testów: za darmo, bez rekordu","For testing: free, no record"
 END_CONJURED,Budowanie od ręki: bez rekordu,Instant building: no record
+PLAN_ARMOURY,Zbrojownia,Armoury
+PLAN_NEST,Stanowisko cekaemu,Machine gun nest
+PLAN_MAKE_AMMO,Amunicja (2 skrzynie),Ammunition (2 crates)
+PLAN_MAKE_SMG,Pistolet maszynowy,Submachine gun
+PLAN_MAKE_GRENADES,Granaty,Grenades
+PLAN_MAKE_LAUNCHER,Rakietnica,Rocket launcher
+PLAN_MAKE_MG,Cekaem,Heavy machine gun
+ITEM_AMMO,Amunicja,Ammunition
+ITEM_MG,Cekaem,Machine gun
+SIGN_ARMOURY,Stojak z bronią,Weapon rack
+HINT_ARMOURY,Zbrojownia: tu ludzie robią broń i amunicję ze złomu.,Armoury: here people make guns and ammunition from scrap.
+RAISED_ARMOURY,Zbrojownia gotowa! Zamów broń i amunicję w „Buduj”.,The armoury is ready! Order guns and ammunition in the build panel.
+NEST_READY,Cekaem na stanowisku! Załoga zaraz przyjdzie.,The machine gun is in place! Its crew is on the way.
+CLOSED_ARMOURY,Potrzebna zbrojownia,Needs an armoury
+CLOSED_FULL,Dość zamówień,Enough orders
+USE_ARM_SMG,Weź pistolet maszynowy,Take the submachine gun
+USE_ARM_LAUNCHER,Weź rakietnicę,Take the rocket launcher
+USE_ARM_GRENADES,Weź granaty,Take grenades
+USE_TAKE_AMMO,Weź skrzynię amunicji,Take a crate of ammunition
+MOOD_ARM,Idzie po broń,Fetches a gun
+MOOD_DISARM,Oddaje broń,Brings the gun back
+MOOD_SUPPLY,Niesie amunicję,Carries ammunition

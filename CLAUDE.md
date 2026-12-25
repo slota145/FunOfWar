@@ -67,7 +67,8 @@ Zaplecze: `yard.gd` (surowce, plany, wszystkie prace), `planner.gd` (rysowanie u
 Maszyny do złomu: `scrapyard.gd` (wielkie złomowisko i praca maszyn), `machine.gd` (jazda), `crane.gd` (szczypce), `scripts/art/machine_rig.gd` (montaż z części).
 Wspólne dla poligonu i bitwy (gracz, kamera, zaplecze, pauza): `play_screen.gd`. Obrona mostu: `bridge_battle.gd` (mapa, fale, sztab, lazaret),
 `trooper.gd` (głowa żołnierza obu stron), `field_gun.gd` (działo z obsługą). Po zmianie siły broni lub fal rozegraj bitwy: `tools/bridge_sim.gd`.
-Zdjęcia: `tools/range_shot.gd`, `tools/yard_shot.gd`, `tools/bridge_shot.gd`, `tools/base_shot.gd`, `tools/machines_shot.gd`. Test wielkich bitew: `scripts/game/battle_test.gd`
+Broń: `armoury.gd` (zamówienia, stojak, skrzynie na linii), `gun_nest.gd` (cekaem, odmiana działa), `PlayerSoldier.GUNS` (siła broni).
+Zdjęcia: `tools/armoury_shot.gd`, `tools/range_shot.gd`, `tools/yard_shot.gd`, `tools/bridge_shot.gd`, `tools/base_shot.gd`, `tools/machines_shot.gd`. Test wielkich bitew: `scripts/game/battle_test.gd`
 (raport od autora czytaj według wiersza `columns`), zdjęcia: `tools/battle_shot.gd`. Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
 
 ## Aktualizacje gry

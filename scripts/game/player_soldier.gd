@@ -16,11 +16,37 @@ const RELOAD := 1.6
 ## Digging is quicker here than in the model's own pace.
 const DIG_PACE := 1.7
 const REACH := 1.5
+## Guns: seconds until the next burst, bullets of a burst and seconds between them, the share of [member damage],
+## how much wider the shots of a helper stray, rounds in the pouches, and the muzzle in the gun's own space.
+const GUNS := {
+	"rifle": {"model": "rifle", "reload": RELOAD, "burst": 1, "pace": 0.0, "damage": 1.0, "stray": 1.0, "load": 20, "muzzle": 0.66},
+	"smg": {"model": "submachine_gun", "reload": 1.5, "burst": 10, "pace": 0.1, "damage": 0.5, "stray": 1.5, "load": 90, "muzzle": 0.5},
+	"launcher": {"model": "rocket_launcher", "reload": 4.5, "burst": 1, "pace": 0.0, "damage": 1.0, "stray": 0.5, "load": 4, "muzzle": 0.7},
+}
+## Grenades in a pouch, how far they fly, and the seconds of a throw and of the moment when the hand lets go.
+const GRENADES := 3
+const THROW := 17.0
+const THROW_TIME := 0.9
+const LET_GO := 0.45
+## With empty pouches there is only what he finds in his pockets: everything takes so many times longer.
+const HUNGER := 2.6
+## And that many bullets at once.
+const SCRAPED := 3
 const DUCK := -0.68
+const ROCKET_SPEED := 38.0
 
 var field: Battlefield
 var rig: SoldierRig
 var tool := "rifle"
+## The gun in his hands and all that he has.
+var gun := "rifle"
+var kit: Array[String] = ["rifle"]
+## Rounds for each gun; empty: they never run out.
+var ammo := {}
+## -1: he has no pouch for them.
+var grenades := -1
+## Shots so far.
+var fired := 0
 ## Rifles are up all the time in the views from behind and from the eyes.
 var always_aims := false
 var pitch := 0.0
@@ -44,6 +70,11 @@ var _since := 100.0
 var _dig := -1.0
 var _dug := 0
 var _bolt_heard := true
+## Bullets left of this burst.
+var _mag := 0
+var _throw := -1.0
+var _throw_at := Vector3.ZERO
+var _pin: Node3D
 var _step := 0.0
 ## What he carries: "", "scrap" or "bags".
 var cargo := ""
@@ -96,7 +127,9 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 	if cargo != "":
 		pass  # both hands are full
 	elif tool == "rifle":
-		if trigger and _since >= RELOAD and absf(angle_difference(rotation.y, atan2(-to.x, -to.z))) < 0.3:
+		if _since >= reload():
+			_mag = mini(int(GUNS[gun]["burst"]), SCRAPED if is_short() else 100)
+		if trigger and _mag > 0 and _since >= float(GUNS[gun]["pace"]) and _throw < 0.0 and absf(angle_difference(rotation.y, atan2(-to.x, -to.z))) < 0.3:
 			_shoot(aim)
 		_work_bolt()
 	elif trigger and not digging:
@@ -104,6 +137,8 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 		_dug = 0
 	if _dig >= 0.0:
 		_keep_digging(delta, aim)
+	if _throw >= 0.0:
+		_keep_throwing(delta)
 	_pose(aims)
 
 
@@ -187,6 +222,7 @@ func hurt(amount: float, from: Vector3, by: PlayerSoldier) -> void:
 	put_down()
 	_stop_toil()
 	_dig = -1.0
+	_stop_throwing()
 	Sounds.at(field, "voice_ouch", position, -3.0)
 	# no blood here: a puff, and only the helmet is left
 	field.effects.burst("smoke", position + Vector3.UP * 0.8, Vector3.UP, Color(0.96, 0.95, 0.90, 0.9))
@@ -226,17 +262,156 @@ func keep_apart(others: Array[Vector3], room: float, delta: float) -> void:
 
 ## Where bullets leave the rifle.
 func muzzle() -> Vector3:
-	return rig.rifle.global_transform * Vector3(0, 0.02, -0.66)
+	return rig.rifle.global_transform * Vector3(0, 0.02, -float(GUNS[gun]["muzzle"]))
 
 
 func _shoot(aim: Vector3) -> void:
+	var burst := int(GUNS[gun]["burst"])
+	var first := _mag == mini(burst, SCRAPED if is_short() else 100)
 	_since = 0.0
-	_bolt_heard = false
+	_mag -= 1
+	fired += 1
+	if not ammo.is_empty():
+		ammo[gun] = maxi(0, int(ammo.get(gun, 0)) - 1)
 	var from := muzzle()
-	field.bullet(from, aim, self)
+	if gun == "launcher":
+		_fire_rocket(from, aim)
+		return
+	_bolt_heard = burst > 1
+	field.bullet(from, aim, self, damage * float(GUNS[gun]["damage"]))
+	if burst > 1:
+		field.effects.flash(from, 1.8)
+		if first:
+			Sounds.at(field, "smg_burst", from, -5.0)
+		return
 	field.effects.flash(from, 2.5)
 	field.effects.burst("dust", from, (aim - from).normalized(), Color(0.85, 0.82, 0.76))
 	Sounds.at(field, ["rifle_shot_a", "rifle_shot_b"][randi() % 2], from, -3.0)
+
+
+func _fire_rocket(from: Vector3, aim: Vector3) -> void:
+	var way := (aim - from).normalized()
+	field.shell(from, way, VoxelBuilding.GRENADE, 1.1, self, side, self, "rocket", ROCKET_SPEED)
+	field.effects.flash(from, 4.0)
+	field.effects.burst("smoke", from - way * 1.6, -way, Color(0.85, 0.82, 0.76, 0.8))
+	Sounds.at(field, "rocket_shot", from, -3.0)
+
+
+# --- guns and grenades ---
+
+func reload() -> float:
+	return float(GUNS[gun]["reload"]) * (HUNGER if is_short() else 1.0)
+
+
+## Out of rounds for the gun in his hands.
+func is_short() -> bool:
+	return not ammo.is_empty() and int(ammo.get(gun, 0)) <= 0
+
+
+## The burst is over, the next one takes a while.
+func has_paused() -> bool:
+	return _mag <= 0
+
+
+func take_gun(kind: String) -> void:
+	if gun == kind:
+		return
+	gun = kind
+	rig.take(GUNS[kind]["model"])
+	_mag = 0
+	_since = 0.0
+	_bolt_heard = true
+
+
+## Something from the armoury for him to keep: a gun with full pouches, or grenades.
+func equip(kind: String) -> void:
+	if kind == "grenades":
+		grenades = GRENADES
+		return
+	if not kind in kit:
+		kit.append(kind)
+	if not ammo.is_empty():
+		ammo[kind] = GUNS[kind]["load"]
+	if kind != "launcher":
+		take_gun(kind)
+
+
+func unequip(kind: String) -> void:
+	if kind == "grenades":
+		grenades = -1
+		return
+	kit.erase(kind)
+	ammo.erase(kind)
+	if gun == kind:
+		take_gun(main_gun())
+
+
+func has(kind: String) -> bool:
+	return grenades >= 0 if kind == "grenades" else kind in kit
+
+
+## What he fights people with.
+func main_gun() -> String:
+	return "smg" if "smg" in kit else "rifle"
+
+
+## The share of rounds that he has left, by the emptiest of his pouches.
+func supply() -> float:
+	if ammo.is_empty():
+		return 1.0
+	var out := 1.0
+	for kind in kit:
+		if kind != "rifle" or main_gun() == "rifle":
+			out = minf(out, float(ammo.get(kind, 0)) / float(GUNS[kind]["load"]))
+	return out if grenades < 0 else minf(out, 0.5 + 0.5 * grenades / GRENADES)
+
+
+## Fills all pouches; returns how much of them was empty (1 = one whole pouch).
+func fill_up() -> float:
+	var out := 0.0
+	if not ammo.is_empty():
+		for kind in kit:
+			out += 1.0 - float(ammo.get(kind, 0)) / float(GUNS[kind]["load"])
+			ammo[kind] = GUNS[kind]["load"]
+	if grenades >= 0:
+		out += 1.0 - float(grenades) / GRENADES
+		grenades = GRENADES
+	return out
+
+
+## Pulls the pin; the grenade leaves his hand a moment later.
+func throw_grenade(at: Vector3) -> bool:
+	if grenades <= 0 or _throw >= 0.0 or cargo != "" or down:
+		return false
+	_stop_toil()
+	_dig = -1.0
+	grenades -= 1
+	_throw = 0.0
+	var way := at - position
+	way.y = 0.0
+	at = position + way.limit_length(THROW)
+	_throw_at = Vector3(at.x, field.floor_at(at.x, at.z, position.y + 3.0), at.z)
+	_pin = SoldierRig.load_model("grenade", rig.skeleton)
+	return true
+
+
+func _keep_throwing(delta: float) -> void:
+	var before := _throw
+	_throw += delta
+	var to := _throw_at - position
+	rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-delta * 14.0))
+	if before < LET_GO and _throw >= LET_GO:
+		field.throw(to_global(Vector3(0.25, 1.75, -0.35)), _throw_at, side, self)
+		_pin.hide()
+	if _throw >= THROW_TIME:
+		_stop_throwing()
+
+
+func _stop_throwing() -> void:
+	_throw = -1.0
+	if _pin:
+		_pin.queue_free()
+		_pin = null
 
 
 func _work_bolt() -> void:
@@ -270,7 +445,13 @@ func _keep_digging(delta: float, aim: Vector3) -> void:
 
 
 func _pose(aims: bool) -> void:
-	if _dig >= 0.0:
+	if _throw >= 0.0:
+		var back := smoothstep(0.0, 0.3, _throw) * (1.0 - smoothstep(0.32, LET_GO, _throw))
+		var ahead := smoothstep(0.34, LET_GO + 0.05, _throw) * (1.0 - smoothstep(0.65, THROW_TIME, _throw))
+		var hand := Vector3(0.30, 1.05, -0.30).lerp(Vector3(0.36, 1.58, 0.28), back).lerp(Vector3(0.18, 1.45, -0.55), ahead)
+		rig.pose_work(0.12 + 0.35 * ahead - 0.15 * back, -0.5 * back, Vector3(-0.30, 1.20, -0.42), hand)
+		_pin.position = hand + Vector3(0, 0.06, 0)
+	elif _dig >= 0.0:
 		rig.pose_dig(_dig)
 	elif cargo != "":
 		rig.pose_carry(_walk, _cargo_node, walking)
@@ -280,7 +461,7 @@ func _pose(aims: bool) -> void:
 		else:
 			rig.pose_stand(_t, rig.shovel)
 	elif aims:
-		rig.pose_aim(_since, pitch, _walk if walking else -1.0)
+		rig.pose_aim(_since if gun == "rifle" else minf(_since, 0.44), pitch, _walk if walking else -1.0)
 	elif walking:
 		rig.pose_walk(_walk)
 	else:
@@ -289,7 +470,7 @@ func _pose(aims: bool) -> void:
 
 ## How ready the next shot is, 0 to 1.
 func ready_share() -> float:
-	return clampf(_since / RELOAD, 0.0, 1.0) if tool == "rifle" else 1.0
+	return clampf(_since / reload(), 0.0, 1.0) if tool == "rifle" and _mag <= 0 else 1.0
 
 
 # --- carrying and working ---

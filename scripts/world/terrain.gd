@@ -5,6 +5,8 @@ extends Node3D
 
 enum { GRASS, SOIL, ROAD, SCORCHED, RUT }
 
+## Blasts dig no deeper than this many voxels below the first ground.
+const CRATER_DEPTH := -3
 const VOXEL := 0.25
 ## Columns along one side of a chunk.
 const CHUNK := 32
@@ -118,6 +120,7 @@ func pile(at: Vector3, radius: float, count: int) -> void:
 
 
 ## A crater with a scorched bowl and a low rim.
+## Many of them in one place never make a pit that nobody can leave, nor a wall around it.
 func crater(at: Vector3, radius: float) -> void:
 	for i in _disc(at, radius * 1.45):
 		var x := i % size
@@ -126,8 +129,8 @@ func crater(at: Vector3, radius: float) -> void:
 		if far < 1.0:
 			var bowl := at.y - radius * 0.62 * sqrt(1.0 - far * far)
 			var down := mini(0, roundi(bowl / VOXEL) - _tops[i])
-			_change(i, maxi(down, -3), SCORCHED if far < 0.75 else SOIL)
-		elif randf() < 0.55:
+			_change(i, maxi(maxi(down, -3), mini(0, CRATER_DEPTH - _tops[i] + _first[i])), SCORCHED if far < 0.75 else SOIL)
+		elif _tops[i] - _first[i] < 1 and randf() < 0.55:
 			_change(i, 1, SOIL)
 
 

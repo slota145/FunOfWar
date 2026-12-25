@@ -5,6 +5,8 @@ extends RefCounted
 const ORDERS: Array[String] = ["build", "gather", "follow"]
 ## Room that people keep between each other.
 const APART := 0.75
+## So many carry ammunition at the same time.
+const CARRIERS := 4
 
 ## Key of his name.
 var name := ""
@@ -43,6 +45,9 @@ var _label: Label3D
 ## Things he could not reach: he leaves them for a while (target -> time when he tries again).
 var _avoid := {}
 var _t := 0.0
+## Things to fetch from the rack of the armoury, or with a "-" to bring back.
+var wishes: Array[String] = []
+var _asked := 0.0
 
 
 func _init(called: String, man: PlayerSoldier, at: Yard, map: PathMap, boss: Node3D) -> void:
@@ -72,6 +77,93 @@ func _start_afresh() -> void:
 	_fetching = null
 	_way.clear()
 	_rest = 0.0
+
+
+## Whether there is something more useful to do in a battle than shooting: building, ammunition, a new gun.
+func wants_work() -> bool:
+	if not job.is_empty() and yard.valid(job, body.cargo):
+		return true
+	if yard.field.now < _asked:
+		return false
+	_asked = yard.field.now + randf_range(0.5, 0.9)
+	job = {}
+	if order == "build" or not wishes.is_empty() or body.cargo == "ammo":
+		job = _choose()
+	elif order == "gather" and body.cargo == "":
+		job = _supply()
+	if job.is_empty():
+		return false
+	_way.clear()
+	_nearest = 1000.0
+	_tries = 0
+	body.always_aims = false
+	body.ducks = false
+	return true
+
+
+# --- his gear ---
+
+## "has", "comes" (he is on his way), "goes" (he brings it back) or "".
+func gear(kind: String) -> String:
+	if "-" + kind in wishes:
+		return "goes"
+	return "has" if body.has(kind) else "comes" if kind in wishes else ""
+
+
+func wish(kind: String) -> void:
+	var arms := yard.arms
+	match gear(kind):
+		"goes":
+			wishes.erase("-" + kind)
+		"comes":
+			wishes.erase(kind)
+			arms.keep(kind, -1)
+		"has":
+			wishes.append("-" + kind)
+		_:
+			if arms.spare(kind) <= 0:
+				return
+			wishes.append(kind)
+			arms.keep(kind, 1)
+	if job.get("do", "") in ["arm", "disarm"]:
+		job = {}
+	_rest = 0.0
+	_asked = 0.0
+
+
+func _next_wish() -> Dictionary:
+	var one := wishes[0]
+	return yard.offer("disarm", one.trim_prefix("-")) if one.begins_with("-") else yard.offer("arm", one)
+
+
+func _got_it(done: Dictionary) -> void:
+	if done["do"] == "arm":
+		wishes.erase(done["target"])
+		yard.arms.keep(done["target"], -1)
+	else:
+		wishes.erase("-" + str(done["target"]))
+
+
+## Ammunition for those on the line who have none near them.
+func _supply() -> Dictionary:
+	var arms := yard.arms
+	if arms == null or not arms.is_open() or arms.wanted.is_empty():
+		return {}
+	if body.cargo != "ammo":
+		var busy := mates.filter(func(m: Helper) -> bool:
+			return m != self and (m.body.cargo == "ammo" or m.job.get("do", "") == "take" and str(m.job["target"]) == "ammo")).size()
+		var take := yard.offer("take", "ammo")
+		return take if busy < mini(arms.wanted.size(), CARRIERS) and int(yard.stock["ammo"]) > busy and _may(take) else {}
+	var best := {}
+	var nearest := 1000.0
+	for at in arms.wanted:
+		var taken := mates.any(func(m: Helper) -> bool:
+			return m != self and m.job.get("do", "") == "supply" and at.distance_to(m.job["target"]) < Armoury.NEAR)
+		var far := body.position.distance_to(at)
+		if not taken and far < nearest and _may(yard.offer("supply", at)):
+			nearest = far
+			best = yard.offer("supply", at)
+	return best
 
 
 ## The people of this foreman, without himself.
@@ -120,6 +212,8 @@ func step(delta: float) -> void:
 	if _at_job():
 		_way.clear()
 		if yard.act(body, job, delta):
+			if job["do"] in ["arm", "disarm"]:
+				_got_it(job)
 			job = {}  # the next one follows at once
 	elif not _walk(delta, _spot()):
 		_avoid[_name_of(job)] = _t + 15.0
@@ -141,8 +235,13 @@ func _choose() -> Dictionary:
 	var cargo := body.cargo
 	var before := _fetching
 	_fetching = null
+	if not wishes.is_empty() and cargo == "":
+		return _next_wish()
 	if order == "follow":
 		return {}  # his hands stay as they are
+	var ammunition := _supply() if cargo in ["", "ammo"] else {}
+	if not ammunition.is_empty():
+		return ammunition
 	if cargo != "":
 		if order == "build":
 			# first the plan for which he took it
@@ -166,12 +265,15 @@ func _choose() -> Dictionary:
 	for together: bool in [false, true]:
 		for plan in yard.plans:
 			var work := yard.offer("build", plan)
-			if not _may(work):
+			if not _may(work) or not yard.is_next(plan):
 				continue
-			if plan.can_work() and (together or not _mate_at(plan)):
+			if plan.can_work() and (together and not plan.kind in Armoury.MAKES or not _mate_at(plan)):
 				return work
 			if plan.lacks() > _coming(plan):
 				var kind: String = plan.data()["item"]
+				if not kind in Yard.KINDS and int(yard.stock[kind]) <= _mates_with("take", kind) \
+						and not yard.loose.any(func(item: Dictionary) -> bool: return item["kind"] == kind and not _mate_at(item["node"])):
+					continue  # it is still being made
 				_fetching = plan
 				return yard.offer("take", kind) if int(yard.stock[kind]) > _mates_with("take", kind) else _source(kind)
 	return {}
@@ -240,7 +342,7 @@ func _at_job() -> bool:
 			var far: float = job["target"].far(at)
 			# beside bags and wire, not in the middle of them
 			return far < 1.1 and (far > 0.28 or job["target"].kind == "trench" or job["do"] == "deliver")
-		"store", "take":
+		"store", "take", "arm", "disarm":
 			return yard._pile_far(job["target"], at) < 0.9
 		"fill":
 			return Vector2(at.x - yard.sand_at.x, at.z - yard.sand_at.z).length() < 1.9
@@ -264,6 +366,8 @@ func _spot() -> Vector3:
 			if number % 3 == 0:
 				return at + Vector3(along * plan.half.x, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.7)).rotated(Vector3.UP, plan.yaw)
 			return at + Vector3((1.0 if number % 3 == 1 else -1.0) * (plan.half.x + 0.7), 0, along * plan.half.z).rotated(Vector3.UP, plan.yaw)
+		if plan.kind in Armoury.MAKES:  # the smith in the middle, the carriers beside him; the wall is behind the bench
+			return at + Vector3((number % 3 - 1) * 0.3, 0, -plan.half.z - 0.5).rotated(Vector3.UP, plan.yaw)
 		return at + Vector3(0, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.6)).rotated(Vector3.UP, plan.yaw)
 	return at
 

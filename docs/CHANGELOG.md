@@ -2,6 +2,16 @@
 
 ## Poprawki do 0.1.0
 
+- **Zbrojownia!** Nowy budynek za 16 sztuk złomu. Pod „Buduj” jest zakładka z bronią: zamawiasz, a ludzie noszą złom
+  na stoły i składają zamówienie (widać je na blacie). Wygląd budynku jest na razie tymczasowy.
+- **Pistolet maszynowy, rakietnica i granaty** trafiają na stojak. Na karcie oddziału wybierz człowieka i kliknij broń,
+  a sam po nią pójdzie. Drugie kliknięcie: odnosi. Ty bierzesz swoją prosto ze stojaka.
+- **Stanowisko cekaemu:** krąg z worków i ciężki karabin maszynowy, najwyżej trzy. Obsługuje je dwóch ludzi albo Ty.
+- **Rakiety na czołgi:** kto ma rakietnicę, sam ją wyciąga, gdy zobaczy czołg.
+- **Granaty:** okrągły przycisk obok strzału (na PC klawisz C). Rozpędzają grupki i zostawiają leje.
+- **Amunicja w skrzyniach:** każdy zaczyna z pełnymi ładownicami, a pomocnicy donoszą skrzynie na linię. Bez nich dalej
+  strzelają, tylko dużo wolniej. Liczbę naboi widać pod workami.
+- Wybuchy w jednym miejscu nie robią już dołu, z którego nikt nie wyjdzie.
 - **Przełącznik do testów w pauzie:** „Budowanie od ręki” stawia wszystko natychmiast i za darmo. Taka bitwa nie liczy się
   do rekordu, a po ponownym włączeniu gry przełącznik jest wyłączony.
 - **Sześć baraków zamiast trzech:** do bazy przyjedzie nawet 24 pomocników.

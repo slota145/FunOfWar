@@ -45,6 +45,7 @@ var people: Array[PlayerSoldier] = []
 ## (x, z) -> whether the water is too deep to walk there. Unset: no water.
 var deep: Callable
 ## Flying shells: {"node", "way", "left", "power", "crater", "from"}.
+var _grenades: Array[Dictionary] = []
 var _shells: Array[Dictionary] = []
 
 
@@ -259,7 +260,8 @@ func person_on(from: Vector3, to: Vector3, side: int) -> PlayerSoldier:
 
 
 ## One rifle bullet towards a point; returns what it hit ("person" for somebody of the other side).
-func bullet(from: Vector3, towards: Vector3, shooter: PlayerSoldier = null) -> Dictionary:
+## [param damage]: what it takes, without it as much as the shooter's rifle.
+func bullet(from: Vector3, towards: Vector3, shooter: PlayerSoldier = null, damage := -1.0) -> Dictionary:
 	var end := from + (towards - from).normalized() * 120.0
 	var hit := cast(from, end)
 	var man := person_on(from, hit.get("position", end), shooter.side) if shooter and not people.is_empty() else null
@@ -268,7 +270,7 @@ func bullet(from: Vector3, towards: Vector3, shooter: PlayerSoldier = null) -> D
 		var spot := from + (end - from).normalized() * far
 		effects.tracer(from, spot)
 		effects.burst("dust", spot, (from - spot).normalized(), Color("d8cfae"))
-		man.hurt(shooter.damage, from, shooter)
+		man.hurt(damage if damage >= 0.0 else shooter.damage, from, shooter)
 		return {"position": spot, "kind": "person", "node": man}
 	effects.tracer(from, hit.get("position", end))
 	if hit.is_empty():
@@ -298,18 +300,43 @@ func bullet(from: Vector3, towards: Vector3, shooter: PlayerSoldier = null) -> D
 
 ## A tank shell. [param power] is one of VoxelBuilding's hits, [param crater] the radius of its hole in the ground.
 func shell(from: Vector3, way: Vector3, power: Vector2, crater: float, from_node: Node3D, side := 0,
-		by: PlayerSoldier = null) -> void:
-	var node := SoldierRig.load_model("heavy_shell", self)
-	node.scale = Vector3.ONE * 0.8
+		by: PlayerSoldier = null, model := "heavy_shell", speed := SHELL_SPEED) -> void:
+	var node := SoldierRig.load_model(model, self)
+	node.scale = Vector3.ONE * (0.8 if model == "heavy_shell" else 1.3)
 	node.transform = Transform3D(Basis.looking_at(way), from)
-	_shells.append({"node": node, "way": way.normalized(), "left": 160.0, "power": power, "crater": crater, "from": from_node, "side": side,
+	_shells.append({"node": node, "way": way.normalized(), "speed": speed, "left": 160.0, "power": power, "crater": crater, "from": from_node, "side": side,
 		"over": from_node.position if from_node is FieldGun else Vector3.INF, "by": by})
 
 
+## A hand grenade in a high arc; it goes off where it lands, or at the wall in its way.
+func throw(from: Vector3, to: Vector3, side: int, by: PlayerSoldier) -> void:
+	var node := SoldierRig.load_model("grenade", self)
+	node.position = from
+	_grenades.append({"node": node, "from": from, "to": to, "t": 0.0, "time": 0.55 + from.distance_to(to) * 0.05, "side": side, "by": by})
+
+
+func _move_grenades(delta: float) -> void:
+	for one: Dictionary in _grenades.duplicate():
+		var node: Node3D = one["node"]
+		one["t"] = float(one["t"]) + delta
+		var time: float = one["time"]
+		var k := minf(float(one["t"]) / time, 1.0)
+		var from: Vector3 = one["from"]
+		var next := from.lerp(one["to"], k) + Vector3.UP * (4.0 * k * (1.0 - k) * (0.8 + from.distance_to(one["to"]) * 0.17))
+		var hit := cast(node.position, next) if k > 0.12 and k < 1.0 else {}
+		node.position = next
+		node.rotation = Vector3(float(one["t"]) * 9.0, 0.6, 0)
+		if k >= 1.0 or not hit.is_empty():
+			explode(hit.get("position", one["to"]), VoxelBuilding.GRENADE, 0.95, hit, one["side"], one["by"], 180.0)
+			node.queue_free()
+			_grenades.erase(one)
+
+
 func _process(delta: float) -> void:
+	_move_grenades(delta)
 	for flying: Dictionary in _shells.duplicate():
 		var node: Node3D = flying["node"]
-		var step: Vector3 = flying["way"] * SHELL_SPEED * delta
+		var step: Vector3 = flying["way"] * float(flying["speed"]) * delta
 		var hit := cast(node.position, node.position + step, flying["from"], false, flying["over"])
 		if int(flying["side"]) != 0:
 			var man := person_on(node.position, hit.get("position", node.position + step), flying["side"])
@@ -327,7 +354,7 @@ func _process(delta: float) -> void:
 
 ## A blast: a hole in the ground or in a wall, and everything light around it falls over.
 ## [param side]: whose it is; it does not hurt its own people.
-func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, by: PlayerSoldier = null) -> void:
+func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, by: PlayerSoldier = null, bite := 130.0) -> void:
 	effects.flash(at + Vector3.UP * 0.5, 6.0)
 	effects.burst("blast", at)
 	effects.burst("smoke", at, Vector3.UP, Color(0.35, 0.32, 0.29, 0.8))
@@ -359,7 +386,7 @@ func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, b
 		if far < reach:
 			# whoever stands in a trench is safe from what bursts above
 			var shelter := 0.35 if terrain.change_at(man.position.x, man.position.z) < -0.6 and at.y > man.position.y + 0.5 else 1.0
-			man.hurt(130.0 * (1.0 - far / reach * 0.75) * shelter, at, by)
+			man.hurt(bite * (1.0 - far / reach * 0.75) * shelter, at, by)
 
 
 ## A fortification falls apart.

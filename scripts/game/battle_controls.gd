@@ -17,6 +17,7 @@ const BUTTONS: Array[Array] = [
 	["fire", "crosshair", Vector2(122, 122), 84.0, "play", "red"],
 	["fire_left", "crosshair", Vector2(-290, 268), 50.0, "play", "red"],
 	["tool", "shovel", Vector2(284, 200), 50.0, "play", "brown"],
+	["grenade", "grenade", Vector2(262, 78), 44.0, "play", "olive"],
 	["build", "hammer", Vector2(206, 292), 52.0, "play", "gold"],
 	["use", "hand", Vector2(82, 296), 56.0, "play", "blue"],
 	["cancel", "cancel", Vector2(96, 296), 52.0, "draw", "red"],
@@ -28,6 +29,7 @@ const BUTTONS: Array[Array] = [
 ]
 ## Icons of what one can do with one's hands.
 const USE_ICONS := {"TOUCH_ENTER": "wheel", "TOUCH_LEAVE": "door", "TOUCH_LEAVE_GUN": "door", "TOUCH_MAN_GUN": "gun", "USE_BUILD": "hammer",
+	"USE_ARM_SMG": "smg", "USE_ARM_LAUNCHER": "launcher", "USE_ARM_GRENADES": "grenade", "USE_TAKE_AMMO": "ammo",
 	"USE_RUMMAGE": "scrap", "USE_SCOOP": "scrap", "USE_FILL": "bags"}
 
 var touch := OS.has_feature("mobile")
@@ -56,6 +58,10 @@ var can_use := false
 var use_text := "TOUCH_ENTER"
 var tool_text := "TOUCH_SHOVEL"
 var has_tools := true
+## What the button for tools takes next, and the grenades of the player.
+var tool_icon := "shovel"
+var has_grenades := false
+var grenades := 0
 ## Sights: the place on the screen, how ready the weapon is, and where the slow turret points now (or INF).
 var sight := Vector2.INF
 var ready_share := 1.0
@@ -176,6 +182,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		match (event as InputEventKey).physical_keycode:
 			KEY_F, KEY_E:
 				pressed.emit("use")
+			KEY_C:
+				pressed.emit("grenade")
 			KEY_V:
 				pressed.emit("view")
 			KEY_Q:
@@ -316,6 +324,8 @@ func _shown(button: String) -> bool:
 			return can_turn
 		"tool", "build":
 			return has_tools
+		"grenade":
+			return has_grenades
 	return true
 
 
@@ -363,6 +373,8 @@ func _draw_touch() -> void:
 		var at := _place(button)
 		var radius: float = button[3]
 		UiKit.round_button(self, at, radius, button[5], _icon_of(button), _held.values().has(button[0]), 0.96)
+		if button[0] == "grenade":
+			UiKit.write(self, str(grenades), at + Vector2(28, 28), 24)
 		if button[0] == "use":
 			_draw_words(tr(use_text), at - Vector2(0, radius + 17))
 
@@ -372,7 +384,7 @@ func _icon_of(button: Array) -> String:
 		"fire", "fire_left":
 			return "grab" if fire_text != "TOUCH_FIRE" else "shovel" if tool_text == "TOUCH_RIFLE" and has_tools else "crosshair"
 		"tool":
-			return "rifle" if tool_text == "TOUCH_RIFLE" else "shovel"
+			return tool_icon
 		"use":
 			return USE_ICONS.get(use_text, "hand")
 	return button[1]

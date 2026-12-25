@@ -3,6 +3,8 @@ extends SceneTree
 ## Run: godot --headless --path . -s res://tools/bridge_sim.gd -- <seed> [forts] [base] [mend] [machines]
 ## "forts": with a trench, walls of bags and wire built before the first wave. "base": with two barracks and their people.
 ## "mend": broken bags and wire are whole again after every wave (as with a foreman's hut and time to work).
+## "arms": with an armoury, ammunition and guns for the helpers. "nests": with two machine gun nests, too.
+## "to8": only the first eight waves.
 ## "machines": with the truck, the bulldozer and the crane at work.
 
 const DT := 1.0 / 30.0
@@ -32,6 +34,18 @@ func _run() -> void:
 			battle._welcome(at, battle.field.buildings[1])
 			for i in 3:
 				battle._welcome(at + Vector3(i + 1, 0, 0), battle.field.buildings[1])
+	if args.has("arms"):
+		_finish_house(battle, "armoury", Vector3(-20, 0, 20), 0.0)
+		for kind: String in ["ammo", "smg", "grenades", "launcher"]:
+			battle.yard.give(kind, 12)
+		for i in battle.helpers.size():
+			battle.helpers[i].wish("smg")
+			battle.helpers[i].wish("grenades")
+			if i % 3 == 0:
+				battle.helpers[i].wish("launcher")
+	if args.has("nests"):
+		for at: Vector3 in [Vector3(-5.5, 0, 13.5), Vector3(5, 0, 14)]:
+			_finish_house(battle, "nest", at, 0.0)
 	if args.has("machines"):
 		var spot := 0
 		for kind: String in ["work_truck", "bulldozer", "crane"]:
@@ -56,7 +70,11 @@ func _run() -> void:
 	var began := 0.0
 	var wave := 0
 	var most := 0
-	while battle.phase in ["quiet", "assault"] and t < 900.0:
+	var last := 1000
+	for arg in args:
+		if arg.begins_with("to"):
+			last = int(arg.trim_prefix("to"))
+	while battle.phase in ["quiet", "assault"] and t < 900.0 and battle.wave < last:
 		if battle.phase == "quiet" and t > began + 8.0:
 			if args.has("mend"):
 				battle.yard.mend()
@@ -67,6 +85,9 @@ func _run() -> void:
 		battle._process(DT)
 		battle.field._process(DT)
 		slowest = maxf(slowest, (Time.get_ticks_usec() - before) / 1000.0)
+		for head: RefCounted in battle.enemies:
+			if head.gave_up:
+				print("  lost his way: %s in wave %d, ground %.1f" % [head.body.position.round(), battle.wave + 1, battle.field.terrain.change_at(head.body.position.x, head.body.position.z)])
 		most = maxi(most, battle.field.people.size())
 		t += DT
 		if battle.wave != wave:
@@ -84,6 +105,8 @@ func _run() -> void:
 	for key: String in falls:
 		print("  %s: %d" % [key, falls[key]])
 	print("  scrap: ", battle.yard.stock["scrap"], "  machines: ", battle.yard.big.machines.map(func(m: Node3D) -> String: return "%s %s %s" % [m.kind, m.mood, m.position.round()]))
+	print("  arms: ", battle.yard.stock, " boxes ", battle.yard.arms.boxes.size(), " short ", battle.squad.filter(func(m: RefCounted) -> bool: return m.body.is_short()).size(),
+			" shots ", battle.guns.map(func(g: Node3D) -> int: return g.shots))
 	print("  posts: ", battle.squad.map(func(m: RefCounted) -> Vector3: return m.post.round()))
 	for head: RefCounted in battle.enemies:
 		print("  left: %s way %d stages %s target %s stuck %.1f prey %s bout %d" % [head.body.position, head._way.size(), head.stages, head.target, head._lost, head._sees_prey, head._bout])
@@ -99,6 +122,11 @@ static func fortify(battle: Control) -> void:
 	yard.add_line("trench", Vector3(6, 0, 11.5), Vector3(11, 0, 10), -1.0)
 	yard.add_line("sandbags", Vector3(-9.6, 0, 7.0), Vector3(-6.8, 0, 7.0), 1.0)
 	yard.add_line("wire", Vector3(-3, 0, 3.6), Vector3(3, 0, 3.6), 1.0)
+	_finish_plans(battle)
+
+
+static func _finish_house(battle: Control, kind: String, at: Vector3, yaw: float) -> void:
+	battle.yard.add_plan(kind, battle._on_ground(at), yaw)
 	_finish_plans(battle)
 
 

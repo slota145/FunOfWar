@@ -313,8 +313,71 @@ def storehouse():
     b.save()
 
 
+def armoury():
+    """Olive planks, a green metal roof, a brick forge chimney and two workbenches under a canopy."""
+    w, d, eaves = 50, 46, 26
+    b = Build("armoury", (w, 56, d), margin=(7, 18), seed=15)
+    b.reach = 32
+    b.cut = eaves
+    b.box(0, 0, 0, w - 1, 0, d - 1, "stone_trim")
+    walls(b, 0, 0, w - 1, d - 1, 1, eaves + 2, "olive_x", "olive_z")
+    height = low_roof(b, -3, -3, w + 2, d + 3, eaves, "green_x")
+    fill_gables(b, height, 0, w - 1, (0, d - 1), eaves, "olive_x")
+    b.box(w // 2 - 1, height(w // 2) + 2, -3, w // 2, height(w // 2) + 2, d + 3, "zinc")
+    corners(b, 0, 0, w - 1, d - 1, 1, eaves + 1, "dark_y")
+    front = b.side("front")
+    front.opening(20, 1, 10, 19, 1, frame="dark_y", lintel=2)
+    b.part(door("door", 10, 19, "boards", wood="wood"), (20, 1, 0.5), (0, 1, 0))
+    for u in (4, 38):
+        front.window(u, 11, 8, 7, 1, trim="beam_u")
+    for which in ("left", "right"):
+        b.side(which).window(30, 13, 8, 6, 1, trim="beam_u")
+    # the canopy over the two benches
+    awning(b, -3, w + 2, -16, -1, eaves - 2, "front", "green_x", ((-1, -15), (w - 1, -15)), step=4)
+    b.box(-1, eaves - 8, -15, w, eaves - 7, -14, "dark_x")
+    for x0 in (1, 36):
+        b.box(x0, 7, -8, x0 + 12, 8, -1, "honey")
+        for x in (x0, x0 + 12):
+            for z in (-8, -2):
+                b.box(x, 0, z, x, 6, z, "dark_y")
+        b.box(x0 + 1, 2, -7, x0 + 11, 2, -2, "beam_x")
+        b.box(x0 + 2, 3, -6, x0 + 5, 5, -3, "green")
+        b.box(x0 + 7, 3, -6, x0 + 10, 4, -3, "zinc")
+    b.box(2, 9, -4, 3, 10, -3, "iron")  # vices
+    b.box(47, 9, -4, 48, 10, -3, "iron")
+    # a board with a rifle over the canopy
+    b.box(13, 28, -2, 36, 35, -1, "beam_x")
+    b.box(16, 31, -3, 33, 31, -3, "dark")
+    b.box(27, 30, -3, 33, 30, -3, "dark")
+    b.box(30, 29, -3, 33, 29, -3, "dark")
+    b.box(25, 30, -3, 25, 30, -3, "dark")
+    b.box(22, 32, -3, 24, 32, -3, "dark")
+    # the forge inside with its brick chimney
+    b.box(33, 1, 30, 46, 9, 43, "brick")
+    b.box(35, 10, 32, 44, 10, 41, "ember")
+    b.box(34, 6, 29, 45, 8, 29, "ember")
+    b.box(35, 18, 32, 44, 24, 41, "zinc")
+    b.box(36, 25, 33, 43, 50, 40, "brick")
+    b.box(35, 49, 32, 44, 51, 41, "brick_dark")
+    b.box(38, 51, 35, 41, 51, 38, "soot")
+    # an anvil, shelves with boxes and spare barrels
+    b.box(21, 1, 28, 24, 4, 31, "beam_y")
+    b.box(19, 5, 28, 26, 7, 31, "iron")
+    for level, y in enumerate((6, 13, 20)):
+        b.box(2, y, 8, 7, y, 40, "beam_z")
+        for k in range(6):
+            b.box(3, y + 1, 9 + k * 5, 6, y + 3 + (k + level) % 2, 12 + k * 5, ("green", "honey", "zinc")[(k + level) % 3])
+    for z in (8, 40):
+        b.box(7, 1, z, 7, 22, z, "dark_y")
+    for k in range(5):
+        b.box(10 + k * 3, 1, d - 4, 10 + k * 3, 13 + k % 2 * 2, d - 4, "steel")
+    b.barrel(-4, 40, r=2.2, tall=9, water=True)
+    b.save()
+
+
 if __name__ == "__main__":
     barracks()
     workshop()
     foreman_hut()
     storehouse()
+    armoury()

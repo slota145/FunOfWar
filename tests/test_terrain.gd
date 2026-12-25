@@ -21,6 +21,9 @@ func run() -> void:
 		terrain.pile(Vector3(3, 0, 3), 0.5, 8)
 	check(terrain.change_at(3.0, 3.0) > 0.5 and terrain.change_at(3.0, 3.0) <= 1.0, "a heap grows, but not forever")
 	terrain.crater(Vector3(-4, 0.5, -4), 1.2)
+	for i in 12:
+		terrain.crater(Vector3(5, terrain.height_at(5, 5), 5), 1.0)
+	check(terrain.change_at(5.0, 5.0) >= -0.8, "twelve blasts in one place make no pit (%.2f)" % terrain.change_at(5.0, 5.0))
 	check(terrain.change_at(-4.0, -4.0) <= -0.5 and terrain.kind_at(-4.0, -4.0) == 3, "a blast leaves a scorched crater")
 	terrain.flush()
 	check(_outwards(terrain), "all faces look outwards")

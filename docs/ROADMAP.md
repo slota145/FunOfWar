@@ -52,7 +52,9 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 
 ## M4 – Prawdziwa armia
 
-- [ ] Produkcja broni, amunicji, dział i pojazdów
+- [x] Zbrojownia: pistolety maszynowe, granaty, rakietnice, cekaem na stanowisku i amunicja w skrzyniach
+- [ ] Ostateczny wygląd zbrojowni według referencji autora (teraz jest tymczasowy)
+- [ ] Produkcja dział i pojazdów bojowych
 - [ ] Meldunki zwiadu, złom z wraków
 - [ ] Pomocnicy z imionami i charakterem, kuchnia polowa i morale
 

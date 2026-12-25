@@ -20,6 +20,7 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/ui"
 SIZE = 160
+ICONS = {"card_make_ammo": "ammo", "card_make_smg": "smg", "card_make_grenades": "grenade", "card_make_launcher": "launcher", "card_make_mg": "mg"}
 DARK = np.array([38, 38, 28], float)
 CREAM_TOP, CREAM_LOW = (250, 240, 212), (222, 200, 152)
 
@@ -213,6 +214,15 @@ def outline(folder: Path) -> None:
             image = image.crop((0, 0, image.width, image.height - 18))  # the shoulders end at the frame
         else:
             k = min(270 / image.width, 190 / image.height)
+            icon = ICONS.get(raw.stem)
+            if icon:  # the same picture serves as a square icon, too; long guns lie aslant
+                turned = image.rotate(0 if icon in ("ammo", "grenade") else 28, Image.BICUBIC, expand=True)
+                turned = turned.crop(turned.getchannel("A").getbbox())
+                n = 138 / max(turned.size)
+                turned = outlined(turned.resize((round(turned.width * n), round(turned.height * n)), Image.LANCZOS), 5)
+                square = Image.new("RGBA", (SIZE, SIZE))
+                square.paste(turned, ((SIZE - turned.width) // 2, (SIZE - turned.height) // 2))
+                square.save(OUT / f"{icon}.png", optimize=True)
             image = outlined(image.resize((round(image.width * k), round(image.height * k)), Image.LANCZOS), 5)
         image.save(OUT / raw.name, optimize=True)
 

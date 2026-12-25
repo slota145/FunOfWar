@@ -10,6 +10,7 @@ const STRAY_OURS := 0.042
 const STRAY_THEIRS := 0.04
 ## Room that people keep between each other.
 const APART := 0.7
+const LAUNCHER_SEES := 32.0
 ## Seconds without getting on before something in the way is torn down, and before he gives up and runs home.
 const PATIENCE := 3.5
 const DESPAIR := 40.0
@@ -24,6 +25,10 @@ var prey: Battlefield.Solid
 ## Points on the way that he passes first (theirs).
 var stages: Array[Vector3] = []
 var target: PlayerSoldier
+## Tanks of the other side, for those with a rocket launcher.
+var tanks: Array[Tank] = []
+var _big_target: Tank
+var _toss := 2.0
 ## He wants to be gone from the field (stuck for good).
 var gave_up := false
 var _look := 0.0
@@ -53,6 +58,7 @@ func _init(man: PlayerSoldier, map: PathMap) -> void:
 func step(delta: float) -> void:
 	_look -= delta
 	_pause -= delta
+	_toss -= delta
 	if _look <= 0.0:
 		_look = randf_range(0.45, 0.8)
 		_look_around()
@@ -70,7 +76,25 @@ func _hold(delta: float) -> void:
 		_walk(delta, post)
 	else:
 		_way.clear()
+		if _big_target == null:
+			_toss_grenade()
 		_stand(delta)
+
+
+## Into a group, or at somebody who came near; never at his own feet.
+func _toss_grenade() -> void:
+	if body.grenades <= 0 or _toss > 0.0 or target == null:
+		return
+	var far := body.position.distance_to(target.position)
+	if far < 5.5 or far > PlayerSoldier.THROW - 1.0:
+		return
+	_toss = 1.0
+	var together := field.people.filter(func(m: PlayerSoldier) -> bool:
+		return m.side != body.side and not m.down and m.position.distance_squared_to(target.position) < 6.0).size()
+	if together >= 2 or far < 9.0:
+		body.always_aims = false
+		if body.throw_grenade(target.position + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))):
+			_toss = randf_range(6.0, 11.0)
 
 
 # --- theirs ---
@@ -116,10 +140,22 @@ func _look_around() -> void:
 			target = one
 			_aim = spot - one.position
 			break
+	_big_target = _tank_in_sight() if "launcher" in body.kit else null
 	_sees_prey = false
 	if prey and _flat(prey.at - body.position).length() < 15.0:
 		var hit := field.cast(eye(prey.at), prey.at + Vector3(0, 1.1, 0))
 		_sees_prey = hit.get("solid") == prey
+
+
+func _tank_in_sight() -> Tank:
+	for one in tanks:
+		if one.wrecked or one.position.distance_to(body.position) > LAUNCHER_SEES:
+			continue
+		var to := one.position + Vector3(0, 1.2, 0)
+		var hit := field.cast(eye(to), to)
+		if hit.is_empty() or hit.get("node") == one:
+			return one
+	return null
 
 
 ## Where his rifle is when he shoots this way.
@@ -142,6 +178,14 @@ func _stand(delta: float) -> void:
 	if target and target.down:
 		target = null
 		_look = minf(_look, 0.15)
+	if _big_target and _big_target.wrecked:
+		_big_target = null
+	if _big_target:
+		body.take_gun("launcher")
+		_shoot_at(delta, _big_target.position + Vector3(0, 1.2, 0))
+		return
+	if body.gun == "launcher":
+		body.take_gun(body.main_gun())
 	if target:
 		_shoot_at(delta, target.position + _aim)
 	else:
@@ -152,16 +196,17 @@ func _stand(delta: float) -> void:
 
 func _shoot_at(delta: float, at: Vector3) -> void:
 	# up a moment before the shot, down again after it
-	body.always_aims = _pause < 0.45
+	body.always_aims = _pause < 0.45 or not body.has_paused()
 	body.ducks = body.side > 0
 	var up := absf(body.lift - body.needed_lift(at - body.position)) < 0.05
 	var ready := _pause <= 0.0 and body.ready_share() >= 1.0 and up
-	var before := body.ready_share()
+	var before := body.fired
 	body.step(delta, Vector3.ZERO, at + _stray, ready)
-	if ready and body.ready_share() < before:
-		_bout -= 1
-		_pause = PlayerSoldier.RELOAD + randf_range(0.3, 1.8)
-		var wide := body.position.distance_to(at) * (STRAY_OURS if body.side > 0 else STRAY_THEIRS)
+	if body.fired > before:
+		if body.has_paused():
+			_bout -= 1
+			_pause = body.reload() + randf_range(0.3, 1.8)
+		var wide := body.position.distance_to(at) * (STRAY_OURS if body.side > 0 else STRAY_THEIRS) * float(PlayerSoldier.GUNS[body.gun]["stray"])
 		_stray = Vector3(randfn(0.0, wide), randfn(0.0, wide * 0.6), randfn(0.0, wide))
 
 

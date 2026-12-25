@@ -79,6 +79,7 @@ func _ready() -> void:
 	_record = Game.best_waves()
 	super()
 	soldier.damage = 100.0
+	_load(soldier)
 	field.people.append(soldier)
 	soldier.fell.connect(_on_player_fell)
 	soldier.was_hurt.connect(func(_from: Vector3) -> void:
@@ -87,6 +88,8 @@ func _ready() -> void:
 	field.struck.connect(_on_struck)
 	for helper in helpers:
 		_joined(helper)
+	yard.armed.connect(_on_armed)
+	gun.ammo = gun.full_load()
 	for i in RIFLEMEN:
 		squad.append(_recruit(_on_ground(HQ + Vector3(3.5 + i % 3, 0, -4.0 - i / 3))))
 	for i in 2:
@@ -209,11 +212,25 @@ func _lorry_way() -> PackedVector3Array:
 	return PackedVector3Array([Vector3(_road(38.0), 0, field.terrain.reach() - 1.0), Vector3(_road(32.0), 0, 30.5)])
 
 
+## Everybody starts with full pouches; from now on they get empty.
+func _load(man: PlayerSoldier) -> void:
+	man.ammo = {"rifle": PlayerSoldier.GUNS["rifle"]["load"]}
+
+
+func _on_armed(nest: GunNest) -> void:
+	nest.ammo = nest.full_load()
+	nest.lost.connect(func(_one: GunNest) -> void: _built_seen = -1)
+	_built_seen = -1
+	_say("NEST_READY", 6.0)
+
+
 func _joined(helper: Helper) -> void:
 	helper.body.damage = 34.0
+	_load(helper.body)
 	field.people.append(helper.body)
 	helper.body.fell.connect(_on_ours_fell)
 	_fighters.append(Trooper.new(helper.body, _ways))
+	_fighters[-1].tanks = enemy_tanks
 	_built_seen = -1
 
 
@@ -227,6 +244,8 @@ func _fill_yard() -> void:
 	var big := Scrapyard.new(yard, _scrap_places())
 	field.add_child(big)
 	big.changed.connect(_crew_changed)
+	yard.arms = Armoury.new(yard)
+	field.add_child(yard.arms)
 	for solid in field.solids:
 		if solid.strength > 0.0:
 			yard.works.append({"kind": "sandbags", "at": solid.at, "yaw": solid.yaw, "long": solid.half.x * 2.0, "solid": solid})
@@ -311,7 +330,19 @@ func _recruit(at: Vector3, look := "soldier") -> Trooper:
 	man.position = at
 	field.people.append(man)
 	man.fell.connect(_on_ours_fell)
-	return Trooper.new(man, _ways)
+	_load(man)
+	var head := Trooper.new(man, _ways)
+	head.tanks = enemy_tanks
+	return head
+
+
+## Whether he serves one of the big guns.
+func _is_crew(man: PlayerSoldier) -> bool:
+	return guns.any(func(g: FieldGun) -> bool: return man in g.crew)
+
+
+func _in_front_of_guns(at: Vector3) -> bool:
+	return guns.any(func(g: FieldGun) -> bool: return g.in_front(at))
 
 
 ## Places behind cover for everybody who has a head for it: the best ones first.
@@ -320,14 +351,14 @@ func _give_posts() -> void:
 	var spots := _cover()
 	var men: Array[Trooper] = []
 	for one in squad:
-		if not one.body in gun.crew:
+		if not _is_crew(one.body):
 			men.append(one)
 	for i in _fighters.size():
-		if helpers[i].machine == null:
+		if helpers[i].machine == null and not _is_crew(helpers[i].body):
 			men.append(_fighters[i])
 	for i in 18:  # without cover they stand in the open
 		var open := _on_ground(Vector3(-7.0 + (i % 6) * 2.6, 0, 13.0 + i / 6 * 2.0))
-		if not gun.in_front(open):
+		if not _in_front_of_guns(open):
 			spots.append(open)
 	for one in men:
 		one.post = Vector3.INF
@@ -350,7 +381,7 @@ func _cover() -> Array[Vector3]:
 			if field.terrain.change_at(at.x, at.z) < -0.7:
 				found.append({"at": at, "worth": 2.0})
 	for solid in field.solids:
-		if solid.strength <= 0.0:
+		if solid.strength <= 0.0 or solid.has_meta("nest"):
 			continue
 		for x: float in [-0.5, 0.5]:
 			var a := solid.at + Vector3(x * solid.half.x, 0, 0.62).rotated(Vector3.UP, solid.yaw)
@@ -360,7 +391,7 @@ func _cover() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for one in found:
 		var at: Vector3 = one["at"]
-		if at.z < 0.5 or gun.in_front(at) or field.is_deep(at.x, at.z) or _flat_far(field.push_out(at, PlayerSoldier.RADIUS), at) > 0.05:
+		if at.z < 0.5 or _in_front_of_guns(at) or field.is_deep(at.x, at.z) or _flat_far(field.push_out(at, PlayerSoldier.RADIUS), at) > 0.05:
 			continue
 		one["at"] = _on_ground(at)
 		var far := Vector2(at.x, at.z).length()
@@ -396,8 +427,13 @@ func _step_helper(helper: Helper, delta: float) -> void:
 			_wake(man)
 			helper.job = {}
 		return
-	var builds := helper.order == "build" and not yard.plans.is_empty()
-	if phase != "assault" or builds:
+	for one in guns:
+		if man in one.crew:  # a nest is served as long as there is a battle
+			if phase == "assault" and helper.order != "follow":
+				helper.mood = "MOOD_FIGHT"
+				return
+			(one as GunNest).release(one.crew.find(man))
+	if phase != "assault" or helper.wants_work():
 		helper.step(delta)
 		return
 	if man.cargo != "":
@@ -572,9 +608,10 @@ func _tank_target(one: Tank) -> Vector3:
 	var from := one.position + Vector3(0, 2.1, 0)
 	var goals := PackedVector3Array()
 	if randf() < 0.4:  # the gun is not the only thing it can see
-		for man in gun.crew:
-			if man and not man.down:
-				goals.append(man.position + Vector3.UP)
+		for one_gun in guns:
+			for man in one_gun.crew:
+				if man and not man.down:
+					goals.append(man.position + Vector3.UP)
 	if _flat_far(_hq_solid.at, one.position) < 26.0:
 		goals.append(_hq_solid.at + Vector3(0, 1.2, 0))
 	var nearest := 24.0
@@ -650,10 +687,13 @@ func _tick(delta: float) -> void:
 	elif _unhurt > 5.0 and soldier.health < 100.0:
 		soldier.health = minf(100.0, soldier.health + delta * 9.0)
 	for one in squad:
-		if not one.body.down and not one.body in gun.crew:
+		if not one.body.down and not _is_crew(one.body):
 			one.step(delta)
-	gun.step(delta)
-	_man_the_gun()
+	for one: FieldGun in guns.duplicate():
+		one.step(delta)
+	for one in guns:
+		_man_the_gun(one)
+	_hand_out_ammo(delta)
 	if phase == "assault":
 		_run_assault(delta)
 	_spots_in -= delta
@@ -699,23 +739,52 @@ func _gun_ordered(ok: bool) -> void:
 	_built_seen = -1
 
 
-## Whoever is nearest takes an empty place at the gun.
-func _man_the_gun() -> void:
-	var place := gun.free_place()
+func _hand_out_ammo(delta: float) -> void:
+	var men: Array[PlayerSoldier] = []
+	var posts: Array[Vector3] = []
+	for man in field.people:
+		if man.side > 0:
+			men.append(man)
+	for one in squad:
+		if one.post != Vector3.INF and not _is_crew(one.body):
+			posts.append(one.post)
+	for i in _fighters.size():
+		if phase == "assault" and _fighters[i].post != Vector3.INF and helpers[i].order != "follow" and helpers[i].machine == null:
+			posts.append(_fighters[i].post)
+	yard.arms.step(delta, men, posts, guns)
+
+
+func _spare_helpers() -> int:
+	return helpers.filter(func(h: Helper) -> bool:
+		return h.order != "follow" and h.machine == null and not h.body.down and not _is_crew(h.body)).size()
+
+
+## Whoever is nearest takes an empty place at a gun; in a battle the helpers serve the nests, too.
+func _man_the_gun(at_gun: FieldGun) -> void:
+	var place := at_gun.free_place()
 	if place < 0:
 		return
 	var best: Trooper = null
 	var nearest := 1000.0
 	for one in squad:
-		var far := one.body.position.distance_to(gun.position)
-		if not one.body.down and not one.body in gun.crew and far < nearest:
+		var far := one.body.position.distance_to(at_gun.position)
+		if not one.body.down and not _is_crew(one.body) and far < nearest:
 			nearest = far
 			best = one
+	var nest := at_gun as GunNest
+	if nest and phase == "assault" and _spare_helpers() > 1:  # somebody has to carry the ammunition
+		for i in _fighters.size():
+			var helper := helpers[i]
+			var far := helper.body.position.distance_to(nest.position) - 3.0  # rather they than the riflemen
+			if far < nearest and helper.order != "follow" and helper.machine == null and not helper.body.down and helper.job.is_empty() \
+					and not _is_crew(helper.body):
+				nearest = far
+				best = _fighters[i]
 	if best == null:
 		return
-	best.post = gun.spot(place)
-	if _flat_far(best.body.position, best.post) < 0.9:
-		gun.crew[place] = best.body
+	best.post = nest.door() if nest else at_gun.spot(place)
+	if _flat_far(best.body.position, best.post) < (1.3 if nest else 0.9):
+		at_gun.crew[place] = best.body
 		_built_seen = -1
 
 
@@ -730,6 +799,11 @@ func _beat_wave() -> void:
 	for helper in helpers:
 		if not helper.body.down:
 			helper.body.health = 100.0
+	for man in field.people:
+		if man.side > 0:
+			man.fill_up()
+	for one in guns:
+		one.ammo = one.full_load()
 	_built_seen = -1
 	hq = minf(HQ_STRENGTH, hq + HQ_MENDED)
 	for one: Tank in enemy_tanks.duplicate():
@@ -754,7 +828,7 @@ func _keep_apart(delta: float) -> void:
 	var all := field.people
 	for i in range(_turn, all.size(), 3):
 		var man := all[i]
-		if man.down or man == soldier or man in gun.crew:
+		if man.down or man == soldier or _is_crew(man):
 			continue
 		var others: Array[Vector3] = []
 		for other in all:
