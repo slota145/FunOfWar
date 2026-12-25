@@ -10,6 +10,7 @@
   - **kanciapa brygadzisty** (10): po każdej fali brygadziści sami planują naprawę worków i zasieków.
 - **Oddziały:** Zenek i Mietek są brygadzistami. Rozkaz dla jednego słucha cały jego oddział. Nowi dzielą się po równo,
   a ludzi przeniesiesz w „Buduj” przyciskami „+1 Zenek” i „+1 Mietek”.
+- Gdy w wybranym miejscu coś przeszkadza, budynek sam przeskakuje na najbliższe wolne.
 - Budynek rośnie warstwa po warstwie, z rusztowaniem.
 - **Wraki czołgów zamieniają się w złom.** Sprzątanie po gościach też się opłaca.
 - Po odpartej fali sztab trochę się łata.

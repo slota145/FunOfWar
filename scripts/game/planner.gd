@@ -10,6 +10,8 @@ const SHORTEST := 1.4
 const LONGEST := 24.0
 ## A gun is drawn from its place towards the enemy.
 const GUN_ARM := 3.0
+## How far a building looks for a free place on its own.
+const SETTLE := 3.5
 ## Pixels around the middle of a ghost that take hold of it.
 const GRIP := 42.0
 
@@ -123,8 +125,29 @@ func up() -> void:
 		_stretch(_from + (away.normalized() if away.length() > 0.5 else Vector3.FORWARD) * GUN_ARM)
 	_drag = ""
 	_new = null
+	if chosen and chosen.kind in Yard.HOUSES:
+		_settle(chosen)
 	_show_marks()
 	changed.emit()
+
+
+## A building that does not fit jumps to the nearest free place; if there is none, also with its walls straightened.
+func _settle(ghost: Ghost) -> void:
+	_check(ghost)
+	if ghost.good:
+		return
+	var at := ghost.a
+	var arm := ghost.b - ghost.a
+	var yaw := atan2(-arm.x, -arm.z)
+	for turn: float in [yaw, snappedf(yaw, PI * 0.5)]:
+		for ring in range(0, roundi(SETTLE / 0.5) + 1):
+			for i in 16 if ring else 1:
+				var place := at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * 0.5 * ring
+				if yard.fits(ghost.kind, place, turn):
+					ghost.a = place
+					ghost.b = place + Vector3.FORWARD.rotated(Vector3.UP, turn) * GUN_ARM
+					_show(ghost)
+					return
 
 
 func _stretch(at: Vector3) -> void:
