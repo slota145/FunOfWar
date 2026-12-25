@@ -58,6 +58,7 @@ przycisków ma swój kolor. Środek ekranu zostaje pusty.
 - **„Buduj”:** panel z zakładkami (umocnienia, budynki, pojazdy) i kartami z obrazkiem oraz kosztem. Czerwony koszt nie
   blokuje planowania, bo materiał można donieść. Szara karta mówi, czego brakuje.
 - Portrety i obrazki budynków powstają z modeli z gry, ikony pochodzą z arkusza autora.
+- **Przełącznik deweloperski w pauzie** (życzenie autora, na razie jeden): „Budowanie od ręki”, za darmo. Bitwa z nim nie liczy się do rekordu.
 - Kolejni brygadziści przychodzą z kanciap (wybór autora): każda daje jednego, razem najwyżej sześć oddziałów.
 
 ## Pomocnicy

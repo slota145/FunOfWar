@@ -110,3 +110,15 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(340, 64)
 layout_mode = 2
 text = "PAUSE_MENU"
+
+[node name="AtOnce" type="CheckButton" parent="PauseLayer/Pause/Rows"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 58)
+layout_mode = 2
+text = "DEV_BUILD"
+
+[node name="AtOnceNote" type="Label" parent="PauseLayer/Pause/Rows"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "DEV_BUILD_NOTE"
+horizontal_alignment = 1

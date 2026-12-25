@@ -115,6 +115,8 @@ func _ready() -> void:
 	%Resume.pressed.connect(_set_paused.bind(false))
 	%Again.pressed.connect(_leave_for.bind(scene_file_path))
 	%Options.pressed.connect(_open_options)
+	%AtOnce.set_pressed_no_signal(Game.build_at_once)
+	%AtOnce.toggled.connect(func(on: bool) -> void: Game.build_at_once = on)
 	%Menu.pressed.connect(_leave_for.bind(Game.MAIN_MENU))
 	Game.quality_changed.connect(_apply_quality)
 	_apply_quality()
@@ -235,6 +237,12 @@ func _process(delta: float) -> void:
 		_step_helper(helper, delta)
 	if yard.big:
 		yard.big.step(delta, helpers, machine)
+	if Game.build_at_once:
+		var people := field.people.duplicate()
+		people.append(soldier)
+		for helper in helpers:
+			people.append(helper.body)
+		yard.conjure(people)
 	_bring_people(delta)
 	_tick(delta)
 	var at := tank.position if tank else soldier.position
@@ -820,6 +828,7 @@ func _refresh_panels() -> void:
 		for one in squad:
 			people.append({"name": one.name, "face": one.face, "mood": "MOOD_HOSPITAL" if one.body.down else one.mood, "number": helpers.find(one)})
 		hud.squads.append({"name": foreman.name, "face": foreman.face, "order": foreman.order, "count": squad.size(), "people": people})
+	hud.free = Game.build_at_once
 	hud.closed = _closed_kinds() if controls.mode == "choose" else {}
 	hud.refresh()
 

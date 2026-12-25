@@ -196,9 +196,9 @@ func push_out(at: Vector3, radius: float, ignore: Solid = null) -> Vector3:
 		if away.length() > 0.001:
 			p = near + away.normalized() * radius
 		elif solid.half.x - absf(p.x) < solid.half.z - absf(p.z):
-			p.x = signf(p.x) * (solid.half.x + radius)
+			p.x = (1.0 if p.x >= 0.0 else -1.0) * (solid.half.x + radius)
 		else:
-			p.z = signf(p.z) * (solid.half.z + radius)
+			p.z = (1.0 if p.z >= 0.0 else -1.0) * (solid.half.z + radius)
 		at = solid.at + p.rotated(Vector3.UP, solid.yaw)
 	return at
 

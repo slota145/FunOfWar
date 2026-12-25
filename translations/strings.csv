@@ -229,3 +229,6 @@ HELPER_NEW_22,Olek,Olek
 HELPER_NEW_23,Julek,Julek
 HELPER_NEW_24,Bronek,Bronek
 READY_SHORT,Gotowi!,Ready!
+DEV_BUILD,Budowanie od ręki,Instant building
+DEV_BUILD_NOTE,"Do testów: za darmo, bez rekordu","For testing: free, no record"
+END_CONJURED,Budowanie od ręki: bez rekordu,Instant building: no record

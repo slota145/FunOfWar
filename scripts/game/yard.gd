@@ -120,6 +120,8 @@ var guns: Array[FieldGun] = []
 ## The scrapyard.
 var junk_at := Vector3.ZERO
 var built := 0
+## Something here was built with conjure().
+var conjured := false
 ## Finished buildings of the base.
 var houses: Array[VoxelBuilding] = []
 ## (point) -> whether no building may stand there: roads, and what has to stay in sight.
@@ -610,6 +612,36 @@ func _grow(plan: Plan, done: float) -> void:
 		plan.site.solid = field.add_solid("site", plan.site, plan.at, plan.yaw, Vector3(plan.half.x, 1.0, plan.half.z))
 		plan.site.transform = Transform3D.IDENTITY
 	plan.site.grow(done)
+
+
+## For testing (the switch in the pause): the oldest plan is there at once, without material or work.
+## [param people]: everybody who may stand in the way.
+func conjure(people: Array[PlayerSoldier]) -> void:
+	if plans.is_empty():
+		return
+	conjured = true
+	var plan := plans[0]
+	if plan.kind == "trench":
+		for p in _trench_points(plan):
+			var dug := field.terrain.dig(p, 0.42, TRENCH_DEPTH)
+			var rim := plan.at + Vector3(plan.to_own(p).x, 0, -1.1).rotated(Vector3.UP, plan.yaw)
+			if _free_of_trenches(rim, plan.line):
+				@warning_ignore("integer_division")
+				field.terrain.pile(rim, 0.4, dug / 2)
+		_finish(plan)
+		changed.emit()
+		return
+	plan.got = plan.data()["need"]
+	if plan.is_large():
+		# the first blow closes the site, so that nobody is walled in
+		plan.strokes = 1
+		_show(plan)
+		for man in people:
+			if plan.far(man.position) < 0.5:
+				man.position = field.push_out(man.position, 0.6)
+				man.position.y = field.terrain.height_at(man.position.x, man.position.z)
+	plan.strokes = plan.got * int(plan.data()["strokes"])
+	_show(plan)
 
 
 func _finish(plan: Plan) -> void:

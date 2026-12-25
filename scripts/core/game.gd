@@ -139,6 +139,10 @@ func set_gyro(on: bool) -> void:
 	settings.set_value("controls", "gyro", on)
 
 
+## For testing: whatever is planned is built at once and for nothing. Not saved, so a new start of the game is a fair one.
+var build_at_once := false
+
+
 ## The most waves ever beaten in one defence of the bridge.
 func best_waves() -> int:
 	return int(settings.get_value("progress", "waves", 0))

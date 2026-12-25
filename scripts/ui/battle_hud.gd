@@ -28,6 +28,8 @@ var stock := {"scrap": 0, "bags": 0}
 var room := 20
 ## Kind -> key of the reason why it cannot be built now.
 var closed := {}
+## Nothing costs anything (a switch for testing).
+var free := false
 var can_remove := false
 ## {"wave", "hq", "health": 0 to 1, "men", "tanks"} or {} where nobody attacks.
 var battle := {}
@@ -67,7 +69,7 @@ func refresh() -> void:
 		people = squads[card]["people"]
 		if not people.any(func(p: Dictionary) -> bool: return p["number"] == chosen):
 			chosen = -1
-	var now := hash([squads.map(func(s: Dictionary) -> Array: return [s["name"], s["face"], s["order"], s["count"]]), people, stock, room, closed,
+	var now := hash([squads.map(func(s: Dictionary) -> Array: return [s["name"], s["face"], s["order"], s["count"]]), people, stock, room, closed, free,
 		can_remove, battle, can_start, news, mode, keys, insets, card, chosen, tab, _held, _page, _strip_page, size, TranslationServer.get_locale()])
 	if now != _seen:
 		_seen = now
@@ -450,7 +452,7 @@ func _draw_kind(r: Rect2, down: bool, kind: String) -> void:
 		var line: bool = data["solid"] != ""
 		var words := tr("COST_LINE") % need if line else str(need)
 		UiKit.put(self, item, low.position + Vector2(low.size.x * 0.5 - (54 if line else 24), 17), 32)
-		UiKit.write(self, words, low.get_center() + Vector2(20, 1), 22, low.size.x - 70, UiKit.CREAM if int(stock[item]) >= need else Color("ff7a5c"))
+		UiKit.write(self, words, low.get_center() + Vector2(20, 1), 22, low.size.x - 70, UiKit.CREAM if free or int(stock[item]) >= need else Color("ff7a5c"))
 	elif kind == "trench":
 		UiKit.put(self, "shovel", low.get_center(), 30)
 	elif kind == "gun":

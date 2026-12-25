@@ -2,6 +2,8 @@
 
 ## Poprawki do 0.1.0
 
+- **Przełącznik do testów w pauzie:** „Budowanie od ręki” stawia wszystko natychmiast i za darmo. Taka bitwa nie liczy się
+  do rekordu, a po ponownym włączeniu gry przełącznik jest wyłączony.
 - **Sześć baraków zamiast trzech:** do bazy przyjedzie nawet 24 pomocników.
 - **Mniej zasłania:** pasek bitwy, złom i worki są wyraźnie mniejsze.
 - **Gwizdek „Gotowi!”** przeniósł się ze środka ekranu do prawego górnego rogu, pod kamerę. Koniec z falą zaczętą łokciem.

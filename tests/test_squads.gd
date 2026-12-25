@@ -25,6 +25,7 @@ func run() -> void:
 	await _check_storehouse()
 	_check_workshop()
 	await _check_hut()
+	await _check_at_once()
 
 
 func _check_words() -> void:
@@ -307,3 +308,42 @@ func _check_hut() -> void:
 	_battle._welcome(Vector3(0, 0, 30), house)
 	check(_battle.helpers[-1].boss == foremen[3], "newcomers go where people are missing")
 	check(_yard.PLANS["barracks"]["most"] * _battle.NEWCOMERS == _battle.NEWCOMER_NAMES, "everybody from all the barracks has a name of his own")
+
+
+func _check_at_once() -> void:
+	var switch: CheckButton = _battle.get_node("%AtOnce")
+	check(not switch.button_pressed and not _yard.conjured, "instant building is off at first")
+	for plan: RefCounted in _yard.plans.duplicate():
+		_yard.remove_plan(plan)
+	_yard.give("scrap", -int(_yard.stock["scrap"]))
+	switch.button_pressed = true
+	var spot := Vector3.INF
+	for x in range(-26, 27):
+		for z in range(8, 36):
+			if spot == Vector3.INF and _yard.fits("storehouse", Vector3(x, 0, z), 0.0):
+				spot = _battle._on_ground(Vector3(x, 0, z))
+	var before: int = _yard.count_of("storehouse")
+	_battle.soldier.position = spot
+	_yard.add_line("storehouse", spot, spot + Vector3.FORWARD, 1.0)
+	await _play(0.2)
+	check(_yard.count_of("storehouse") == before + 1 and _yard.plans.is_empty(), "a building stands at once, without scrap")
+	var me: Vector3 = _battle.soldier.position
+	check(not _battle.field.blocked(me.x, me.z, me.y) and me.distance_to(spot) > 2.0, "and nobody is walled in (%s, %s)" % [me - spot, _battle.field.blocked(me.x, me.z, me.y)])
+	var works: int = _yard.works.size()
+	_yard.add_line("sandbags", Vector3(-6, 0, 3), Vector3(6, 0, 3), 1.0)
+	_yard.add_line("trench", Vector3(14, 0, 5), Vector3(20, 0, 5), 1.0)
+	await _play(1.0)
+	check(_yard.plans.is_empty() and _yard.works.size() >= works + 3, "so do walls (%d)" % (_yard.works.size() - works))
+	check(_battle.field.terrain.change_at(17, 5) < -0.7, "and a trench is dug")
+	if _yard.on_offer().has("work_truck"):
+		_yard.order("work_truck")
+		await _play(0.2)
+		check(_yard.big.has("work_truck"), "and the truck is ready")
+	var record: int = game.best_waves()
+	_battle.wave = record + 3
+	_battle._beat_wave()
+	check(game.best_waves() == record, "such a battle is no record")
+	switch.button_pressed = false
+	_yard.add_line("sandbags", Vector3(-6, 0, 6), Vector3(-3, 0, 6), 1.0)
+	await _play(0.2)
+	check(not _yard.plans.is_empty(), "switched off, people build again")

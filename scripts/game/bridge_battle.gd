@@ -721,7 +721,8 @@ func _man_the_gun() -> void:
 
 func _beat_wave() -> void:
 	wave += 1
-	Game.beat_waves(wave)
+	if not yard.conjured:
+		Game.beat_waves(wave)
 	for one in squad:
 		if one.body.down:
 			_wake(one.body)
@@ -735,7 +736,7 @@ func _beat_wave() -> void:
 		_salvage(one)
 	phase = "quiet"
 	var mended := yard.count_of("foreman_hut") > 0 and yard.mend() > 0
-	_say("WAVE_RECORD" if _record > 0 and wave == _record + 1 else "WAVE_MENDED" if mended else "WAVE_BEATEN", 8.0)
+	_say("WAVE_RECORD" if not yard.conjured and _record > 0 and wave == _record + 1 else "WAVE_MENDED" if mended else "WAVE_BEATEN", 8.0)
 
 
 func _lose() -> void:
@@ -812,7 +813,7 @@ func _finish() -> void:
 	best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	best.add_theme_color_override("font_color", Color("ffd15a"))
 	best.add_theme_font_size_override("font_size", 30)
-	best.text = tr("END_RECORD") if wave > _record else (tr("MENU_RECORD") % _record).replace("\n", " ")
+	best.text = tr("END_CONJURED") if yard.conjured else tr("END_RECORD") if wave > _record else (tr("MENU_RECORD") % _record).replace("\n", " ")
 	best.visible = wave > 0 or _record > 0
 	rows.add_child(best)
 	for button: Array in [["END_AGAIN", scene_file_path], ["PAUSE_MENU", Game.MAIN_MENU]]:
