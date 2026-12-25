@@ -15,6 +15,13 @@ const KINDS := {
 ## Seconds for which it waits for somebody who stands in its way, and seconds after which it turns as sharply as it must.
 const PATIENCE := 4.0
 const LOST := 4.0
+## Seconds of work, and of idling with a driver, on a full tank; below DRY somebody should bring a drum, which holds DRUM.
+const FULL_TANK := 280.0
+const IDLE_TANK := 1500.0
+const DRY := 0.3
+const DRUM := 0.75
+const FUMES := 0.35
+const START_FUEL := 0.6
 
 var field: Battlefield
 var kind := ""
@@ -31,6 +38,10 @@ var cargo := 0
 var left_alone := 100.0
 ## Key of what its driver is doing.
 var mood := "MOOD_DRIVE"
+## What is left in its tank, 0 to 1. It never stops for good: on fumes it only crawls.
+var fuel := START_FUEL
+## Seconds for which it stays where it is, because somebody brings a drum.
+var waits := 0.0
 var _data: Dictionary
 var _way := PackedVector3Array()
 var _backwards := false
@@ -46,6 +57,7 @@ var _load: Node3D
 var _load_shown := 0.0
 var _label: Label3D
 var _ruts := 0.0
+var _cough := 0.0
 var _t := 0.0
 
 
@@ -123,8 +135,15 @@ func step(delta: float) -> void:
 		_load_shown = move_toward(_load_shown, float(cargo) / room(), delta * 1.2)
 		_load.visible = _load_shown > 0.01
 		_load.scale = Vector3(1.0, maxf(_load_shown, 0.05), 1.0) if kind == "work_truck" else Vector3.ONE * lerpf(0.35, 1.0, _load_shown)
-	_label.visible = cargo > 0 or crew == null and driver == null
-	_label.text = "%d/%d" % [cargo, room()] if cargo > 0 else tr("SIGN_NO_DRIVER")
+	waits -= delta
+	if crew:
+		fuel = maxf(0.0, fuel - delta / (FULL_TANK if absf(speed) > 0.1 or _strain() > 0.0 else IDLE_TANK))
+	_puff(delta)
+	_label.visible = cargo > 0 or fuel < DRY or crew == null and driver == null
+	_label.text = "%d/%d" % [cargo, room()] if cargo > 0 else tr("SIGN_NO_DRIVER") if crew == null and driver == null else ""
+	if fuel < DRY:
+		_label.text = (tr("SIGN_LOW_FUEL").format({"left": ceili(fuel * 100.0)}) if fuel > 0.0 else tr("SIGN_NO_FUEL")) + "\n" + _label.text
+	_label.modulate = Color("ffb35c") if fuel < DRY else Color("f7f0d6")
 	if _engine:
 		var work := clampf(absf(speed) / float(_data["speed"]) + _strain(), 0.0, 1.0)
 		_engine.pitch_scale = lerpf(_engine.pitch_scale, 0.75 + 0.4 * work, 1.0 - exp(-delta * 4.0))
@@ -134,6 +153,38 @@ func step(delta: float) -> void:
 
 func _strain() -> float:
 	return 0.3 if kind == "bulldozer" and cargo > 0 else 0.0
+
+
+## An engine on its last drops coughs black smoke.
+func _puff(delta: float) -> void:
+	_cough -= delta
+	if fuel <= 0.0 and crew and _cough <= 0.0:
+		_cough = randf_range(1.2, 2.4)
+		field.effects.burst("smoke", to_global(Vector3(0.4, 1.9, -float(_data["front"]) * 0.5)), Vector3.UP, Color(0.16, 0.15, 0.14, 0.8))
+
+
+## How fast it goes and works: slowly without fuel.
+func pace() -> float:
+	return 1.0 if fuel > 0.0 else FUMES
+
+
+func wants_fuel() -> bool:
+	return fuel < 1.0 - DRUM * 0.5
+
+
+func runs_dry() -> bool:
+	return fuel < DRY
+
+
+func refuel() -> void:
+	fuel = minf(1.0, fuel + DRUM)
+
+
+## Metres from a point to its side.
+func far(at: Vector3) -> float:
+	var p := solid.to_own(at)
+	var half: Vector3 = _data["half"]
+	return Vector2(maxf(absf(p.x) - half.x, 0.0), maxf(absf(p.z) - half.z, 0.0)).length()
 
 
 func room() -> int:
@@ -179,10 +230,15 @@ static func flat_far(a: Vector3, b: Vector3) -> float:
 
 
 ## Follows its way like something with wheels (or tracks). True once it is there.
-func travel(delta: float, pace := 1.0) -> bool:
+func travel(delta: float, pace_ := 1.0) -> bool:
 	if _way.is_empty():
 		speed = move_toward(speed, 0.0, delta * 6.0)
 		return true
+	if waits > 0.0:
+		speed = move_toward(speed, 0.0, delta * 6.0)
+		_put(position + ahead() * speed * delta, 0.0, speed * delta)
+		_settle(delta)
+		return false
 	var axle: float = _data["axle"]
 	var radius: float = _data["radius"]
 	var me := position - ahead() * axle
@@ -210,7 +266,7 @@ func travel(delta: float, pace := 1.0) -> bool:
 	var off := way.signed_angle_to(to, Vector3.UP)
 	if radius > 0.0 and not _backwards and _shunt(delta, me, off):
 		return false
-	var top := float(_data["speed"]) * pace * (0.5 if _backwards else 1.0)
+	var top := float(_data["speed"]) * pace_ * pace() * (0.5 if _backwards else 1.0)
 	var wanted := minf(top, 0.5 + left * 1.1) * clampf(1.15 - absf(off) * 0.6, 0.3, 1.0)
 	if radius == 0.0 and absf(off) > 0.35:
 		wanted = 0.0
@@ -311,7 +367,7 @@ func _put(at: Vector3, turn: float, by: float) -> void:
 
 ## [param throttle] and [param steer] (to the right) go from -1 to 1.
 func drive(delta: float, throttle: float, steer: float) -> void:
-	var wanted := throttle * float(_data["speed"]) * (0.5 if throttle < 0.0 else 1.0)
+	var wanted := throttle * float(_data["speed"]) * pace() * (0.5 if throttle < 0.0 else 1.0)
 	speed = move_toward(speed, wanted, delta * (3.5 if absf(wanted) > absf(speed) else 8.0))
 	var axle: float = _data["axle"]
 	var radius: float = _data["radius"]
@@ -331,6 +387,8 @@ func drive(delta: float, throttle: float, steer: float) -> void:
 func _fits(at: Vector3, turned: float, _back: bool) -> bool:
 	var edge := field.terrain.reach() - 2.0
 	var wide: float = _data["half"].x
+	var around := field.solids_near(at, 9.0)
+	field.woods.near(at, 5.0, around)
 	for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		for i in 8:
 			if absf(x) < 1.0 and i > 0 and i < 7:
@@ -338,7 +396,7 @@ func _fits(at: Vector3, turned: float, _back: bool) -> bool:
 			var p := at + Vector3(x * wide, 0, lerpf(-float(_data["front"]), _data["back"], i / 7.0)).rotated(Vector3.UP, turned)
 			if absf(p.x) > edge or absf(p.z) > edge or field.is_deep(p.x, p.z) or field.wall_at(p + Vector3.UP * 0.8):
 				return false
-			for other in field.solids:
+			for other in around:
 				if other == solid or other.fallen or not other.holds(Vector3(p.x, other.at.y + 0.2, p.z)):
 					continue
 				if other.kind == "wire" or kind == "bulldozer" and other.kind == "tree":

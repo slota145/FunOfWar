@@ -7,17 +7,17 @@ const HOUSE := Vector3(13, 0, -11)
 const BARN := Vector3(-16, 0, -13)
 const SHED := Vector3(24, 0, 4)
 const CAMP := Vector3(-9, 0, 17)
-## Piles of scrap and sandbags, the sand pit and the scrapyard.
+## Piles of scrap and drums, the pump of the fuel depot and the scrapyard.
 const SCRAP := Vector3(-3.0, 0, 21.5)
-const BAGS := Vector3(0.2, 0, 21.5)
-const SAND := Vector3(5.2, 0, 21.5)
+const FUEL := Vector3(0.2, 0, 21.5)
+const PUMP := Vector3(5.0, 0, 21.5)
 const JUNK := Vector3(10.8, 0, 21.5)
 const TANKS := {"medium_tank": Vector3(7, 0, 13), "heavy_tank": Vector3(13.5, 0, 13)}
 const TARGETS: Array[Vector3] = [Vector3(-6, 0, -9), Vector3(-2.5, 0, -12), Vector3(1, 0, -8), Vector3(3.5, 0, -14), Vector3(0, 0, -19)]
 
 
 func _place(what: String) -> Vector3:
-	return {"start": START, "scrap": SCRAP, "bags": BAGS, "sand": SAND, "junk": JUNK}[what]
+	return {"start": START, "scrap": SCRAP, "fuel": FUEL, "pump": PUMP, "junk": JUNK}[what]
 
 
 func _prepare_ground() -> void:
@@ -31,17 +31,16 @@ func _fill_yard() -> void:
 		yard.lines.append({"kind": "trench", "a": Vector3(run[0], 0, z), "b": Vector3(run[1], 0, z), "front": Vector3.FORWARD,
 			"built": true})
 	yard.give("scrap", 4)
-	yard.give("bags", 6)
+	yard.give("fuel", 3)
 
 
 func _height(x: float, z: float) -> float:
 	var h := _noise.get_noise_2d(x, z) * 1.3 + 0.35
 	var edge := maxf(absf(x), absf(z))
 	h += smoothstep(26.0, 36.0, edge) * 1.6
-	for flat: Array in [[HOUSE, 7.5], [BARN, 8.5], [SHED, 5.5], [CAMP, 6.0], [START, 5.0], [BAGS, 7.0], [JUNK, 4.0], [TANKS["medium_tank"], 5.0], [TANKS["heavy_tank"], 5.0]]:
+	for flat: Array in [[HOUSE, 7.5], [BARN, 8.5], [SHED, 5.5], [CAMP, 6.0], [START, 5.0], [FUEL, 9.0], [JUNK, 4.0], [TANKS["medium_tank"], 5.0], [TANKS["heavy_tank"], 5.0]]:
 		var far := Vector2(x - flat[0].x, z - flat[0].z).length()
 		h = lerpf(0.0, h, smoothstep(float(flat[1]), float(flat[1]) + 5.0, far))
-	h += 0.5 * smoothstep(1.9, 0.6, Vector2(x - SAND.x, z - SAND.z).length())
 	return h
 
 
@@ -64,7 +63,7 @@ static func _trench(x: float) -> float:
 func _kind(x: float, z: float) -> int:
 	if x > -10.0 and x < 5.5 and absf(z - _trench(x) + 0.3) < 1.3:
 		return Terrain.SOIL
-	if Vector2(x - SAND.x, z - SAND.z).length() < 2.1 + _noise.get_noise_2d(x * 9.0, z * 9.0) * 0.6:
+	if Vector2(x - PUMP.x, z - PUMP.z - 1.0).length() < 3.2 + _noise.get_noise_2d(x * 9.0, z * 9.0) * 0.8:
 		return Terrain.ROAD
 	var road := 9.5 + _noise.get_noise_1d(x * 3.0) * 4.0
 	return Terrain.ROAD if absf(z - road) < 1.5 else Terrain.GRASS
@@ -103,12 +102,16 @@ func _add_world() -> void:
 		var at := Vector3(cos(angle), 0, sin(angle)) * far
 		if i % 9 == 0:
 			at *= 0.72
-		if at.distance_to(CAMP) < 9.0 or at.distance_to(BAGS) < 7.0 or at.distance_to(JUNK) < 5.0 or at.distance_to(BARN) < 10.0 or at.distance_to(SHED) < 8.0 or at.distance_to(HOUSE) < 10.0:
+		if at.distance_to(CAMP) < 9.0 or at.distance_to(FUEL) < 9.5 or at.distance_to(JUNK) < 5.0 or at.distance_to(BARN) < 10.0 or at.distance_to(SHED) < 8.0 or at.distance_to(HOUSE) < 10.0:
 			continue
 		var tree := SoldierRig.load_model(kinds[rng.randi() % 3], field)
 		field.add_solid("tree", tree, _on_ground(at) - Vector3(0, 0.1, 0), rng.randf() * TAU, Vector3(0.22, 1.6, 0.22))
 		tree.scale = Vector3.ONE * rng.randf_range(0.65, 0.95)
-	_add_far_ground()
+	var meadow := Meadow.new(field.terrain)
+	field.add_child(meadow)
+	meadow.sow(BridgeScenery.GRASS[Game.quality()], _noise)
+	meadow.finish()
+	field.add_child(Horizon.new(field.terrain, _noise))
 
 
 ## A wooden fellow with a painted ring on his chest.

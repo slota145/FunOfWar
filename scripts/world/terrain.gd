@@ -3,14 +3,17 @@ extends Node3D
 ## Ground made of voxel columns that can be dug, blown up and driven over. Heights are whole voxels.
 ## Changed chunks get their new mesh on worker threads, so a hole shows up a frame or two later.
 
-enum { GRASS, SOIL, ROAD, SCORCHED, RUT }
+enum { GRASS, SOIL, ROAD, SCORCHED, RUT, SAND, TRACK, STUBBLE }
 
 ## Blasts dig no deeper than this many voxels below the first ground.
 const CRATER_DEPTH := -3
 const VOXEL := 0.25
 ## Columns along one side of a chunk.
 const CHUNK := 32
-const COLORS: Array[Color] = [Color("6f7f42"), Color("80603e"), Color("94804f"), Color("55452f"), Color("75603d")]
+## Metres around the middle that are drawn before the game begins.
+const AT_ONCE := 46.0
+const COLORS: Array[Color] = [Color("67823b"), Color("7d5b3a"), Color("a08053"), Color("55452f"), Color("75603d"),
+	Color("b8a273"), Color("876843"), Color("a88b48")]
 const SIDE := Color("7a5a3a")
 ## How far digging and blasts may go from the original ground, in voxels.
 const DEEPEST := 6
@@ -25,34 +28,70 @@ var _first := PackedInt32Array()
 var _kinds := PackedByteArray()
 var _nodes: Array[MeshInstance3D] = []
 var _dirty := {}
+## Chunks that have not been drawn yet: (metres from the middle, chunk), the nearest last.
+var _waiting: Array[Vector2] = []
 ## Running jobs: chunk -> {"task", "out"}.
 var _jobs := {}
 var _material := ShaderMaterial.new()
 var _highest := 0
+## Told about every column that is dug, piled up or driven over: (x, z in columns).
+var touched: Callable
 
 
 ## [param height] (x, z) -> metres and [param kind] (x, z) -> GRASS..., sampled at column centres.
-func setup(chunks: int, height: Callable, kind: Callable) -> void:
+## With [param baked] they are not asked. Only what lies near the middle is drawn at once, the rest soon after.
+func setup(chunks: int, height: Callable, kind: Callable, baked: BakedGround = null) -> void:
 	size = chunks * CHUNK
 	_tops.resize(size * size)
 	_kinds.resize(size * size)
-	for z in size:
-		for x in size:
-			var at := _centre(x, z)
-			var top := roundi(float(height.call(at.x, at.y)) / VOXEL)
-			_tops[z * size + x] = top
-			_highest = maxi(_highest, top)
-			_kinds[z * size + x] = kind.call(at.x, at.y)
+	if baked and baked.tops.size() == size * size:
+		for i in size * size:
+			_tops[i] = baked.tops[i] - BakedGround.LIFT
+		_kinds = baked.kinds.duplicate()
+	else:
+		_measure(height, kind)
+	for top in _tops:
+		_highest = maxi(_highest, top)
 	_first = _tops.duplicate()
 	_highest += HIGHEST
 	_material.shader = preload("res://assets/shaders/ground.gdshader")
+	var middle := (chunks - 1) * 0.5
 	for i in chunks * chunks:
 		var node := MeshInstance3D.new()
 		node.material_override = _material
 		add_child(node)
 		_nodes.append(node)
-		_dirty[i] = true
-	flush()
+		@warning_ignore("integer_division")
+		var far := Vector2(i % chunks - middle, i / chunks - middle).length() * CHUNK * VOXEL
+		if far < AT_ONCE:
+			_dirty[i] = true
+		else:
+			_waiting.append(Vector2(far, i))
+	_waiting.sort()
+	_waiting.reverse()  # the nearest at the end
+	_draw_dirty()
+
+
+## Every row on its own thread.
+func _measure(height: Callable, kind: Callable) -> void:
+	var rows: Array = []
+	rows.resize(size)
+	var measure := func(z: int) -> void:
+		var tops := PackedInt32Array()
+		var kinds := PackedByteArray()
+		tops.resize(size)
+		kinds.resize(size)
+		for x in size:
+			var at := _centre(x, z)
+			tops[x] = roundi(float(height.call(at.x, at.y)) / VOXEL)
+			kinds[x] = kind.call(at.x, at.y)
+		rows[z] = [tops, kinds]
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(measure, size, -1, true, "ground"))
+	_tops.clear()
+	_kinds.clear()
+	for row: Array in rows:
+		_tops.append_array(row[0])
+		_kinds.append_array(row[1])
 
 
 func _exit_tree() -> void:
@@ -165,6 +204,13 @@ func raycast(from: Vector3, to: Vector3) -> Vector3:
 
 ## Shows all changes now.
 func flush() -> void:
+	for one in _waiting:
+		_dirty[int(one.y)] = true
+	_waiting.clear()
+	_draw_dirty()
+
+
+func _draw_dirty() -> void:
 	while not _dirty.is_empty() or not _jobs.is_empty():
 		for i: int in _dirty.keys():
 			_start(i)
@@ -180,6 +226,8 @@ func _process(_delta: float) -> void:
 		if _jobs.size() >= 3:
 			break
 		_start(i)
+	while _jobs.size() < 6 and not _waiting.is_empty():
+		_start(int(_waiting.pop_back().y))
 	if not threaded:
 		flush()
 
@@ -213,6 +261,8 @@ func _change(i: int, by: int, kind: int) -> void:
 	var x := i % size
 	@warning_ignore("integer_division")
 	var z := i / size
+	if touched.is_valid():
+		touched.call(x, z)
 	# a column on the border also changes the side of its neighbour's chunk
 	for way: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var nx := x + way.x
@@ -313,7 +363,7 @@ static func _mesh(tops: PackedInt32Array, kinds: PackedByteArray, at: Vector2) -
 				var corner := Vector3(at.x + (x - 1 + maxi(way.x, 0)) * VOXEL, low * VOXEL, at.y + (z - 1 + maxi(way.y, 0)) * VOXEL)
 				var run := Vector3(0, 0, long * VOXEL) if along_z else Vector3(long * VOXEL, 0, 0)
 				_quad(points, normals, colors, corner, run, Vector3(0, (top - low) * VOXEL, 0), Vector3(way.x, 0, way.y),
-					SIDE.lerp(COLORS[kinds[i]], 0.5) if top - low == 1 else SIDE)
+					COLORS[kinds[i]].darkened(0.16) if top - low == 1 else SIDE)
 				b += long
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

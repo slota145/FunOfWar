@@ -10,7 +10,7 @@ signal pressed(what: String)
 
 const ORDER_ICONS := {"build": "hammer", "gather": "crate", "follow": "boot"}
 const MOOD_ICONS := {"MOOD_IDLE": "sleep", "MOOD_SUPERVISE": "whistle", "MOOD_FOLLOW": "boot", "MOOD_BUILD": "hammer", "MOOD_DELIVER": "crate", "MOOD_STORE": "crate",
-	"MOOD_TAKE": "crate", "MOOD_PICK": "crate", "MOOD_DROP": "crate", "MOOD_RUMMAGE": "scrap", "MOOD_FILL": "bags", "MOOD_FULL": "sleep", "MOOD_FIGHT": "rifle",
+	"MOOD_TAKE": "crate", "MOOD_PICK": "crate", "MOOD_DROP": "crate", "MOOD_RUMMAGE": "scrap", "MOOD_PUMP": "fuel", "MOOD_REFUEL": "fuel", "MOOD_FULL": "sleep", "MOOD_FIGHT": "rifle",
 	"MOOD_DRIVE": "wheel", "MOOD_LOADED": "wheel", "MOOD_UNLOAD": "wheel", "MOOD_PUSH": "wheel", "MOOD_CRANE": "grab", "MOOD_TO_MACHINE": "wheel", "MOOD_LOAD": "scrap",
 	"MOOD_HOSPITAL": "tent", "MOOD_SUPPLY": "ammo", "MOOD_ARM": "smg", "MOOD_DISARM": "smg"}
 const GEAR := {"smg": "smg", "launcher": "launcher", "grenades": "grenade"}
@@ -26,7 +26,7 @@ const PEOPLE := 12
 ## {"name", "face", "order", "count": with the foreman, "people": [{"name", "face", "mood", "number": in Yard's list of helpers}]};
 ## the first one of the people is the foreman himself.
 var squads: Array[Dictionary] = []
-var stock := {"scrap": 0, "bags": 0}
+var stock := {"scrap": 0, "fuel": 0}
 var room := 20
 ## Kind -> key of the reason why it cannot be built now.
 var closed := {}
@@ -346,7 +346,7 @@ static func mood_icon(mood: String) -> String:
 
 func _add_piles() -> void:
 	var y := insets.y + 24.0
-	for kind: String in ["scrap", "bags"]:
+	for kind: String in ["scrap", "fuel"]:
 		_add("", Rect2(size.x - insets.z - 234, y, 118, 36), func(r: Rect2, _down: bool) -> void:
 			var have: int = stock[kind]
 			UiKit.plate(get_canvas_item(), r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 9, false)

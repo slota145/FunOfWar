@@ -42,7 +42,7 @@ func _play(seconds: float) -> void:
 
 func _check_place() -> void:
 	var field: Node3D = _battle.field
-	check(field.is_deep(12.0, _battle._river(12.0)) and not field.is_deep(0.0, -7.0), "the river is deep, the bridge is not")
+	check(field.is_deep(12.0, _battle.map.river(12.0)) and not field.is_deep(0.0, -7.0), "the river is deep, the bridge is not")
 	var highest := 0.0
 	for i in 30:
 		var z := 1.0 - i * 0.55

@@ -36,6 +36,10 @@ static var _pane_material: ShaderMaterial
 ## Walls that people and vehicles bump into (windows and doors are open to them).
 @export var solid := true
 ## Results on a worker thread; switch off to get them at once (tests, pictures).
+## Metres from which the building is drawn in one piece, and from which panes and doors are not drawn at all.
+const FAR_OFF := 32.0
+const SMALL_SEEN := 60.0
+
 @export var threaded := true
 ## Turns per second of the sails of a windmill.
 @export var sail_speed := 0.06
@@ -47,6 +51,8 @@ var roof_visible := true:
 
 var model: VoxelModel
 var grid: VoxelGrid
+## No part of it is farther from its middle than this, along x or z.
+var wide := 0.0
 ## Time the last steps took, in microseconds, for measuring.
 var last_worker_usec := 0
 var last_apply_usec := 0
@@ -61,6 +67,8 @@ var _material: ShaderMaterial
 var _texture: Texture2DArray
 ## Panes below and above the cut.
 var _pane_nodes: Array[MeshInstance3D] = []
+## The whole building in one piece, drawn from afar while nothing is broken: a village would be hundreds of draw calls.
+var _whole: MeshInstance3D
 var _broken: Dictionary[int, bool] = {}
 var _doors: Array[Node3D] = []
 var _sails: Node3D
@@ -140,6 +148,7 @@ static func _load_kind(named: String) -> Dictionary:
 		"shapes": {}, "texture": base.texture(), "palette": loaded.palette_texture(), "count": base.solid_count(), "parts": [],
 	}
 	out["material"] = _make_material(out["texture"], out["palette"], loaded.origin)
+	out["whole"] = _merge(meshes)
 	out["panes"] = [_pane_mesh(loaded, {}, 0, cut), _pane_mesh(loaded, {}, cut)]
 	for part in loaded.parts:
 		var own := part.grid()
@@ -166,6 +175,29 @@ static func _to_mesh(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+## Chunks put together, vertices and all.
+static func _merge(meshes: Array[Mesh]) -> ArrayMesh:
+	var out := []
+	for mesh in meshes:
+		if mesh == null:
+			continue
+		var arrays := mesh.surface_get_arrays(0)
+		if out.is_empty():
+			out = arrays
+			continue
+		var first: int = (out[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		for i in Mesh.ARRAY_MAX:
+			if arrays[i] == null:
+				continue
+			if i == Mesh.ARRAY_INDEX:
+				var indices: PackedInt32Array = arrays[i]
+				for k in indices.size():
+					indices[k] += first
+				arrays[i] = indices
+			out[i] += arrays[i]
+	return _to_mesh(out)
 
 
 static func _make_material(texture: Texture2DArray, palette: Texture2D, origin: Vector3) -> ShaderMaterial:
@@ -260,10 +292,19 @@ func _ready() -> void:
 			shape.shape = shared[i]
 			body.add_child(shape)
 			_shapes.append(shape)
+	_whole = MeshInstance3D.new()
+	_whole.mesh = data["whole"]
+	_whole.material_override = _material
+	_whole.visibility_range_begin = FAR_OFF
+	add_child(_whole)
+	# all are as far away as the building, so that they change places at once
+	for node in _nodes:
+		node.custom_aabb = _whole.mesh.get_aabb()
 	for mesh: Mesh in data["panes"]:
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = SMALL_SEEN
 		add_child(node)
 		_pane_nodes.append(node)
 	for part: Dictionary in data["parts"]:
@@ -289,6 +330,8 @@ func _add_part(part: Dictionary) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = part["mesh"]
 	node.material_override = part["material"]
+	if not of.part_name.contains("sails"):
+		node.visibility_range_end = SMALL_SEEN
 	hinge.add_child(node)
 	if part["panes"]:
 		var panes := MeshInstance3D.new()
@@ -345,7 +388,7 @@ func busy() -> bool:
 func triangle_count() -> int:
 	var count := 0
 	for node: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		if node.is_visible_in_tree() and node.mesh is ArrayMesh:
+		if node != _whole and node.is_visible_in_tree() and node.mesh is ArrayMesh:
 			@warning_ignore("integer_division")
 			count += (node.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
 	return count
@@ -713,6 +756,9 @@ func _apply_roof() -> void:
 	var hides := cut < grid.size.y
 	for i in _nodes.size():
 		_nodes[i].visible = roof_visible or not hides or int(_chunks[i].position.y) < cut
+	_whole.visible = _shared and roof_visible
+	for node in _nodes:
+		node.visibility_range_end = FAR_OFF if _whole.visible else 0.0
 	if _pane_nodes.size() > 1:
 		_pane_nodes[1].visible = roof_visible
 	if _sails:

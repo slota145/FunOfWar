@@ -2,15 +2,25 @@
 
 ## Poprawki do 0.1.0
 
+- **Mapa cztery razy większa i dużo ładniejsza!** Za rzeką stoi wioska z kościołem, ruinami i wiatrakiem, po naszej stronie
+  gospodarstwo. Do tego lasy, sady, łany zboża, strumień, kręta rzeka z pianą przy brzegach, wysoka trawa, kwiaty,
+  wzgórza we mgle i malowane chmury. Wróg idzie teraz przez wioskę.
+- **Paliwo zamiast worków z piaskiem!** Przy drodze jest skład paliw: pompujesz beczkę dźwignią i toczysz ją do bazy.
+  Pomocnicy robią to sami.
+- **Maszyny piją paliwo.** Gdy bak jest prawie pusty, ktoś przyturla beczkę. Możesz też zatankować osobiście. Bez paliwa
+  maszyny nie stają, tylko wloką się na oparach.
+- **Umocnienia z worków kosztują teraz złom** (2 kawałki na 2 metry).
+- **Zbrojownia ma docelowy wygląd** według obrazka autora: zielony dach, komin z cegły i szyld z karabinem.
+- Mapa wczytuje się szybciej niż poprzednia, choć jest większa.
 - **Zbrojownia!** Nowy budynek za 16 sztuk złomu. Pod „Buduj” jest zakładka z bronią: zamawiasz, a ludzie noszą złom
-  na stoły i składają zamówienie (widać je na blacie). Wygląd budynku jest na razie tymczasowy.
+  na stoły i składają zamówienie (widać je na blacie).
 - **Pistolet maszynowy, rakietnica i granaty** trafiają na stojak. Na karcie oddziału wybierz człowieka i kliknij broń,
   a sam po nią pójdzie. Drugie kliknięcie: odnosi. Ty bierzesz swoją prosto ze stojaka.
 - **Stanowisko cekaemu:** krąg z worków i ciężki karabin maszynowy, najwyżej trzy. Obsługuje je dwóch ludzi albo Ty.
 - **Rakiety na czołgi:** kto ma rakietnicę, sam ją wyciąga, gdy zobaczy czołg.
 - **Granaty:** okrągły przycisk obok strzału (na PC klawisz C). Rozpędzają grupki i zostawiają leje.
 - **Amunicja w skrzyniach:** każdy zaczyna z pełnymi ładownicami, a pomocnicy donoszą skrzynie na linię. Bez nich dalej
-  strzelają, tylko dużo wolniej. Liczbę naboi widać pod workami.
+  strzelają, tylko dużo wolniej. Liczbę naboi widać pod paliwem.
 - Wybuchy w jednym miejscu nie robią już dołu, z którego nikt nie wyjdzie.
 - **Przełącznik do testów w pauzie:** „Budowanie od ręki” stawia wszystko natychmiast i za darmo. Taka bitwa nie liczy się
   do rekordu, a po ponownym włączeniu gry przełącznik jest wyłączony.

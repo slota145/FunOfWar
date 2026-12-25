@@ -7,7 +7,7 @@ extends RefCounted
 const SEES := 27.0
 ## Metres by which shots stray for each metre of the way.
 const STRAY_OURS := 0.042
-const STRAY_THEIRS := 0.04
+const STRAY_THEIRS := 0.0448
 ## Room that people keep between each other.
 const APART := 0.7
 const LAUNCHER_SEES := 32.0

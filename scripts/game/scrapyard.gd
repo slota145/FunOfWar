@@ -7,6 +7,8 @@ extends Node3D
 
 ## A machine changed hands or was finished.
 signal changed
+## The tank of a machine has just run empty.
+signal ran_dry
 
 const KINDS: Array[String] = ["work_truck", "bulldozer", "crane"]
 const DUMP_ROOM := 24
@@ -135,7 +137,10 @@ func step(delta: float, helpers: Array[Helper], player: Machine) -> void:
 	var crane := find("crane")
 	_crane_sign.visible = crane != null and crane == player and not is_in_place(crane)
 	for one in machines:
+		var had := one.fuel
 		one.step(delta)
+		if had > 0.0 and one.fuel <= 0.0:
+			ran_dry.emit()
 		if one == player:
 			_minds[one] = {"state": ""}
 			_help_player(delta, one)
@@ -165,6 +170,21 @@ func _find_drivers(helpers: Array[Helper], player: Machine) -> void:
 		if best:
 			best.take_machine(one)
 			changed.emit()
+
+
+## A machine beside this point whose tank has room for a drum, or null.
+func to_refuel(at: Vector3) -> Machine:
+	for one in machines:
+		if one.wants_fuel() and one.far(at) < 1.5:
+			return one
+	return null
+
+
+## Where somebody with a drum meets a machine: the truck on its rounds comes to the base by itself.
+func meeting(one: Machine) -> Vector3:
+	if one.kind == "work_truck" and one.driver and one.driver.in_charge and Machine.flat_far(one.position, places["base"]) > 2.0:
+		return places["base"] + Vector3(2.2, 0, 0)
+	return one.position
 
 
 func has_free_seat() -> bool:

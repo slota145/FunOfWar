@@ -148,23 +148,23 @@ func _check_squads() -> void:
 	check(_battle.helpers[0].squad().size() == 3 and _battle.helpers[1].squad().size() == 1, "one changes over")
 	_battle._refresh_hud()
 	_check_card()
-	var before: int = _yard.stock["scrap"] + _yard.stock["bags"]
+	var before: int = _yard.stock["scrap"] + _yard.stock["fuel"]
 	await _play(60.0)
-	check(_yard.stock["scrap"] + _yard.stock["bags"] >= before + 6, "a whole squad gathers quickly (%d in a minute)"
-		% (_yard.stock["scrap"] + _yard.stock["bags"] - before))
+	check(_yard.stock["scrap"] + _yard.stock["fuel"] >= before + 6, "a whole squad gathers quickly (%d in a minute)"
+		% (_yard.stock["scrap"] + _yard.stock["fuel"] - before))
 
 
 func _check_storehouse() -> void:
 	_yard.give("scrap", 100)
-	_yard.stock = {"scrap": 20, "bags": 20}
+	_yard.stock = {"scrap": 20, "fuel": 20}
 	_yard._refresh()
-	check(_yard.is_full("scrap") and _yard.is_full("bags"), "the piles are full")
+	check(_yard.is_full("scrap") and _yard.is_full("fuel"), "the piles are full")
 	await _play(15.0)
 	check(_yard.stock["scrap"] == 20 and _battle.helpers[0].mood == "MOOD_FULL", "then nobody gathers any more (%s)" % _battle.helpers[0].mood)
 	_raise("storehouse", Vector3(17, 0, 18))
 	check(_yard.room() == 40, "a storehouse doubles the room")
 	await _play(30.0)
-	check(_yard.stock["scrap"] + _yard.stock["bags"] > 40, "and they go on")
+	check(_yard.stock["scrap"] + _yard.stock["fuel"] > 40, "and they go on")
 
 
 func _raise(kind: String, at: Vector3) -> void:

@@ -54,7 +54,7 @@ przycisków ma swój kolor. Środek ekranu zostaje pusty.
   przenoszenie wybranego do innego oddziału. „Wszyscy” to jeden rozkaz dla całej ekipy.
 - **U góry stan bitwy:** numer fali, sztab, zdrowie, liczba wrogów i komunikaty. Ma być mały, żeby nie zasłaniał pola (uwaga autora).
 - **Gwizdek „Gotowi!”** (start fali): w prawym górnym rogu pod kamerą, z dala od środka i kciuków, żeby nie kliknąć go przypadkiem (uwaga autora).
-- **Po prawej stosy:** złom i worki. Pełny stos świeci na złoto.
+- **Po prawej stosy:** złom i paliwo. Pełny stos świeci na złoto.
 - **„Buduj”:** panel z zakładkami (umocnienia, budynki, pojazdy) i kartami z obrazkiem oraz kosztem. Czerwony koszt nie
   blokuje planowania, bo materiał można donieść. Szara karta mówi, czego brakuje.
 - Portrety i obrazki budynków powstają z modeli z gry, ikony pochodzą z arkusza autora.
@@ -97,11 +97,25 @@ drzewa zostają jako osłona. Zenek ma kolegę do pomocy, żeby robota szła szy
 
 **Przyjęte na próbę, do oceny przez autora:**
 
-- dwa surowce: złom (5 szarpnięć za kawałek, złomowisko się nie kończy) i worki (3 łopaty piasku);
-- każde ok. 2 m muru to 4 worki, każde ok. 2 m zasieków to 2 kawałki złomu, okop to sama praca;
+- dwa surowce: złom (5 szarpnięć za kawałek, złomowisko się nie kończy) i paliwo (opis niżej);
+- każde ok. 2 m muru z worków to 2 kawałki złomu, każde ok. 2 m zasieków to 2 kawałki złomu, okop to sama praca;
 - kolega ma na imię Mietek, robotą dzielą się sami, a rozkazy każdy dostaje osobno (wygląd Mietka zostaje, decyzja autora);
 - pomocnicy dostają rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sami po niego idą;
 - jedna osoba niesie jedną rzecz i idzie wtedy wolniej, a strzelać nie może.
+
+### Paliwo
+
+**Ustalone z autorem:** paliwo zastąpiło worki z piaskiem jako surowiec, a umocnienia z worków kosztują złom.
+
+- Gdy paliwa brakuje, **maszyny zwalniają**: ledwo się toczą, ale baza nigdy nie staje.
+- Paliwo pochodzi ze **składu paliw na mapie**, stałego miejsca jak złomowisko. Pomocnicy pompują je do beczek i toczą do bazy,
+  później ma je wozić ciężarówka.
+
+**Na próbę (do oceny w grze):**
+
+- 5 ruchów dźwigni to jedna beczka, a beczka to 75% baku. Pełny bak wystarcza na niecałe 5 minut pracy.
+- Poniżej 30% ktoś z oddziału „buduj” albo „zbieraj” sam toczy beczkę do maszyny. Gracz też może zatankować.
+- Bez paliwa maszyna jedzie i pracuje mniej więcej trzy razy wolniej. Zbieracze trzymają zapas zależny od liczby maszyn, resztę czasu zbierają złom.
 
 ## Obrona mostu
 
@@ -110,6 +124,8 @@ Ustalone z autorem:
 - Przegrywamy, gdy wróg zniszczy **sztab za mostem**. Most to tylko droga, więc linii obrony może być kilka.
 - Broni **mała drużyna**: gracz, Zenek, Mietek i sześciu strzelców, którzy sami zajmują okopy i miejsca za workami,
   oraz działo z obsługą.
+- **Mapa około 4 razy większa** (160 × 160 m, wybór autora), ładna i zbliżona do referencji `map_*.jpg`: kręta rzeka, wioska
+  z kościołem, strumień, pola, sady, lasy, gospodarstwo i wzgórza w oddali. Wróg nadciąga przez wioskę.
 - „Graj” to **nieskończona obrona**: fale bez końca z przerwami na budowanie (trzy pierwsze to dawna krótka bitwa).
 - Osobna mapa pod „Graj”; poligon zostaje i ma własny przycisk.
 
@@ -176,7 +192,7 @@ Pomysły autora, ustalona kolejność:
 
 Decyzje autora: osobny budynek, broń wybierana na karcie oddziału, bez amunicji jest słabiej, ale nikt nie przestaje strzelać.
 
-- **Budynek** (16 sztuk złomu, jeden na bazę): dwa stoły przed wejściem, stojak na broń i stos skrzyń po bokach. Wygląd jest tymczasowy.
+- **Budynek** (16 sztuk złomu, jeden na bazę): dwa stoły przed wejściem, stojak na broń i stos skrzyń po bokach. Wygląd według referencji autora (`armoury.jpg`).
 - **Zamówienia** z panelu „Buduj”, najwyżej osiem naraz, na każdym stole jedno. Złom noszą i składają pomocnicy z rozkazem „buduj” albo gracz.
 
 | Co | Złom | Do czego |

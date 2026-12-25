@@ -22,7 +22,7 @@ var _lead := Vector2.ZERO
 func _init(on: Battlefield) -> void:
 	field = on
 	near = 0.08
-	far = 160.0
+	far = 420.0
 	fov = 50.0
 	field.shaken.connect(func(at: Vector3, strength: float) -> void:
 		_shake = maxf(_shake, strength * clampf(1.0 - at.distance_to(global_position) / 45.0, 0.0, 1.0)))

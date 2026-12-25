@@ -30,7 +30,7 @@ const BUTTONS: Array[Array] = [
 ## Icons of what one can do with one's hands.
 const USE_ICONS := {"TOUCH_ENTER": "wheel", "TOUCH_LEAVE": "door", "TOUCH_LEAVE_GUN": "door", "TOUCH_MAN_GUN": "gun", "USE_BUILD": "hammer",
 	"USE_ARM_SMG": "smg", "USE_ARM_LAUNCHER": "launcher", "USE_ARM_GRENADES": "grenade", "USE_TAKE_AMMO": "ammo",
-	"USE_RUMMAGE": "scrap", "USE_SCOOP": "scrap", "USE_FILL": "bags"}
+	"USE_RUMMAGE": "scrap", "USE_SCOOP": "scrap", "USE_PUMP": "fuel", "USE_REFUEL": "fuel"}
 
 var touch := OS.has_feature("mobile")
 ## x to the right, y forward.

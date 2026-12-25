@@ -78,6 +78,21 @@ func pose_carry(t: float, load_carried: Node3D, walking: bool) -> void:
 		_reach(side, load_carried.position + Vector3(0.37 * x, 0.06, 0.04), Vector3(x, -0.6, 0.6))
 
 
+## Rolls something round, so many metres high at its middle, over the ground in front of him.
+func pose_roll(t: float, walking: bool, radius: float) -> void:
+	_reset(null)
+	if walking:
+		_stride(t)
+	else:
+		_plant(0.10, 0.10, 0.06)
+	_turn("chest", Vector3(-0.85, 0, 0))
+	_turn("head", Vector3(0.55, 0, 0))
+	var push := sin(TAU * t / WALK_TIME) * 0.07 if walking else 0.0
+	for side: String in ["l", "r"]:
+		var x := -1.0 if side == "l" else 1.0
+		_reach(side, Vector3(0.24 * x, radius * 1.95 - 0.03 * absf(x * push), -0.50 + push * x), Vector3(x, -0.3, 0.6))
+
+
 ## Walks with empty hands swinging.
 func pose_stroll(t: float) -> void:
 	_reset(null)

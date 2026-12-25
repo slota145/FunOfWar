@@ -92,6 +92,7 @@ func dip(at: Vector3) -> void:
 
 
 func steer(delta: float, by: Vector2) -> void:
+	delta *= pace()
 	slew = wrapf(slew - by.x * SLEW * delta, -PI, PI)
 	radius = clampf(radius + by.y * TRAVEL * delta, NEAREST, FARTHEST)
 
@@ -108,6 +109,7 @@ func reaches(at: Vector3) -> bool:
 
 ## One frame of work; [param alone]: goes on to the other place by itself.
 func work(delta: float, alone := true) -> void:
+	delta *= pace()
 	_wait -= delta
 	match state:
 		"swing":

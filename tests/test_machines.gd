@@ -61,13 +61,13 @@ func _check_words() -> void:
 func _check_ground() -> void:
 	var worst := 0.0
 	for x in range(-27, 29):
-		worst = maxf(worst, absf(_battle.field.terrain.height_at(x, _battle.HAUL_Z)))
+		worst = maxf(worst, absf(_battle.field.terrain.height_at(x, _battle.map.HAUL_Z)))
 	check(worst < 0.3, "the road of the truck is flat (%.2f)" % worst)
 	var kinds := ["sandbags", "wire", "trench", "barracks"]
-	check(kinds.all(func(k: String) -> bool: return not _yard.fits(k, Vector3(5, 0, 36), 0.0) and not _yard.fits(k, _battle.BAY, 0.0)),
+	check(kinds.all(func(k: String) -> bool: return not _yard.fits(k, Vector3(5, 0, 36), 0.0) and not _yard.fits(k, _battle.map.BAY, 0.0)),
 		"nothing can be built on it")
 	var blocked: Array = _battle.field.solids.filter(func(s: Object) -> bool:
-		return s.kind == "tree" and (_battle._haul_far(s.at.x, s.at.z) < 2.0 or s.at.distance_to(_battle.DUMP) < 4.0))
+		return s.kind == "tree" and (_battle._haul_far(s.at.x, s.at.z) < 2.0 or s.at.distance_to(_battle.map.DUMP) < 4.0))
 	check(blocked.is_empty(), "no tree stands in the way")
 
 
@@ -170,7 +170,7 @@ func _check_player_drives() -> void:
 	_battle._on_pressed("use")
 	check(_battle.machine == null and _battle.soldier.visible and _battle.soldier in _battle.field.people, "he gets out")
 	check(_battle.soldier.rig.get_parent() == _battle.soldier, "with his body")
-	_battle.soldier.position = _battle._on_ground(_battle.START)
+	_battle.soldier.position = _battle._on_ground(_battle.map.START)
 	var t := await _play(60.0, func() -> bool: return truck.crew != null)
 	check(truck.crew != null and t > 3.0, "a while later a helper takes over again (%.0f s)" % t)
 
@@ -261,7 +261,7 @@ func _check_player_grabs() -> void:
 	_battle.controls.trigger = false
 	check(crane.held == 0 and _big.dump >= 10, "the next press lets go")
 	_battle._on_pressed("use")
-	_battle.soldier.position = _battle._on_ground(_battle.START)
+	_battle.soldier.position = _battle._on_ground(_battle.map.START)
 
 
 func _check_orders() -> void:

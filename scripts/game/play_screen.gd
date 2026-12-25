@@ -48,7 +48,7 @@ var _aim_left := 0.0
 var _lead := Vector2.ZERO
 var _facing := Vector3.FORWARD
 var _boarding := false
-var _noise := FastNoiseLite.new()
+var _noise := make_noise()
 var _sun: DirectionalLight3D
 var _hidden: VoxelBuilding
 var _doors_in := 0.0
@@ -66,13 +66,11 @@ var _options: Screen
 
 
 func _ready() -> void:
-	_noise.seed = 11
-	_noise.frequency = 0.035
 	# the screen itself runs during a pause (Escape must work), the world does not
 	field.process_mode = PROCESS_MODE_PAUSABLE
 	add_child(field)
 	move_child(field, 0)
-	field.setup(_chunks(), _height, _kind)
+	field.setup(_chunks(), _height, _kind, _baked())
 	_prepare_ground()
 	_sun = field.add_light()
 	_add_world()
@@ -81,7 +79,7 @@ func _ready() -> void:
 	soldier.position = _on_ground(_place("start"))
 	yard = Yard.new(field)
 	field.add_child(yard)
-	yard.place(_on_ground(_place("scrap")), _on_ground(_place("bags")), _on_ground(_place("sand")),
+	yard.place(_on_ground(_place("scrap")), _on_ground(_place("fuel")), _on_ground(_place("pump")),
 		_on_ground(_place("junk")))
 	yard.guns = guns
 	planner = Planner.new(yard)
@@ -92,7 +90,7 @@ func _ready() -> void:
 	yard.assembled.connect(_on_assembled)
 	VoxelBuilding.warm_up(Yard.HOUSES)
 	_ways = PathMap.new(field)
-	for one: Array in [["HELPER_ZENEK", "engineer", _place("scrap") + Vector3(1.5, 0, -2.5)], ["HELPER_MIETEK", "carrier", _place("bags") + Vector3(0.6, 0, -2.5)]]:
+	for one: Array in [["HELPER_ZENEK", "engineer", _place("scrap") + Vector3(1.5, 0, -2.5)], ["HELPER_MIETEK", "carrier", _place("fuel") + Vector3(0.6, 0, -2.5)]]:
 		var man := PlayerSoldier.new(field, one[1])
 		field.add_child(man)
 		man.position = _on_ground(one[2])
@@ -128,6 +126,18 @@ func _ready() -> void:
 # --- for the place ---
 
 ## Size of the field in chunks of the terrain.
+static func make_noise() -> FastNoiseLite:
+	var out := FastNoiseLite.new()
+	out.seed = 11
+	out.frequency = 0.035
+	return out
+
+
+## The ground as it was worked out beforehand, if it was.
+func _baked() -> BakedGround:
+	return null
+
+
 func _chunks() -> int:
 	return 9
 
@@ -140,7 +150,7 @@ func _kind(_x: float, _z: float) -> int:
 	return Terrain.GRASS
 
 
-## Where the soldier starts and where the yard is: "start", "scrap" and "bags" (the piles), "sand" or "junk".
+## Where the soldier starts and where the yard is: "start", "scrap" and "fuel" (the piles), "pump" or "junk".
 func _place(_what: String) -> Vector3:
 	return Vector3.ZERO
 
@@ -195,23 +205,6 @@ func _apply_quality() -> void:
 
 func _prop(model: String, at: Vector3, yaw: float, half: Vector3, kind := "prop") -> void:
 	field.add_solid(kind, SoldierRig.load_model(model, field), _on_ground(at), yaw, half)
-
-
-## Meadow behind the edge of the field, up to the horizon.
-func _add_far_ground() -> void:
-	var reach := field.terrain.reach()
-	for side: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(120, 2.0 * reach + 240) if side.x != 0.0 else Vector2(2.0 * reach, 120)
-		var look := StandardMaterial3D.new()
-		look.albedo_color = Color("6c7b40")
-		look.roughness = 1.0
-		plane.material = look
-		var node := MeshInstance3D.new()
-		node.mesh = plane
-		node.position = Vector3(side.x * (reach + 60), 1.3, side.y * (reach + 60))
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		field.add_child(node)
 
 
 # --- the game ---

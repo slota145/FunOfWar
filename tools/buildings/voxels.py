@@ -16,7 +16,8 @@ PLASTER, BRICK, STONE, WOOD, TILE, GLASS, METAL, CLOTH = range(8)
 # patterns of assets/shaders/voxel.gdshader; boards and tiles run along an axis
 PLAIN, P_PLASTER, P_BRICK, P_STONE, ALONG_X, ALONG_Y, ALONG_Z, TILE_X, TILE_Z, P_STRAW, P_FLOOR = range(11)
 
-# name: colour, material, pattern. At most 62 entries: 0 is air and 63 is a pane.
+# name: colour, material, pattern. Append new entries at the end. A saved byte has room for 62 of them (0 is air,
+# 63 is a pane), so a building that uses names after the first BASE gets them in the places of names it does not use.
 PALETTE = {
     "plaster": ("e6d9b8", PLASTER, P_PLASTER),
     "plaster_light": ("efe5ca", PLASTER, P_PLASTER),
@@ -79,10 +80,31 @@ PALETTE = {
     "rust_x": ("7d5644", METAL, ALONG_X),
     "rust_y": ("7d5644", METAL, ALONG_Y),
     "green_x": ("748453", METAL, ALONG_X),
+    "moss_x": ("63664a", WOOD, ALONG_X),
+    "moss_z": ("63664a", WOOD, ALONG_Z),
+    "timber_x": ("664a32", WOOD, ALONG_X),
+    "timber_y": ("664a32", WOOD, ALONG_Y),
+    "timber_z": ("664a32", WOOD, ALONG_Z),
+    "tin_light": ("727c5a", METAL, PLAIN),
+    "tin_dark": ("5b6549", METAL, PLAIN),
+    "cobble": ("85837c", STONE, P_STONE),
+    "pine_x": ("b48f60", WOOD, ALONG_X),
+    "gunstock": ("8b4826", WOOD, PLAIN),
+    "burlap": ("b8a27a", CLOTH, PLAIN),
+    "burlap_dark": ("97825a", CLOTH, PLAIN),
+    "slate_x": ("4d5262", TILE, TILE_X),
+    "slate_z": ("4d5262", TILE, TILE_Z),
+    "slate_rust": ("6f4d47", TILE, TILE_X),
+    "slate_ridge": ("3f4350", TILE, PLAIN),
+    "shingle_x": ("6b5039", TILE, TILE_X),
+    "shingle_ridge": ("59422e", TILE, PLAIN),
+    "stone_warm": ("9b8867", STONE, P_STONE),
+    "brass": ("b98a30", METAL, PLAIN),
 }
 INDEX = {name: i + 1 for i, name in enumerate(PALETTE)}
-assert len(PALETTE) <= 62
-PANE = 63
+BASE = 61
+PANE = 255  # while drawing
+SAVED_PANE = 63
 
 
 class Build:
@@ -214,15 +236,34 @@ class Build:
 
     # --- saving ---
 
-    def _pack(self):
+    def _slots(self):
+        """The names that go with the saved bytes 1, 2, 3...; the parts of a building share its palette."""
+        names = list(PALETTE)
+        used = {names[i - 1] for one in (self, *self.parts) for i in set(one.cells) if i not in (0, PANE)}
+        slots = names[:BASE]
+        free = [i for i, name in enumerate(slots) if name not in used]
+        for name in names[BASE:]:
+            if name in used:
+                if len(slots) < 62:
+                    slots.append(name)
+                else:
+                    slots[free.pop()] = name
+        return slots
+
+    def _pack(self, slots):
         nx, ny, nz = self.nx, self.ny, self.nz
         cells = bytearray(len(self.cells))
         for start in range(0, len(self.cells), nx):  # the game sees the front from -z, so left and right swap
             cells[start:start + nx] = self.cells[start:start + nx][::-1]
+        table = bytearray(256)
+        table[PANE] = SAVED_PANE
+        for i, name in enumerate(slots):
+            table[INDEX[name]] = i + 1
+        cells = cells.translate(bytes(table))
         words_z, words_x = (nz + 59) // 60, (nx + 59) // 60
         bits_z, bits_x = [0] * (nx * ny * words_z), [0] * (nz * ny * words_x)
         for i, value in enumerate(cells):
-            if value and value != PANE:
+            if value and value != SAVED_PANE:
                 rest, x = divmod(i, nx)
                 y, z = divmod(rest, nz)
                 bits_z[(y * nx + x) * words_z + z // 60] |= 1 << (z % 60)
@@ -230,12 +271,13 @@ class Build:
         raw = bytes(cells) + struct.pack(f"<{len(bits_z)}q", *bits_z) + struct.pack(f"<{len(bits_x)}q", *bits_x)
         return zlib.compress(raw, 9)
 
-    def _fields(self, middle=(0, 0, 0)):
+    def _fields(self, slots, middle=(0, 0, 0)):
         def vector(kind, values):
             return f"{kind}({', '.join(f'{v:g}' for v in values)})"
 
         colors = ["0, 0, 0, 1"]
-        for color, _, _ in PALETTE.values():
+        entries = [PALETTE[name] for name in slots]
+        for color, _, _ in entries:
             colors.append(", ".join(f"{int(color[i:i + 2], 16) / 255:.4f}" for i in (0, 2, 4)) + ", 1")
         panes = []
         for x0, y0, z0, x1, y1, z1, kind in self.panes:
@@ -243,8 +285,8 @@ class Build:
             panes += [last - x1 - mx, y0, z0 + mz, last - x0 - mx, y1, z1 + mz, kind, (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1)]
         ox, oy, oz = self.origin
         pivot = [round((p - c) * 0.1, 4) for p, c in zip(self.pivot, middle)]
-        materials = bytes([0] + [m for _, m, _ in PALETTE.values()])
-        patterns = bytes([0] + [p for _, _, p in PALETTE.values()])
+        materials = bytes([0] + [m for _, m, _ in entries])
+        patterns = bytes([0] + [p for _, _, p in entries])
         lines = [
             f"size = {vector('Vector3i', (self.nx, self.ny, self.nz))}",
             f"origin = {vector('Vector3', (self.nx - self.mx - ox, oy, oz + self.mz))}",
@@ -253,7 +295,7 @@ class Build:
             f"colors = PackedColorArray({', '.join(colors)})",
             f'materials = PackedByteArray("{base64.b64encode(materials).decode()}")',
             f'patterns = PackedByteArray("{base64.b64encode(patterns).decode()}")',
-            f'data = PackedByteArray("{base64.b64encode(self._pack()).decode()}")',
+            f'data = PackedByteArray("{base64.b64encode(self._pack(slots)).decode()}")',
             f"panes = PackedInt32Array({', '.join(map(str, panes))})",
             f'part_name = "{self.name}"',
             f"pivot = {vector('Vector3', (-pivot[0], pivot[1], pivot[2]))}",
@@ -263,11 +305,12 @@ class Build:
 
     def save(self):
         OUT.mkdir(parents=True, exist_ok=True)
+        slots = self._slots()
         text = ['[gd_resource type="Resource" script_class="VoxelModel" format=3]', "",
                 '[ext_resource type="Script" path="res://scripts/world/voxel_model.gd" id="1"]', ""]
         for i, part in enumerate(self.parts):
-            text += [f'[sub_resource type="Resource" id="part_{i}"]', *part._fields(self.origin), ""]
-        text += ["[resource]", *self._fields()]
+            text += [f'[sub_resource type="Resource" id="part_{i}"]', *part._fields(slots, self.origin), ""]
+        text += ["[resource]", *self._fields(slots)]
         if self.parts:
             refs = ", ".join(f'SubResource("part_{i}")' for i in range(len(self.parts)))
             text.append(f'parts = Array[ExtResource("1")]([{refs}])')

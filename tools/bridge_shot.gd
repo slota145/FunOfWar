@@ -70,7 +70,7 @@ func _run() -> void:
 	await _shot("g_gun_rolls_near", 0.3)
 	_battle.helpers[0].order = "gather"
 	_battle.helpers[1].order = "gather"
-	eye.look_at_from_position(_battle.JUNK + Vector3(3.5, 3.2, -5.5), _battle.JUNK + Vector3(0, 0.5, 0))
+	eye.look_at_from_position(_battle.map.JUNK + Vector3(3.5, 3.2, -5.5), _battle.map.JUNK + Vector3(0, 0.5, 0))
 	await _shot("h_scrapyard", 14.0)
 	eye.look_at_from_position(Vector3(16, 13, 22), Vector3(-1, 0, -3))
 	_battle.start_wave()

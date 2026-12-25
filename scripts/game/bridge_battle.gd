@@ -8,32 +8,14 @@ const CROWD := 50
 const HQ_MENDED := 25.0
 const WRECK_SCRAP := 5
 const RIFLEMEN := 6
-const START := Vector3(-1, 0, 19)
-const HQ := Vector3(-9, 0, 25)
-const HOSPITAL := Vector3(10.5, 0, 27)
-const BED := Vector3(6.4, 0, 25.4)
-const SCRAP := Vector3(-20, 0, 32)
-const BAGS := Vector3(-16.5, 0, 32)
-const SAND := Vector3(-11.5, 0, 33)
-const JUNK := Vector3(-20.5, 0, 25.5)
-## The great scrapyard: the heap, the dump at its foot, the container, the crane, and the truck beside them.
-const BIG_JUNK := Vector3(32.5, 0, 21.5)
-const DUMP := Vector3(27.2, 0, 28.6)
-const BOX := Vector3(36.4, 0, 30.0)
-const CRANE := Vector3(31.6, 0, 29.6)
-const BAY := Vector3(24.0, 0, 27.5)
-## Where the truck is unloaded, and the road between the two.
-const UNLOADING := Vector3(-23.6, 0, 30.2)
-const HAUL_Z := 36.0
-const BEND := 4.4
-const GUN := Vector3(2.6, 0, 11.5)
-## The river along X: its middle and half of its width; the bridge crosses it at x = 0.
-const RIVER := -7.0
-const RIVER_HALF := 5.2
-const BRIDGE_HALF := 3.2
-const BRIDGE_LONG := 7.0
-const WATER := -0.62
-const ENEMY_FROM := -36.0
+const HQ := BridgeMap.HQ
+const HOSPITAL := BridgeMap.HOSPITAL
+const BED := BridgeMap.BED
+const GUN := BridgeMap.GUN
+const RIVER := BridgeMap.RIVER
+const BRIDGE_LONG := BridgeMap.BRIDGE_LONG
+## The enemy comes out of the village in the north.
+const ENEMY_FROM := -72.0
 ## Seconds until one wakes up in the hospital.
 const NAP := 6.0
 const HELPER_NAP := 14.0
@@ -42,6 +24,7 @@ const LOOKS: Array[String] = ["soldier", "soldier", "engineer", "soldier", "mach
 
 ## "quiet", "assault" or "lost".
 var phase := "quiet"
+var map := BridgeMap.new(_noise)
 ## Waves beaten so far.
 var wave := 0
 var hq := HQ_STRENGTH
@@ -75,7 +58,7 @@ var _end := CenterContainer.new()
 
 
 func _ready() -> void:
-	field.deep = _is_deep
+	field.deep = map.is_deep
 	_record = Game.best_waves()
 	super()
 	soldier.damage = 100.0
@@ -97,110 +80,51 @@ func _ready() -> void:
 		squad.append(man)
 		gun.crew[i] = man.body
 	_give_posts()
+	_ways.find(BridgeMap.START, HQ)  # its first look at the country takes a moment
 	_say("BRIDGE_WELCOME", 14.0)
 
 
 # --- the place ---
 
+func _baked() -> BakedGround:
+	return load(BridgeMap.BAKED) if ResourceLoader.exists(BridgeMap.BAKED) else null
+
+
 func _chunks() -> int:
-	return 10
+	return BridgeMap.CHUNKS
 
 
 func _place(what: String) -> Vector3:
-	return {"start": START, "scrap": SCRAP, "bags": BAGS, "sand": SAND, "junk": JUNK}[what]
-
-
-## The river winds a little, but not at the bridge.
-func _river(x: float) -> float:
-	return RIVER + (_noise.get_noise_1d(x * 1.4) * 5.0 * smoothstep(5.0, 16.0, absf(x)))
-
-
-func _is_deep(x: float, z: float) -> bool:
-	if absf(z - RIVER) < BRIDGE_LONG + 0.3:
-		if absf(x) < BRIDGE_HALF - 0.1:
-			return false
-		if absf(x) < BRIDGE_HALF + 0.5:
-			return true  # the parapets
-	return absf(z - _river(x)) < RIVER_HALF - 0.6
+	return {"start": BridgeMap.START, "scrap": BridgeMap.SCRAP, "fuel": BridgeMap.FUEL, "pump": BridgeMap.PUMP, "junk": BridgeMap.JUNK}[what]
 
 
 func _height(x: float, z: float) -> float:
-	var h := _noise.get_noise_2d(x, z) * 1.3 + 0.35
-	h += smoothstep(30.0, 39.0, maxf(absf(x), z)) * 1.8
-	for flat: Array in [[HQ, 6.0], [HOSPITAL, 6.0], [BAGS, 8.0], [JUNK, 4.5], [GUN, 4.0], [Vector3(16, 0, 8), 7.0], [Vector3(-17, 0, -23), 8.5],
-			[Vector3(16, 0, -22), 7.5], [Vector3(30, 0, 29), 9.0], [Vector3(30, 0, 18), 7.5], [UNLOADING, 4.5]]:
-		var far := Vector2(x - flat[0].x, z - flat[0].z).length()
-		h = lerpf(0.0, h, smoothstep(float(flat[1]), float(flat[1]) + 5.0, far))
-	h = lerpf(0.0, h, smoothstep(2.4, 6.0, absf(x - _road(z))))
-	h = lerpf(0.0, h, smoothstep(1.6, 4.5, _haul_far(x, z)))
-	h += 0.5 * smoothstep(1.9, 0.6, Vector2(x - SAND.x, z - SAND.z).length())
-	var bank := absf(z - _river(x))
-	h = lerpf(minf(h, 0.1), h, smoothstep(RIVER_HALF + 0.4, RIVER_HALF + 5.0, bank))
-	return lerpf(-1.5, h, smoothstep(RIVER_HALF - 1.4, RIVER_HALF + 0.4, bank))
+	return map.height(x, z)
 
 
-## The road: straight over the bridge, then it bends to the headquarters.
+func _kind(x: float, z: float) -> int:
+	return map.kind(x, z)
+
+
 func _road(z: float) -> float:
-	if z < -12.0:
-		return sin((z + 12.0) * 0.16) * 3.0
-	return -3.2 * smoothstep(12.0, 24.0, z)
+	return BridgeMap.road(z)
 
 
 ## Metres to the road of the scrap truck, with its bends at both ends.
 static func _haul_far(x: float, z: float) -> float:
 	var at := Vector2(x, z)
 	var far := 100.0
-	for line: Array in [[Vector2(UNLOADING.x - BEND, HAUL_Z), Vector2(BAY.x + BEND, HAUL_Z)],
-			[Vector2(UNLOADING.x, UNLOADING.z - 1.5), Vector2(UNLOADING.x, HAUL_Z)], [Vector2(BAY.x, BAY.z - 1.5), Vector2(BAY.x, HAUL_Z)]]:
+	var bay := BridgeMap.BAY
+	var base := BridgeMap.UNLOADING
+	for line: Array in [[Vector2(base.x - BridgeMap.BEND, BridgeMap.HAUL_Z), Vector2(bay.x + BridgeMap.BEND, BridgeMap.HAUL_Z)],
+			[Vector2(base.x, base.z - 1.5), Vector2(base.x, BridgeMap.HAUL_Z)], [Vector2(bay.x, bay.z - 1.5), Vector2(bay.x, BridgeMap.HAUL_Z)]]:
 		far = minf(far, Geometry2D.get_closest_point_to_segment(at, line[0], line[1]).distance_to(at))
 	return far
 
 
 ## Nothing may be built where the machines work.
 func _no_building(at: Vector3) -> bool:
-	return _haul_far(at.x, at.z) < 1.9 or at.x > 22.5 and at.z > 13.0
-
-
-func _scrap_places() -> Dictionary:
-	var out := {"heap": BIG_JUNK, "dump": DUMP, "box": BOX, "crane": CRANE, "bay": BAY, "base": UNLOADING, "hands": Vector3(25.5, 0, 28.9)}
-	for name_: String in out:
-		out[name_] = _on_ground(out[name_])
-	var axle := Vector3(0, 0, 1.42)
-	out["bay_in"] = PackedVector3Array([Vector3(12, 0, HAUL_Z)]) + _bend(BAY.x, -1.0) + PackedVector3Array([BAY + axle])
-	out["bay_out"] = PackedVector3Array([Vector3(BAY.x, 0, HAUL_Z - BEND)]) + _backwards(_bend(BAY.x, 1.0))
-	out["base_in"] = PackedVector3Array([Vector3(-12, 0, HAUL_Z)]) + _bend(UNLOADING.x, 1.0) + PackedVector3Array([UNLOADING + axle])
-	out["base_out"] = _backwards(_bend(UNLOADING.x, -1.0))
-	out["push"] = [_on_ground(Vector3(DUMP.x, 0, 15.0)), _on_ground(DUMP - Vector3(0, 0, 2.45))]
-	out["haul"] = PackedVector3Array([Vector3(DUMP.x - 1.0, 0, 32), Vector3(22, 0, HAUL_Z), Vector3(SCRAP.x, 0, HAUL_Z), Vector3(SCRAP.x, 0, 35.3)])
-	out["home"] = PackedVector3Array([Vector3(-15, 0, HAUL_Z), Vector3(20, 0, HAUL_Z)])
-	return out
-
-
-## A quarter of a circle from the road to the north at this x; the road part lies to the west (-1) or to the east (1).
-static func _bend(x: float, side: float) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	for i in 6:
-		var angle := PI / 2 * i / 5.0
-		out.append(Vector3(x + side * BEND * (1.0 - sin(angle)), 0, HAUL_Z - BEND * (1.0 - cos(angle))))
-	return out
-
-
-static func _backwards(way: PackedVector3Array) -> PackedVector3Array:
-	way.reverse()
-	return way
-
-
-func _kind(x: float, z: float) -> int:
-	var bank := absf(z - _river(x))
-	if bank < RIVER_HALF + 0.5 + _noise.get_noise_2d(x * 7.0, z * 7.0) * 0.8:
-		return Terrain.ROAD if bank > RIVER_HALF - 1.5 else Terrain.SOIL
-	if Vector2(x - SAND.x, z - SAND.z).length() < 2.1 + _noise.get_noise_2d(x * 9.0, z * 9.0) * 0.6:
-		return Terrain.ROAD
-	if _haul_far(x, z) < 1.5 + _noise.get_noise_2d(x * 5.0, z * 5.0) * 0.5:
-		return Terrain.ROAD
-	if Vector2((x - 30.0) / 8.5, (z - 25.0) / 8.0).length() + _noise.get_noise_2d(x * 6.0, z * 6.0) * 0.25 < 1.0:
-		return Terrain.SOIL
-	return Terrain.ROAD if absf(x - _road(z)) < 1.7 + _noise.get_noise_2d(x * 5.0, z * 5.0) * 0.5 else Terrain.GRASS
+	return _haul_far(at.x, at.z) < 1.9 or at.x > 22.5 and at.x < 42.0 and at.z > 13.0 and at.z < 34.0
 
 
 ## Buildings must not close the road, hide the headquarters from view or stand among the wounded.
@@ -209,7 +133,7 @@ func _keep_clear(at: Vector3) -> bool:
 
 
 func _lorry_way() -> PackedVector3Array:
-	return PackedVector3Array([Vector3(_road(38.0), 0, field.terrain.reach() - 1.0), Vector3(_road(32.0), 0, 30.5)])
+	return PackedVector3Array([Vector3(_road(62.0), 0, 62.0), Vector3(_road(32.0), 0, 30.5)])
 
 
 ## Everybody starts with full pouches; from now on they get empty.
@@ -241,25 +165,21 @@ func _tell(key: String) -> void:
 func _fill_yard() -> void:
 	yard.keep_clear = _keep_clear
 	yard.no_building = _no_building
-	var big := Scrapyard.new(yard, _scrap_places())
+	var big := Scrapyard.new(yard, BridgeMap.scrap_places(_on_ground))
 	field.add_child(big)
 	big.changed.connect(_crew_changed)
+	big.ran_dry.connect(_tell.bind("FUEL_EMPTY"))
 	yard.arms = Armoury.new(yard)
 	field.add_child(yard.arms)
 	for solid in field.solids:
 		if solid.strength > 0.0:
 			yard.works.append({"kind": "sandbags", "at": solid.at, "yaw": solid.yaw, "long": solid.half.x * 2.0, "solid": solid})
-	yard.give("scrap", 8)
-	yard.give("bags", 12)
+	yard.give("scrap", 16)
+	yard.give("fuel", 3)
 
 
 func _add_world() -> void:
-	var bridge := field.add_building("bridge", Vector3(0, -1.6, RIVER), 0.0)
-	bridge.set_meta("sturdy", true)
-	_add_water()
-	field.add_building("house", Vector3(16, 0, 8), PI / 2)
-	field.add_building("barn", Vector3(-17, 0, -23), 0.0)
-	field.add_building("shed", Vector3(16, 0, -22), PI / 2)
+	field.add_child(BridgeScenery.new(field, map))
 	_prop("big_tent", HQ, 0.25, Vector3(3.3, 1.5, 2.6), "hq")
 	_hq_solid = field.solids[-1]
 	_flag(HQ + Vector3(4.3, 0, -1.6))
@@ -278,38 +198,6 @@ func _add_world() -> void:
 	for at: Array in [[Vector3(-3.6, 0, 7.0), 0.0], [Vector3(-5.6, 0, 7.0), 0.0], [Vector3(6.0, 0, 8.4), 0.0]]:
 		_prop("sandbags_straight", at[0], at[1], Vector3(1.0, 0.5, 0.23))
 		field.solids[-1].strength = Yard.BAGS_STRENGTH
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	var kinds := ["tree_spruce", "tree_oak", "tree_birch"]
-	for i in 230:
-		var at := Vector3(rng.randf_range(-37, 37), 0, rng.randf_range(-37, 37))
-		var south := at.z > 12.0
-		if absf(at.x) < (24.0 if south else 21.0) and at.z < 36.0 or absf(at.z - _river(at.x)) < RIVER_HALF + 1.5:
-			continue
-		if absf(at.x - _road(at.z)) < 5.0 or at.distance_to(JUNK) < 4.5 or _haul_far(at.x, at.z) < 3.2 or at.x > 21.5 and at.z > 12.0 and at.x + at.z < 72.0 or rng.randf() < 0.3:
-			continue
-		if field.solids.any(func(s: Battlefield.Solid) -> bool: return s.at.distance_to(at) < 2.6):
-			continue
-		var tree := SoldierRig.load_model(kinds[rng.randi() % 3], field)
-		field.add_solid("tree", tree, _on_ground(at) - Vector3(0, 0.1, 0), rng.randf() * TAU, Vector3(0.22, 1.6, 0.22))
-		tree.scale = Vector3.ONE * rng.randf_range(0.65, 0.95)
-	_add_far_ground()
-
-
-func _add_water() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(field.terrain.reach() * 2.0 + 40.0, RIVER_HALF * 2.0 + 12.0)
-	var look := StandardMaterial3D.new()
-	look.albedo_color = Color(0.30, 0.46, 0.50, 0.82)
-	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	look.roughness = 0.12
-	look.metallic_specular = 0.6
-	plane.material = look
-	var water := MeshInstance3D.new()
-	water.mesh = plane
-	water.position = Vector3(0, WATER, RIVER)
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	field.add_child(water)
 
 
 func _flag(at: Vector3) -> void:
@@ -574,7 +462,12 @@ func _arrive_tank() -> void:
 		if manned:
 			knocked_by_player += 1
 		_say("TANK_DOWN", 4.0))
-	_tank_minds[one] = {"way": [Vector3(0, 0, -16), Vector3(0, 0, 2), Vector3(-0.5, 0, 14), Vector3(-3, 0, 19)], "look": 0.0, "aim": Vector3.INF,
+	# down the road through the village and over the bridge
+	var way: Array[Vector3] = []
+	for z in range(int(ENEMY_FROM) + 8, -20, 8):
+		way.append(Vector3(_road(z), 0, z))
+	way.append_array([Vector3(0, 0, -16), Vector3(0, 0, 2), Vector3(-0.5, 0, 14), Vector3(-3, 0, 19)])
+	_tank_minds[one] = {"way": way, "look": 0.0, "aim": Vector3.INF,
 		"stuck": 0.0}
 
 

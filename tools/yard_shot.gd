@@ -59,7 +59,7 @@ func _run() -> void:
 	_range.helpers[0].body.position = yard.junk_at + Vector3(0.6, 0, -1.75)
 	_range.helpers[0].job = yard.offer("rummage", null)
 	soldier.position = yard.junk_at + Vector3(-0.8, 0, -3.4)
-	soldier.pick_up("bags")
+	soldier.pick_up("fuel")
 	_range.camera.view = 1
 	_range.camera.yaw = PI - 0.35
 	await _shot("6_scrapyard", 1.95)

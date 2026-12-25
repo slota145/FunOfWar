@@ -116,7 +116,7 @@ func _drive(delta: float, turn: float) -> void:
 				building = met
 				bumps.append(at + Vector3.UP * high)
 		stuck = stuck or field.is_deep(at.x, at.z)
-		for other in field.solids:
+		for other in field.solids_near(at, 5.0):
 			if other == solid or other.fallen or not other.holds(at + Vector3.UP * 0.5):
 				continue
 			if other.kind in ["tree", "target", "wire"]:

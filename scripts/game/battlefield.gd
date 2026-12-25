@@ -40,6 +40,8 @@ var now := 0.0
 var effects: Effects
 var buildings: Array[VoxelBuilding] = []
 var solids: Array[Solid] = []
+## Trees, fences and rocks: too many to ask each of them every time.
+var woods := Woods.new()
 ## Everybody who can be hit.
 var people: Array[PlayerSoldier] = []
 ## (x, z) -> whether the water is too deep to walk there. Unset: no water.
@@ -49,39 +51,37 @@ var _grenades: Array[Dictionary] = []
 var _shells: Array[Dictionary] = []
 
 
-func setup(chunks: int, height: Callable, kind: Callable) -> void:
+func setup(chunks: int, height: Callable, kind: Callable, baked: BakedGround = null) -> void:
 	add_child(terrain)
-	terrain.setup(chunks, height, kind)
+	terrain.setup(chunks, height, kind, baked)
 	effects = Effects.new(terrain.height_at)
 	add_child(effects)
+	add_child(woods)
 
 
 ## Sky, haze and the sun, which is returned.
 func add_light() -> DirectionalLight3D:
 	var sun := DirectionalLight3D.new()
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("5f8fbd")
-	sky.sky_horizon_color = Color("d8e2dc")
-	sky.ground_horizon_color = Color("b9c2a0")
-	sky.ground_bottom_color = Color("6d7a45")
+	var sky := PanoramaSkyMaterial.new()
+	sky.panorama = preload("res://assets/sky/day.webp")
 	var environment := Environment.new()
 	environment.sky = Sky.new()
 	environment.sky.sky_material = sky
 	environment.background_mode = Environment.BG_SKY
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("b4c3d8")
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_color = Color("b9c4d6")
+	environment.ambient_light_energy = 0.48
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("cfd8cc")
-	environment.fog_density = 0.002
+	environment.fog_light_color = Color("d5cfb4")
+	environment.fog_density = 0.0019
 	environment.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
-	sun.light_color = Color("fff0d0")
-	sun.light_energy = 1.2
-	sun.rotation_degrees = Vector3(-50, -38, 0)
+	sun.light_color = Color("ffe6b8")
+	sun.light_energy = 1.12
+	sun.rotation_degrees = Vector3(-44, -38, 0)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
@@ -94,6 +94,8 @@ func add_building(kind: String, at: Vector3, yaw: float) -> VoxelBuilding:
 	building.rotation.y = yaw
 	add_child(building)
 	building.position = at
+	building.wide = Vector2(maxf(building.model.origin.x, building.model.size.x - building.model.origin.x),
+		maxf(building.model.origin.z, building.model.size.z - building.model.origin.z)).length() * VoxelModel.VOXEL + 0.2
 	building.part_landed.connect(_on_part_landed)
 	buildings.append(building)
 	return building
@@ -120,6 +122,16 @@ func remove_solid(solid: Solid) -> void:
 	solid.node.queue_free()
 
 
+## Everything solid whose middle is within [param radius] metres, and all trees around there.
+func solids_near(at: Vector3, radius: float) -> Array[Solid]:
+	var out: Array[Solid] = []
+	for solid in solids:
+		if absf(solid.at.x - at.x) < radius and absf(solid.at.z - at.z) < radius:
+			out.append(solid)
+	woods.near(at, minf(radius, 4.0), out)
+	return out
+
+
 func is_deep(x: float, z: float) -> bool:
 	return deep.is_valid() and deep.call(x, z)
 
@@ -128,6 +140,9 @@ func is_deep(x: float, z: float) -> bool:
 
 ## The cell of a building at a point, or x = -1 outside of its grid.
 func _cell(building: VoxelBuilding, point: Vector3) -> Vector3i:
+	var off := point - building.position
+	if absf(off.x) > building.wide or absf(off.z) > building.wide:
+		return Vector3i(-1, 0, 0)
 	var cell := Vector3i((building.to_local(point) / VoxelModel.VOXEL + building.model.origin).floor())
 	var size := building.grid.size
 	if cell.x < 0 or cell.z < 0 or cell.x >= size.x or cell.z >= size.z:
@@ -184,8 +199,8 @@ func roof_over(at: Vector3) -> VoxelBuilding:
 
 ## Moves a circle out of all solids it overlaps.
 func push_out(at: Vector3, radius: float, ignore: Solid = null) -> Vector3:
-	for solid in solids:
-		if solid == ignore or solid.fallen or absf(solid.at.x - at.x) > 8.0 or absf(solid.at.z - at.z) > 8.0:
+	for solid in solids_near(at, 8.0):
+		if solid == ignore or solid.fallen:
 			continue
 		var p := solid.to_own(at)
 		if p.y > solid.half.y * 2.0 or p.y < -BODY:
@@ -222,12 +237,22 @@ func cast(from: Vector3, to: Vector3, ignore: Node3D = null, skip_roofs := false
 			var cut := building.position.y + building.model.cut_y * VoxelModel.VOXEL
 			if from.y > cut and end.y < cut:
 				start = from.lerp(end, (from.y - cut) / (from.y - end.y))
+		var beside := Vector2(building.position.x - start.x, building.position.z - start.z)
+		var line := Vector2(end.x - start.x, end.z - start.z)
+		if absf(beside.cross(line)) > building.wide * 1.42 * line.length() and line.length() > 0.01:
+			continue
 		var hit := building.raycast(start, end)
 		if not hit.is_empty():
 			best = {"position": hit["position"], "kind": "wall", "node": building, "material": hit["material"]}
 			end = hit["position"]
-	for solid in solids:
-		if solid.fallen or solid.node == ignore or solid.kind == "wire":  # one can see and shoot through wire
+	var way := Vector2(end.x - from.x, end.z - from.z)
+	var long := way.length()
+	way = way / long if long > 0.001 else Vector2.ZERO
+	for solid in solids + woods.along(from, end):
+		var off := Vector2(solid.at.x - from.x, solid.at.z - from.z)
+		if absf(off.cross(way)) > solid.half.x + solid.half.z or off.dot(way) < -solid.half.x - solid.half.z:
+			continue  # not even near the line
+		if solid.fallen or ignore and solid.node == ignore or solid.kind == "wire":  # one can see and shoot through wire
 			continue
 		if over != Vector3.INF and solid.strength > 0.0 and solid.at.distance_squared_to(over) < FieldGun.OVER_BAGS * FieldGun.OVER_BAGS:
 			continue
@@ -365,7 +390,7 @@ func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, b
 			building.explode(at, power)
 	if at.y - terrain.height_at(at.x, at.z) < 0.6 and hit.get("kind", "ground") != "wall":
 		terrain.crater(at, crater)
-	for solid in solids:
+	for solid in solids_near(at, crater * 2.4 + 0.1):
 		if solid.kind in ["target", "tree", "wire"] and not solid.fallen and solid.at.distance_to(at) < crater * 2.4:
 			knock_down(solid, at)
 	for solid: Solid in solids.duplicate():
@@ -402,6 +427,8 @@ func knock_down(solid: Solid, from: Vector3) -> void:
 	if solid.fallen:
 		return
 	solid.fallen = true
+	if solid.node == null:
+		woods.release(solid)
 	var node := solid.node
 	if solid.kind == "wire":
 		node.create_tween().tween_property(node, "scale:y", 0.12, 0.25)

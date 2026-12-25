@@ -64,11 +64,14 @@ Referencje od autora: `docs/references/`. Ruchy żołnierza liczy `scripts/art/s
 Poligon (`scenes/training_range.tscn`, kod w `scripts/game/`) nie używa silnika fizyki: chodzenie i strzały pytają wprost voxele.
 Zaplecze: `yard.gd` (surowce, plany, wszystkie prace), `planner.gd` (rysowanie umocnień palcem), `helper.gd` (głowa pomocnika; brygadzista ma swój oddział), `path_map.gd` (szukanie drogi),
 `building_site.gd` (rosnący budynek), `lorry.gd` (ciężarówka z nowymi).
+Mapa mostu: `bridge_map.gd` (kształt, drogi, miejsca, budynki; po zmianie uruchom `tools/bake_map.gd`), `bridge_scenery.gd` (co na niej stoi i rośnie),
+`scripts/world/`: `woods.gd` (drzewa, płoty i skały jako jedna całość), `meadow.gd` (trawa i zboże), `horizon.gd` (wzgórza w oddali). Niebo: `tools/sky/make_sky.py`.
+Paliwo: `fuel_depot.gd` (skład i pompa), bak w `machine.gd`. Budynki wioski: `tools/buildings/village.py`.
 Maszyny do złomu: `scrapyard.gd` (wielkie złomowisko i praca maszyn), `machine.gd` (jazda), `crane.gd` (szczypce), `scripts/art/machine_rig.gd` (montaż z części).
 Wspólne dla poligonu i bitwy (gracz, kamera, zaplecze, pauza): `play_screen.gd`. Obrona mostu: `bridge_battle.gd` (mapa, fale, sztab, lazaret),
 `trooper.gd` (głowa żołnierza obu stron), `field_gun.gd` (działo z obsługą). Po zmianie siły broni lub fal rozegraj bitwy: `tools/bridge_sim.gd`.
 Broń: `armoury.gd` (zamówienia, stojak, skrzynie na linii), `gun_nest.gd` (cekaem, odmiana działa), `PlayerSoldier.GUNS` (siła broni).
-Zdjęcia: `tools/armoury_shot.gd`, `tools/range_shot.gd`, `tools/yard_shot.gd`, `tools/bridge_shot.gd`, `tools/base_shot.gd`, `tools/machines_shot.gd`. Test wielkich bitew: `scripts/game/battle_test.gd`
+Zdjęcia: `tools/armoury_shot.gd`, `tools/range_shot.gd`, `tools/yard_shot.gd`, `tools/bridge_shot.gd`, `tools/base_shot.gd`, `tools/machines_shot.gd`, `tools/map_shot.gd` (cała okolica). Test wielkich bitew: `scripts/game/battle_test.gd`
 (raport od autora czytaj według wiersza `columns`), zdjęcia: `tools/battle_shot.gd`. Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
 
 ## Aktualizacje gry

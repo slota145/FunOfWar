@@ -79,15 +79,19 @@ PLAN_SANDBAGS,Worki,Sandbags
 PLAN_WIRE,Zasieki,Wire
 PLAN_TRENCH,Okop,Trench
 ITEM_SCRAP,Złom,Scrap
-ITEM_BAGS,Worki,Bags
-SIGN_SAND,Piasek,Sand
+ITEM_FUEL,Paliwo,Fuel
+SIGN_FUEL,Skład paliw,Fuel depot
+SIGN_LOW_FUEL,Paliwo: {left}%,Fuel: {left}%
+FUEL_EMPTY,"Maszynie skończyło się paliwo i ledwo się toczy. Napompuj beczkę w składzie paliw!","A machine is out of fuel and barely crawls. Pump a drum at the fuel depot!"
+SIGN_NO_FUEL,Jedzie na oparach!,Running on fumes!
 USE_DELIVER,Dołóż,Add it
 USE_STORE,Odłóż,Store
 USE_DROP,Połóż,Drop
 USE_PICK,Podnieś,Pick up
 USE_BUILD,Buduj,Build
 USE_RUMMAGE,Grzeb w złomie,Rummage
-USE_FILL,Napełnij worek,Fill a bag
+USE_PUMP,Napompuj beczkę,Pump a drum full
+USE_REFUEL,Zatankuj,Refuel
 USE_TAKE,Weź,Take
 HELPER_ZENEK,Zenek,Zenek
 HELPER_MIETEK,Mietek,Mietek
@@ -103,7 +107,8 @@ MOOD_TAKE,Idzie po materiał,Fetches material
 MOOD_PICK,Zbiera z ziemi,Picks things up
 MOOD_RUMMAGE,Grzebie w złomie,Digs in the scrap
 SIGN_JUNK,Złomowisko,Scrapyard
-MOOD_FILL,Pakuje piasek do worka,Bags some sand
+MOOD_PUMP,Pompuje paliwo,Pumps fuel
+MOOD_REFUEL,Toczy beczkę do maszyny,Rolls a drum to a machine
 MOOD_DROP,Odkłada,Puts it down
 PLAN_FRONT,PRZÓD,FRONT
 PLAN_BACK,TYŁ,BACK
@@ -146,7 +151,7 @@ PLAN_FOREMAN_HUT,Kanciapa,Foreman's hut
 PLAN_DOOR,WEJŚCIE,DOOR
 HINT_DRAW_HOUSE,"Kliknij, gdzie ma stanąć. Przeciągnij w stronę, w którą ma być wejście.",Click where it should stand. Drag towards where the door should be.
 HINT_BARRACKS,Barak: czterech nowych pomocników przyjedzie ciężarówką.,Barracks: four new helpers will arrive by truck.
-HINT_STOREHOUSE,Magazyn: więcej miejsca na złom i worki.,Storehouse: more room for scrap and bags.
+HINT_STOREHOUSE,Magazyn: więcej miejsca na złom i paliwo.,Storehouse: more room for scrap and fuel.
 HINT_WORKSHOP,Warsztat: wszyscy pracują szybciej i można składać pojazdy do złomu.,"Workshop: everybody works faster, and scrap vehicles can be put together."
 HINT_FOREMAN_HUT,Kanciapa: nowy brygadzista ze swoim oddziałem i naprawy po fali.,Foreman's hut: a new foreman with his own squad and repairs after a wave.
 RAISED_BARRACKS,Barak stoi! Nowi już jadą.,The barracks are up! New people are on their way.

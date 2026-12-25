@@ -53,7 +53,10 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 ## M4 – Prawdziwa armia
 
 - [x] Zbrojownia: pistolety maszynowe, granaty, rakietnice, cekaem na stanowisku i amunicja w skrzyniach
-- [ ] Ostateczny wygląd zbrojowni według referencji autora (teraz jest tymczasowy)
+- [x] Ostateczny wygląd zbrojowni według referencji autora
+- [x] Paliwo zamiast worków: skład paliw, toczenie beczek i tankowanie maszyn
+- [x] Mapa 4 razy większa: wioska, gospodarstwo, lasy, pola, nowa woda, trawa i niebo
+- [ ] Ciężarówka wozi także paliwo
 - [ ] Produkcja dział i pojazdów bojowych
 - [ ] Meldunki zwiadu, złom z wraków
 - [ ] Pomocnicy z imionami i charakterem, kuchnia polowa i morale

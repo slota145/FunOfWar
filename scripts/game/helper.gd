@@ -35,6 +35,8 @@ var _to_wheel := true
 var _way := PackedVector3Array()
 ## The plan for which he brings material, from the pile or from farther away.
 var _fetching: Yard.Plan
+## The machine for which he gets a drum.
+var _thirsty: Machine
 var _rest := 0.0
 var _stuck := 0.0
 ## Seconds for which he squeezes past somebody who stands in the way.
@@ -75,6 +77,7 @@ func give_order(new_order: String) -> void:
 func _start_afresh() -> void:
 	job = {}
 	_fetching = null
+	_thirsty = null
 	_way.clear()
 	_rest = 0.0
 
@@ -209,6 +212,8 @@ func step(delta: float) -> void:
 		_wait(delta)
 		return
 	mood = "MOOD_" + str(job["do"]).to_upper()
+	if job["do"] == "refuel" and _await_machine(delta):
+		return
 	if _at_job():
 		_way.clear()
 		if yard.act(body, job, delta):
@@ -235,6 +240,7 @@ func _choose() -> Dictionary:
 	var cargo := body.cargo
 	var before := _fetching
 	_fetching = null
+	_thirsty = null
 	if not wishes.is_empty() and cargo == "":
 		return _next_wish()
 	if order == "follow":
@@ -253,14 +259,22 @@ func _choose() -> Dictionary:
 				if plan.data()["item"] == cargo and plan.lacks() > _coming(plan) and _may(yard.offer("deliver", plan)):
 					_fetching = plan
 					return yard.offer("deliver", plan)
+		if cargo == "fuel" and not _refuel().is_empty():
+			return _refuel()
 		if not yard.is_full(cargo):
 			return yard.offer("store", cargo)
 		var here := yard.offer("drop", null)  # no room in the pile
 		here["at"] = body.position
 		return here
 	if order == "gather":
-		var kind := "scrap" if _soon("scrap") <= _soon("bags") else "bags"
+		var tank := _refuel()
+		if not tank.is_empty():
+			return tank
+		var kind := "fuel" if _soon("fuel") < yard.fuel_wanted() or _soon("scrap") >= yard.room() else "scrap"
 		return _source(kind) if _soon(kind) < yard.room() else {}
+	var thirsty := _refuel()
+	if not thirsty.is_empty():
+		return thirsty
 	# plans in the order in which the player placed them; where a mate works already, only if nothing else is left
 	for together: bool in [false, true]:
 		for plan in yard.plans:
@@ -277,6 +291,42 @@ func _choose() -> Dictionary:
 				_fetching = plan
 				return yard.offer("take", kind) if int(yard.stock[kind]) > _mates_with("take", kind) else _source(kind)
 	return {}
+
+
+## A machine that runs dry: a drum from the pile, or straight from the pump, and off to it.
+func _refuel() -> Dictionary:
+	if yard.big == null:
+		return {}
+	for one in yard.big.machines:
+		if not one.runs_dry() or _mate_at(one) or mates.any(func(m: Helper) -> bool: return m != self and m._thirsty == one):
+			continue
+		var work := yard.offer("refuel", one)
+		if not _may(work):
+			continue
+		if body.cargo == "fuel":
+			_thirsty = null
+			return work
+		if body.cargo == "":
+			_thirsty = one
+			return yard.offer("take", "fuel") if int(yard.stock["fuel"]) > _mates_with("take", "fuel") else _source("fuel")
+	return {}
+
+
+## Keeps an eye on where the machine goes that he is to refuel. True while there is nothing to do but wait for it.
+func _await_machine(delta: float) -> bool:
+	var one: Machine = job["target"]
+	var meeting := yard.big.meeting(one)
+	if meeting == one.position and one.far(body.position) < 7.0:
+		one.waits = 0.3
+	if Machine.flat_far(meeting, job["at"]) > 1.0:
+		job["at"] = meeting
+		_way.clear()
+		_nearest = 1000.0
+	if meeting != one.position and Machine.flat_far(body.position, meeting) < 0.9:
+		_way.clear()
+		body.step(delta, Vector3.ZERO, one.position, false)
+		return true
+	return false
 
 
 # --- mates ---
@@ -306,7 +356,7 @@ func _soon(kind: String) -> int:
 		if mate == self or mate.order != "gather":
 			continue
 		var do: String = mate.job.get("do", "")
-		if mate.body.cargo == kind or kind == "bags" and do == "fill" or kind == "scrap" and do in ["rummage", "pick"]:
+		if mate.body.cargo == kind or kind == "fuel" and do == "pump" or kind == "scrap" and do in ["rummage", "pick"]:
 			out += 1
 	return out
 
@@ -332,7 +382,7 @@ func _source(kind: String) -> Dictionary:
 		if item["kind"] == kind and far < nearest and not _mate_at(item["node"]) and _may(yard.offer("pick", item)):
 			nearest = far
 			best = yard.offer("pick", item)
-	return best if not best.is_empty() else yard.offer("fill" if kind == "bags" else "rummage", null)
+	return best if not best.is_empty() else yard.offer("pump" if kind == "fuel" else "rummage", null)
 
 
 func _at_job() -> bool:
@@ -344,8 +394,10 @@ func _at_job() -> bool:
 			return far < 1.1 and (far > 0.28 or job["target"].kind == "trench" or job["do"] == "deliver")
 		"store", "take", "arm", "disarm":
 			return yard._pile_far(job["target"], at) < 0.9
-		"fill":
-			return Vector2(at.x - yard.sand_at.x, at.z - yard.sand_at.z).length() < 1.9
+		"pump":
+			return Vector2(at.x - yard.pump_at.x, at.z - yard.pump_at.z).length() < 0.45
+		"refuel":
+			return (job["target"] as Machine).far(at) < 1.0
 		"rummage":
 			return yard.junk_far(at) < 0.75
 	return Vector2(at.x - job["at"].x, at.z - job["at"].z).length() < 0.9
@@ -356,7 +408,7 @@ func _spot() -> Vector3:
 	var at: Vector3 = job["at"]
 	# people spread around large things
 	var number := mates.find(self)
-	if job["do"] in ["fill", "rummage"] and number >= 2:
+	if job["do"] == "rummage" and number >= 2:
 		return at + Vector3(0.9, 0, 0).rotated(Vector3.UP, number * 2.4)
 	if job["do"] in ["build", "deliver"]:
 		var plan: Yard.Plan = job["target"]

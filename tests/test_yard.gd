@@ -42,9 +42,9 @@ func run() -> void:
 
 func _check_words() -> void:
 	var missing := []
-	for key: String in ["USE_DELIVER", "USE_STORE", "USE_DROP", "USE_PICK", "USE_BUILD", "USE_RUMMAGE", "USE_FILL", "USE_TAKE",
+	for key: String in ["USE_DELIVER", "USE_STORE", "USE_DROP", "USE_PICK", "USE_BUILD", "USE_RUMMAGE", "USE_PUMP", "USE_REFUEL", "USE_TAKE",
 			"ORDER_BUILD", "ORDER_GATHER", "ORDER_FOLLOW", "HELPER_ZENEK", "HELPER_MIETEK", "MOOD_SUPERVISE", "MOOD_IDLE", "MOOD_FOLLOW", "MOOD_DELIVER", "MOOD_BUILD",
-			"MOOD_STORE", "MOOD_TAKE", "MOOD_PICK", "MOOD_RUMMAGE", "MOOD_FILL", "MOOD_DROP", "MOOD_FULL"]:
+			"MOOD_STORE", "MOOD_TAKE", "MOOD_PICK", "MOOD_RUMMAGE", "MOOD_PUMP", "MOOD_REFUEL", "MOOD_DROP", "MOOD_FULL"]:
 		if tr(key) == key:
 			missing.append(key)
 	check(missing.is_empty(), "every job and mood has its words %s" % str(missing))
@@ -75,9 +75,9 @@ func _check_hands() -> void:
 	check(_soldier.cargo == "scrap" and _yard.stock["scrap"] == 3, "he takes a piece")
 	await _use(1.0)
 	check(_soldier.cargo == "" and _yard.stock["scrap"] == 4, "and puts it back, once for one press")
-	_put(_yard.sand_at + Vector3(0, 0, -1.8))
+	_put(_yard.pump_at + Vector3(0, 0, -0.2))
 	await _use(6.0)
-	check(_soldier.cargo == "bags", "three shovels of sand fill a bag")
+	check(_soldier.cargo == "fuel", "five strokes of the pump fill a drum")
 	var from := _soldier.position
 	for i in 30:
 		_soldier.step(DT, Vector3(0, 0, -1), Vector3.ZERO, true)
@@ -85,7 +85,7 @@ func _check_hands() -> void:
 	await _use()
 	check(_soldier.cargo == "" and _yard.loose.size() == 1, "away from everything it lands on the ground")
 	await _use()
-	check(_soldier.cargo == "bags" and _yard.loose.is_empty(), "and can be picked up again")
+	check(_soldier.cargo == "fuel" and _yard.loose.is_empty(), "and can be picked up again")
 	_soldier.put_down()
 	_put(_yard.junk_at + Vector3(0, 0, -1.9))
 	check(_range._offer.get("do") == "rummage", "the scrapyard offers its treasures")
@@ -264,11 +264,11 @@ func _check_helper_builds() -> void:
 	var t: float = await _work(400.0, func() -> bool: return _yard.plans.is_empty())
 	check(_yard.plans.is_empty() and _yard.built == before + 3, "the helper builds three fortifications by himself (%.0f s)" % t)
 	check(_lazy < 2.0, "and does not idle meanwhile (%.1f s)" % _lazy)
-	check(_field.solids.size() == solids + 2, "bags and wire stand on the field")
+	check(_field.solids.size() == solids + 2, "sandbags and wire stand on the field")
 	check(_field.terrain.change_at(trench.at.x, trench.at.z) < -0.9, "the trench is a metre deep")
-	check(_yard.stock["bags"] == 2 and _yard.stock["scrap"] == 2, "made of what was in the piles %s" % str(_yard.stock))
+	check(_yard.stock["fuel"] == 3 and _yard.stock["scrap"] == 0, "made of what was in the piles %s" % str(_yard.stock))
 	# and with empty piles he gets the material himself
-	_yard.stock = {"scrap": 0, "bags": 0}
+	_yard.stock = {"scrap": 0, "fuel": 0}
 	_yard.add_plan("wire", Vector3(-12, 0, -4), 0.0)
 	_yard.add_plan("sandbags", Vector3(-9, 0, 9.0), 0.0)
 	t = await _work(600.0, func() -> bool: return _yard.plans.is_empty())
@@ -278,9 +278,9 @@ func _check_helper_builds() -> void:
 func _check_helper_gathers() -> void:
 	_helper.next_order()
 	check(_helper.order == "gather", "a new order")
-	var before: int = _yard.stock["scrap"] + _yard.stock["bags"]
-	await _work(150.0, func() -> bool: return _yard.stock["scrap"] + _yard.stock["bags"] >= before + 4)
-	check(_yard.stock["scrap"] + _yard.stock["bags"] >= before + 4, "he fills the piles %s" % str(_yard.stock))
+	var before: int = _yard.stock["scrap"] + _yard.stock["fuel"]
+	await _work(150.0, func() -> bool: return _yard.stock["scrap"] + _yard.stock["fuel"] >= before + 4)
+	check(_yard.stock["scrap"] + _yard.stock["fuel"] >= before + 4, "he fills the piles %s" % str(_yard.stock))
 
 
 func _check_orders() -> void:
@@ -308,21 +308,21 @@ func _check_two() -> void:
 		_helper.body.position = _helper.home
 		_helper.body.put_down()
 		_helper.job = {}
-		_yard.stock = {"scrap": 10, "bags": 6}
+		_yard.stock = {"scrap": 8, "fuel": 6}
 		var z := -26.0 if both else -28.5
-		# enough work of every kind; four bags are missing
+		# enough work of every kind; two pieces of scrap are missing
 		_yard.add_line("trench", Vector3(-26, 0, z + 34), Vector3(-19, 0, z + 34), 1.0)
 		_yard.add_line("sandbags", Vector3(6, 0, z + 34.5), Vector3(10, 0, z + 34.5), 1.0)
 		_yard.add_line("wire", Vector3(-10, 0, z + 27), Vector3(-4, 0, z + 27), 1.0)
 		times.append(await _work(900.0, func() -> bool: return _yard.plans.is_empty()))
 		check(_yard.plans.is_empty(), "%s: all done in %.0f s" % ["two" if both else "one", times[-1]])
 	check(times[1] < times[0] * 0.65, "two are much quicker than one")
-	check(_yard.stock["bags"] == 0 and _yard.stock["scrap"] == 4 and _helper.body.cargo + _mate.body.cargo == "",
+	check(_yard.stock["fuel"] == 6 and _yard.stock["scrap"] == 0 and _helper.body.cargo + _mate.body.cargo == "",
 		"and bring no more than is needed %s" % str(_yard.stock))
 	check(_nearest > 0.25, "without standing inside each other (%.2f m)" % _nearest)
 	_range._on_pressed("order_1")
 	check(_mate.order == "gather" and _helper.order == "build", "each has his own orders")
-	_yard.stock = {"scrap": 0, "bags": 0}
-	await _work(120.0, func() -> bool: return _yard.stock["scrap"] + _yard.stock["bags"] >= 4)
-	check(_yard.stock["scrap"] + _yard.stock["bags"] >= 4, "one gathers while the other rests")
+	_yard.stock = {"scrap": 0, "fuel": 0}
+	await _work(120.0, func() -> bool: return _yard.stock["scrap"] + _yard.stock["fuel"] >= 4)
+	check(_yard.stock["scrap"] + _yard.stock["fuel"] >= 4, "one gathers while the other rests")
 	check(_helper.mood == "MOOD_SUPERVISE", "and calls it supervising")

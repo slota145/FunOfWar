@@ -16,9 +16,12 @@ var _grid := AStarGrid2D.new()
 var _until := -1.0
 ## Building -> its blocked cells; forgotten when the building changes.
 var _walls := {}
-var _marked: Array[Vector2i] = []
-## Water, which nobody crosses.
+## Cell -> how many things close it; the water, which nobody crosses, counts as one.
 var _closed := {}
+## Building or solid -> [how it stood, the cells it closes]; only what has changed is looked at again.
+var _held := {}
+var _trees: Array[Battlefield.Solid] = []
+var _woods_seen := false
 
 
 func _init(on: Battlefield) -> void:
@@ -32,7 +35,7 @@ func _init(on: Battlefield) -> void:
 			for y in side:
 				var at := _point(Vector2i(x, y))
 				if field.is_deep(at.x, at.z):
-					_closed[Vector2i(x, y)] = true
+					_closed[Vector2i(x, y)] = 1
 					_grid.set_point_solid(Vector2i(x, y))
 
 
@@ -86,35 +89,74 @@ func _refresh() -> void:
 	if now < _until:
 		return
 	_until = now + FRESH
-	for cell in _marked:
-		if not _closed.has(cell):
-			_grid.set_point_solid(cell, false)
-	_marked.clear()
+	var there := {}
 	for building in field.buildings:
 		if building.has_meta("sturdy"):
 			continue  # a bridge: Battlefield.deep knows where its deck is
 		if not _walls.has(building):
 			_walls[building] = _look_at(building)
+			_release(building)
 			if not building.changed.is_connected(_on_changed):
 				building.changed.connect(_on_changed.bind(building))
-		for cell: Vector2i in _walls[building]:
-			_mark(cell)
+		there[building] = true
+		if not _held.has(building):
+			_hold(building, Vector4.ZERO, _walls[building])
+	if not _woods_seen:
+		_woods_seen = true
+		for solid: Battlefield.Solid in field.woods.all():
+			_trees.append(solid)
+			_hold(solid, Vector4.ZERO, _cells_of(solid))
+	for i in range(_trees.size() - 1, -1, -1):
+		if _trees[i].fallen:
+			_release(_trees[i])
+			_trees.remove_at(i)
 	for solid in field.solids:
 		if solid.fallen or for_machines and solid.node is Machine:
 			continue
-		var wide := Vector2(solid.half.x, solid.half.z).length() + room
-		var low := _cell(solid.at - Vector3(wide, 0, wide))
-		var high := _cell(solid.at + Vector3(wide, 0, wide))
-		for x in range(low.x, high.x + 1):
-			for y in range(low.y, high.y + 1):
-				var p := solid.to_own(_point(Vector2i(x, y)))
-				if absf(p.x) < solid.half.x + room and absf(p.z) < solid.half.z + room:
-					_mark(Vector2i(x, y))
+		there[solid] = true
+		var stands := Vector4(solid.at.x, solid.at.z, solid.yaw, solid.half.x)
+		if not _held.has(solid):
+			_hold(solid, stands, _cells_of(solid))
+		elif _held[solid][0] != stands:
+			_release(solid)
+			_hold(solid, stands, _cells_of(solid))
+	for thing: Variant in _held.keys():
+		if not there.has(thing) and not (thing is Battlefield.Solid and field.woods.has(thing)):
+			_release(thing)
 
 
-func _mark(cell: Vector2i) -> void:
-	_grid.set_point_solid(cell)
-	_marked.append(cell)
+func _cells_of(solid: Battlefield.Solid) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var wide := Vector2(solid.half.x, solid.half.z).length() + room
+	var low := _cell(solid.at - Vector3(wide, 0, wide))
+	var high := _cell(solid.at + Vector3(wide, 0, wide))
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			var p := solid.to_own(_point(Vector2i(x, y)))
+			if absf(p.x) < solid.half.x + room and absf(p.z) < solid.half.z + room:
+				out.append(Vector2i(x, y))
+	return out
+
+
+## Closes the cells under a thing; several things may close the same one.
+func _hold(thing: Variant, stands: Vector4, cells: Array[Vector2i]) -> void:
+	_held[thing] = [stands, cells]
+	for cell in cells:
+		var count: int = _closed.get(cell, 0) + 1
+		_closed[cell] = count
+		if count == 1:
+			_grid.set_point_solid(cell)
+
+
+func _release(thing: Variant) -> void:
+	if not _held.has(thing):
+		return
+	for cell: Vector2i in _held[thing][1]:
+		var count: int = _closed.get(cell, 0) - 1
+		_closed[cell] = count
+		if count == 0:
+			_grid.set_point_solid(cell, false)
+	_held.erase(thing)
 
 
 func _on_changed(building: VoxelBuilding) -> void:

@@ -6,9 +6,9 @@ const FACES := ["engineer", "carrier", "mechanic", "soldier", "machine_gunner", 
 ## What is on the cards of the build panel, and how far it is turned (degrees).
 const THINGS := {"sandbags": 25.0, "wire": 25.0, "gun": -35.0, "barracks": 150.0, "storehouse": 150.0, "workshop": 155.0,
 	"foreman_hut": 150.0, "armoury": 150.0, "nest": 155.0, "make_ammo": 30.0, "make_smg": 90.0, "make_grenades": 25.0,
-	"make_launcher": 90.0, "make_mg": 90.0, "work_truck": 145.0, "bulldozer": 145.0, "crane": 145.0}
+	"make_launcher": 90.0, "make_mg": 90.0, "fuel": 20.0, "work_truck": 145.0, "bulldozer": 145.0, "crane": 145.0}
 const MADE := {"make_ammo": "ammo_crate", "make_smg": "submachine_gun", "make_grenades": "grenade", "make_launcher": "rocket_launcher",
-	"make_mg": "medium_machine_gun"}
+	"make_mg": "medium_machine_gun", "fuel": "jerrycan"}
 
 var _view := SubViewport.new()
 var _camera := Camera3D.new()
@@ -80,7 +80,7 @@ func _make(thing: String, holder: Node3D) -> Node3D:
 			SoldierRig.load_model("sandbags_nest", node)
 			SoldierRig.load_model("medium_machine_gun_tripod", node).position = Vector3(0, 0.68, -0.28)
 			SoldierRig.load_model("medium_machine_gun", node).position = Vector3(0, 1.2, -0.28)
-		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg":
+		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "fuel":
 			SoldierRig.load_model(MADE[thing], node)
 		"work_truck", "bulldozer", "crane":
 			var rig := MachineRig.new(thing)

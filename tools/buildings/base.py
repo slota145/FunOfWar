@@ -313,65 +313,242 @@ def storehouse():
     b.save()
 
 
+def crate(b, x0, y0, z0, x1, y1, z1, name="pine_x", rim="beam_x"):
+    """A box with a frame of battens."""
+    b.box(x0, y0, z0, x1, y1, z1, lambda x, y, z: rim if (x in (x0, x1)) + (y in (y0, y1)) + (z in (z0, z1)) > 1 else name)
+
+
+def sandbags(b, x0, x1, z, rows, long=6):
+    """Bags lying along z, one on another like bricks; `rows` lists how many bags each layer has."""
+    for row, count in enumerate(rows):
+        for k in range(count):
+            z0 = z + k * long + row % 2 * long // 2
+            z1 = z0 + long - 1
+
+            def bag(x, y, zz):
+                ends = (x in (x0, x1)) + (zz in (z0, z1)) + (y % 2)
+                if ends == 3:
+                    return None
+                return "burlap_dark" if zz == z1 or y % 2 == 0 and x in (x0, x1) else "burlap"
+
+            b.box(x0, row * 2, z0, x1, row * 2 + 1, z1, bag)
+
+
+def picture(side, u, v, d, rows, colors):
+    """Letters to voxels, the first row at the top."""
+    for r, row in enumerate(rows):
+        for c, letter in enumerate(row):
+            if letter in colors:
+                side.set(u + c, v + len(rows) - 1 - r, d, colors[letter])
+
+
 def armoury():
-    """Olive planks, a green metal roof, a brick forge chimney and two workbenches under a canopy."""
+    """Olive planks in a timber frame, a green tin roof along the front, a forge with an outside chimney, and two
+    workbenches under a canopy (docs/references/armoury.jpg). The game puts a gun rack and a pile of crates outside,
+    along the side walls at z = 15..37, and guns on the benches: keep those places free."""
     w, d, eaves = 50, 46, 26
-    b = Build("armoury", (w, 56, d), margin=(7, 18), seed=15)
+    b = Build("armoury", (w, 58, d), margin=(7, 18), seed=15)
     b.reach = 32
     b.cut = eaves
+    front, back, left, right = (b.side(s) for s in ("front", "back", "left", "right"))
     b.box(0, 0, 0, w - 1, 0, d - 1, "stone_trim")
-    walls(b, 0, 0, w - 1, d - 1, 1, eaves + 2, "olive_x", "olive_z")
-    height = low_roof(b, -3, -3, w + 2, d + 3, eaves, "green_x")
-    fill_gables(b, height, 0, w - 1, (0, d - 1), eaves, "olive_x")
-    b.box(w // 2 - 1, height(w // 2) + 2, -3, w // 2, height(w // 2) + 2, d + 3, "zinc")
-    corners(b, 0, 0, w - 1, d - 1, 1, eaves + 1, "dark_y")
-    front = b.side("front")
-    front.opening(20, 1, 10, 19, 1, frame="dark_y", lintel=2)
+    # planks outside, plaster inside, and a course of stones at the foot
+    b.box(0, 1, 0, w - 1, eaves + 1, d - 1, lambda x, y, z: "moss_x" if z in (0, d - 1) else "moss_z" if x in (0, w - 1) else "plaster_room")
+    b.box(-1, 0, -1, w, 3, d, "cobble")
+    b.clear(2, 1, 2, w - 3, eaves + 1, d - 3)
+    b.box(2, 0, 2, w - 3, 0, d - 3, "stone_trim")
+
+    def height(z):  # the roof rises 2 in 3
+        return eaves + min(z + 3, d + 2 - z) * 2 // 3
+
+    def tin(x, z):
+        seam = x in (9, 25, 41) or z in (9, d - 10)
+        return "tin_dark" if x % 2 or seam else "tin_light"
+
+    middle = d // 2
+    for z in range(-3, d + 3):
+        for x in range(-4, w + 4):
+            b.box(x, height(z), z, x, height(z) + 1, z, tin(x, z))
+        for x in range(w):  # the walls end under it
+            if z in (0, 1, d - 2, d - 1):
+                b.box(x, eaves, z, x, height(z) - 1, z, "moss_x" if z in (0, d - 1) else "timber_x")
+        if 2 <= z < d - 2:
+            for x in (0, 1, w - 2, w - 1):
+                b.box(x, eaves, z, x, height(z) - 1, z, "moss_z" if x in (0, w - 1) else "timber_z")
+            for x in (16, 33):  # rafters
+                b.box(x, height(z) - 2, z, x + 1, height(z) - 1, z, "timber_z")
+    b.box(-4, height(middle) + 2, middle - 2, w + 3, height(middle) + 2, middle + 1, "moss_x")
+    # the timber frame: posts, a beam around, braces, and trusses in the gables
+    for x, z, ex, ez in ((-1, -1, 1, 1), (w, -1, -1, 1), (-1, d, 1, -1), (w, d, -1, -1)):
+        for y in range(0, eaves + 1):
+            for dx, dz in ((0, 0), (1, 0), (2, 0), (0, 1), (0, 2)):
+                b.set(x + dx * ex, y, z + dz * ez, "timber_y")
+    for x in (-1, w):
+        b.box(x, eaves - 2, -1, x, eaves - 1, d, "timber_z")
+        for z in range(d):  # barge boards along the slope, a king post and two struts
+            b.box(x, height(z) - 2, z, x, height(z) - 1, z, "timber_z")
+        b.box(x, eaves, middle - 1, x, height(middle) - 1, middle, "timber_y")
+        for i in range(12):
+            for z in (middle - 2 - i, middle + 1 + i):
+                b.box(x, eaves + i, z, x, min(eaves + i + 1, height(z) - 1), z, "timber_z")
+        for i in range(6):
+            for z in (2 + i, d - 3 - i):
+                b.box(x, eaves - 9 + i, z, x, eaves - 7 + i, z, "timber_z")
+    for z in (-1, d):
+        b.box(-1, eaves - 2, z, w, eaves - 1, z, "timber_x")
+        for i in range(6):
+            for x in (2 + i, w - 3 - i):
+                b.box(x, eaves - 9 + i, z, x, eaves - 7 + i, z, "timber_x")
+    # door and windows
+    b.clear(20, 1, -1, 29, 3, -1)
+    front.opening(20, 1, 10, 19, 2, frame="timber_y", lintel=2)
     b.part(door("door", 10, 19, "boards", wood="wood"), (20, 1, 0.5), (0, 1, 0))
-    for u in (4, 38):
-        front.window(u, 11, 8, 7, 1, trim="beam_u")
-    for which in ("left", "right"):
-        b.side(which).window(30, 13, 8, 6, 1, trim="beam_u")
-    # the canopy over the two benches
-    awning(b, -3, w + 2, -16, -1, eaves - 2, "front", "green_x", ((-1, -15), (w - 1, -15)), step=4)
-    b.box(-1, eaves - 8, -15, w, eaves - 7, -14, "dark_x")
+    for u in (6, 36):
+        front.window(u, 10, 8, 9, 2, trim="timber_u")
+        front.box(u - 1, 9, -1, u + 8, 9, -1, "timber_x")
+        for uu in (u - 1, u + 8):
+            front.box(uu, 10, -1, uu, 18, -1, "timber_y")
+        front.box(u - 1, 19, -1, u + 8, 19, -1, "timber_x")
+    for side, u in ((left, d - 13), (right, 5)):
+        side.window(u, 10, 8, 9, 2, trim="timber_u")
+        for uu in (u - 1, u + 8):
+            side.box(uu, 9, -1, uu, 19, -1, "timber_y")
+        side.box(u, 19, -1, u + 7, 19, -1, "timber_u")
+    # the canopy: planks falling to the front, on three posts with braces
+    def low(z):
+        return eaves - 3 - (-1 - z) // 4
+
+    for z in range(-16, 0):
+        for x in range(-3, w + 3):
+            b.box(x, low(z), z, x, low(z) + 1, z, "timber_z" if x % 5 == 1 else "beam_z" if x // 5 % 3 else "wood_z")
+    b.box(-1, 18, -15, w, 19, -14, "timber_x")
+    for x in (-1, w // 2 - 1, w - 1):
+        b.box(x, 0, -15, x + 1, low(-15) - 1, -14, "timber_y")
+        b.box(x, 18, -13, x + 1, 19, -2, "timber_z")
+        for i in range(5):
+            for xx in (x - 1 - i, x + 2 + i):
+                if -1 <= xx <= w:
+                    b.box(xx, 13 + i, -15, xx, 14 + i, -14, "timber_x")
+            if x != w // 2 - 1:
+                b.box(x, 13 + i, -13 + i, x + 1, 14 + i, -13 + i, "timber_z")
+    b.clear(18, 18, -10, 31, 19, -2)  # head room at the door
+    # the sign stands on the canopy
+    b.box(16, low(-6) + 2, -6, 17, 27, -5, "timber_y")
+    b.box(32, low(-6) + 2, -6, 33, 27, -5, "timber_y")
+    b.box(12, 26, -6, 37, 37, -6, "pine_x")
+    for y in (26, 37):
+        b.box(12, y, -7, 37, y, -6, "timber_x")
+    for x in (12, 37):
+        b.box(x, 26, -7, x, 37, -6, "timber_y")
+    picture(front, 14, 28, -7, (
+        "...........s..........",
+        "......dddddddd.....d..",
+        "....wwddsssddwwwwwdddd",
+        ".wwwwwwdddddddwwww....",
+        "wwwwww..w.ddd.........",
+        "wwww....w.ddd.........",
+        "ww........ddd.........",
+    ), {"w": "gunstock", "d": "iron", "s": "zinc"})
+    # workbenches: tops at y = 8 and free, vices and boxes only at their ends
     for x0 in (1, 36):
         b.box(x0, 7, -8, x0 + 12, 8, -1, "honey")
-        for x in (x0, x0 + 12):
-            for z in (-8, -2):
-                b.box(x, 0, z, x, 6, z, "dark_y")
-        b.box(x0 + 1, 2, -7, x0 + 11, 2, -2, "beam_x")
-        b.box(x0 + 2, 3, -6, x0 + 5, 5, -3, "green")
-        b.box(x0 + 7, 3, -6, x0 + 10, 4, -3, "zinc")
-    b.box(2, 9, -4, 3, 10, -3, "iron")  # vices
-    b.box(47, 9, -4, 48, 10, -3, "iron")
-    # a board with a rifle over the canopy
-    b.box(13, 28, -2, 36, 35, -1, "beam_x")
-    b.box(16, 31, -3, 33, 31, -3, "dark")
-    b.box(27, 30, -3, 33, 30, -3, "dark")
-    b.box(30, 29, -3, 33, 29, -3, "dark")
-    b.box(25, 30, -3, 25, 30, -3, "dark")
-    b.box(22, 32, -3, 24, 32, -3, "dark")
-    # the forge inside with its brick chimney
-    b.box(33, 1, 30, 46, 9, 43, "brick")
-    b.box(35, 10, 32, 44, 10, 41, "ember")
-    b.box(34, 6, 29, 45, 8, 29, "ember")
-    b.box(35, 18, 32, 44, 24, 41, "zinc")
-    b.box(36, 25, 33, 43, 50, 40, "brick")
-    b.box(35, 49, 32, 44, 51, 41, "brick_dark")
-    b.box(38, 51, 35, 41, 51, 38, "soot")
-    # an anvil, shelves with boxes and spare barrels
-    b.box(21, 1, 28, 24, 4, 31, "beam_y")
-    b.box(19, 5, 28, 26, 7, 31, "iron")
-    for level, y in enumerate((6, 13, 20)):
-        b.box(2, y, 8, 7, y, 40, "beam_z")
-        for k in range(6):
-            b.box(3, y + 1, 9 + k * 5, 6, y + 3 + (k + level) % 2, 12 + k * 5, ("green", "honey", "zinc")[(k + level) % 3])
-    for z in (8, 40):
-        b.box(7, 1, z, 7, 22, z, "dark_y")
-    for k in range(5):
-        b.box(10 + k * 3, 1, d - 4, 10 + k * 3, 13 + k % 2 * 2, d - 4, "steel")
-    b.barrel(-4, 40, r=2.2, tall=9, water=True)
+        b.box(x0, 8, -8, x0 + 12, 8, -1, "beam_x")
+        for x in (x0, x0 + 11):
+            for z in (-8, -3):
+                b.box(x, 0, z, x + 1, 6, z + 1, "timber_y")
+        b.box(x0 + 1, 2, -7, x0 + 11, 2, -2, "wood_x")
+    crate(b, 4, 3, -6, 8, 5, -3, "green", "moss_x")
+    b.box(9, 3, -6, 10, 3, -3, "steel")
+    crate(b, 38, 3, -6, 41, 6, -3, "green", "moss_x")
+    crate(b, 43, 3, -6, 46, 5, -3)
+    b.box(1, 9, -4, 2, 10, -3, "iron")  # vices
+    b.box(1, 9, -6, 1, 10, -5, "steel")
+    b.box(48, 9, -4, 48, 11, -2, "green")
+    # hammers and pliers on the wall, a lantern on a bracket
+    for u in (15, 33):
+        b.box(u, 16, -1, u + 2, 16, -1, "timber_x")
+        b.box(u, 12, -1, u, 15, -1, "gunstock")
+        b.box(u, 15, -1, u + (1 if u < 25 else 0), 15, -1, "steel")
+        b.box(u + 2, 11, -1, u + 2, 15, -1, "zinc")
+    b.box(3, 19, -4, 3, 19, -1, "iron")
+    b.box(3, 16, -4, 3, 18, -4, "iron")
+    b.box(2, 15, -5, 4, 15, -3, "iron")
+    b.box(2, 12, -5, 4, 14, -3, "ember")
+    b.box(2, 11, -5, 4, 11, -3, "iron")
+    # the chimney stands outside at the back wall and grows out of the forge
+    b.box(32, 0, d - 1, 44, 3, d + 5, "cobble")
+    b.box(32, 4, d - 1, 44, 15, d + 5, "brick")
+    for i in range(2):
+        b.box(33 + i // 2, 16 + i * 2, d - 1, 43 - i // 2, 17 + i * 2, d + 4 - i // 2, "brick")
+    b.box(34, 20, d - 2, 42, 53, d + 4, "brick")
+    b.box(33, 52, d - 3, 43, 54, d + 5, "brick")
+    b.box(33, 53, d - 3, 43, 53, d + 5, "brick_dark")
+    b.clear(36, 46, d, 40, 54, d + 2)
+    b.box(36, 45, d, 40, 45, d + 2, "ember")
+    b.box(37, 47, d - 2, 39, 49, d + 4, None)
+    b.box(34, 47, d, 42, 49, d + 2, None)
+    b.box(36, 46, d, 40, 48, d + 2, "ember")
+    # sandbags and a barrel by the left wall, a pallet at the back, a vent
+    sandbags(b, -5, -2, 38, (2, 2, 2))
+    b.barrel(-4, 5, r=2.9, tall=9, water=False)
+    for x in (20, 23, 26):
+        b.box(x, 0, d + 1, x + 1, 7, d + 1, "beam_y")
+    for y in (1, 6):
+        b.box(20, y, d + 2, 27, y, d + 2, "timber_x")
+    b.box(8, 14, d, 18, 21, d, "timber_x")
+    for y in range(15, 21):
+        b.box(9, y, d, 17, y, d + (1 if y % 2 else 0), "beam_x" if y % 2 else "dark")
+    # --- inside: the forge with its hood ---
+    b.box(32, 1, 34, 44, 18, d - 2, "brick")
+    b.box(32, 1, 34, 44, 3, d - 2, "cobble")
+    b.box(35, 9, 34, 41, 15, 41, None)
+    b.box(36, 9, 36, 40, 9, 40, "ember")
+    b.box(37, 10, 37, 39, 10, 40, "ember")
+    b.box(34, 16, 34, 42, 16, 34, "stone_trim")
+    b.box(35, 8, 34, 41, 8, 41, "soot")
+    b.box(36, 8, 35, 40, 8, 40, "ember")
+    b.box(35, 1, 34, 41, 5, 37, None)  # logs under the hearth
+    for x in (36, 38, 40):
+        b.box(x, 1, 34, x, 2, 37, "log_end")
+    for i in range(4):
+        b.box(33 + i // 2, 19 + i * 2, 36 + i * 2, 43 - i // 2, 20 + i * 2, d - 2, "brick")
+    # the anvil on its stump
+    b.barrel(24, 26, y=1, r=2.9, tall=5, water=False)
+    b.box(22, 1, 24, 26, 5, 28, lambda x, y, z: "bark" if b.get(x, y, z) else None)
+    b.box(23, 6, 25, 25, 6, 27, "iron")
+    b.box(21, 7, 25, 27, 8, 27, "zinc")
+    b.box(28, 8, 26, 28, 8, 26, "zinc")
+    # bellows, a trough of water
+    crate(b, 32, 1, 26, 37, 4, 30, "water", "timber_x")
+    # benches at the back and on the left, with boards of tools above
+    b.box(4, 7, 37, 19, 8, d - 3, "honey")
+    b.box(2, 7, 14, 7, 8, 31, "honey")
+    for x, z in ((4, 37), (19, 37), (4, d - 3), (19, d - 3), (7, 14), (7, 31), (2, 14), (2, 31)):
+        b.box(x, 1, z, x, 6, z, "timber_y")
+    crate(b, 6, 1, 38, 11, 5, 42, "green", "moss_x")
+    b.box(6, 9, 41, 9, 11, 43, "green")
+    b.box(12, 9, 39, 16, 9, 40, "steel")
+    b.box(17, 9, 42, 18, 10, 43, "red")
+    b.box(4, 9, 17, 5, 9, 25, "iron")
+    b.box(3, 9, 18, 3, 9, 21, "gunstock")
+    b.box(5, 9, 28, 6, 10, 30, "zinc")
+    b.box(5, 15, d - 4, 16, 15, d - 3, "timber_x")
+    crate(b, 6, 16, d - 5, 9, 18, d - 3)
+    b.box(11, 16, d - 4, 14, 17, d - 3, "zinc")
+    b.box(20, 17, d - 3, 29, 17, d - 3, "timber_x")
+    for x in range(21, 30, 2):
+        b.box(x, 12 + x % 3, d - 3, x, 16, d - 3, "steel" if x % 4 == 1 else "iron")
+    # shelves with crates on the right
+    for level, y in enumerate((1, 8, 15)):
+        if y > 1:
+            b.box(w - 8, y - 1, 6, w - 3, y - 1, 30, "timber_z")
+        for k in range(4):
+            tall = 3 + (k + level) % 3
+            green = (k + level) % 3 == 0
+            crate(b, w - 7, y, 7 + k * 6, w - 3, y + tall, 11 + k * 6, "green" if green else "pine_x", "moss_x" if green else "beam_x")
+    for z in (6, 30):
+        b.box(w - 8, 1, z, w - 8, 19, z, "timber_y")
+    crate(b, 33, 1, 5, 38, 5, 9, "green", "moss_x")
     b.save()
 
 

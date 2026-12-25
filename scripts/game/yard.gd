@@ -1,6 +1,6 @@
 class_name Yard
 extends Node3D
-## The rear base: piles of scrap and sandbags, places to get more, and plans of fortifications with all the work on them.
+## The rear base: piles of scrap and drums of fuel, places to get more, and plans of fortifications with all the work on them.
 ## Everybody works through the same offers: what() tells what can be done here, act() does it.
 
 signal changed
@@ -11,15 +11,17 @@ signal assembled(machine: Machine)
 ## A machine gun stands behind its bags.
 signal armed(nest: GunNest)
 
-const KINDS: Array[String] = ["scrap", "bags"]
-const NAMES := {"scrap": "ITEM_SCRAP", "bags": "ITEM_BAGS", "ammo": "ITEM_AMMO", "mg": "ITEM_MG"}
-## Pulls that free one piece of scrap from the heap (which never ends), and shovels of sand in one bag.
+const KINDS: Array[String] = ["scrap", "fuel"]
+const NAMES := {"scrap": "ITEM_SCRAP", "fuel": "ITEM_FUEL", "ammo": "ITEM_AMMO", "mg": "ITEM_MG"}
+## Pulls that free one piece of scrap from the heap (which never ends), strokes of the pump that
+## fill a drum, and glugs that empty it into a machine.
 const PULLS := 5
-const SCOOPS := 3
+const PUMPS := 5
+const GLUGS := 3
 ## What can be planned. "need": pieces of "item"; "strokes": of work for each piece; "half": of its usual size.
 ## Long lines are made of such pieces, each a little stretched or shortened.
 const PLANS := {
-	"sandbags": {"name": "PLAN_SANDBAGS", "item": "bags", "need": 4, "strokes": 3, "toil": "pat", "model": "sandbags_straight",
+	"sandbags": {"name": "PLAN_SANDBAGS", "item": "scrap", "need": 2, "strokes": 6, "toil": "pat", "model": "sandbags_straight",
 		"solid": "prop", "half": Vector3(1.0, 0.5, 0.23)},
 	"wire": {"name": "PLAN_WIRE", "item": "scrap", "need": 2, "strokes": 5, "toil": "hammer", "model": "barbed_wire",
 		"solid": "wire", "half": Vector3(1.0, 0.5, 0.35)},
@@ -121,14 +123,18 @@ class Plan:
 
 
 var field: Battlefield
-var stock := {"scrap": 0, "bags": 0, "ammo": 0, "smg": 0, "grenades": 0, "launcher": 0, "mg": 0}
+var stock := {"scrap": 0, "fuel": 0, "ammo": 0, "smg": 0, "grenades": 0, "launcher": 0, "mg": 0}
 var plans: Array[Plan] = []
 ## Fortifications as they were drawn, planned or finished: {"kind", "a", "b", "front": direction}.
 var lines: Array[Dictionary] = []
 ## Things on the ground: {"kind", "node", "at"}.
 var loose: Array[Dictionary] = []
 var pile_at := {}
-var sand_at := Vector3.ZERO
+## Where one stands to pump.
+var pump_at := Vector3.ZERO
+## The depot around the pump: nothing is built there.
+var depot_at := Vector3.ZERO
+var depot: FuelDepot
 ## The guns: they are not in the way of their own ghosts.
 var guns: Array[FieldGun] = []
 ## The scrapyard.
@@ -158,13 +164,14 @@ func _init(on: Battlefield) -> void:
 	field = on
 
 
-## Piles for scrap and for bags, the sand pit and the scrapyard.
-func place(scrap: Vector3, bags: Vector3, sand: Vector3, junk: Vector3) -> void:
-	sand_at = sand
+## Piles for scrap and for fuel, the pump of the depot and the scrapyard.
+func place(scrap: Vector3, fuel: Vector3, pump: Vector3, junk: Vector3) -> void:
+	depot_at = pump
+	pump_at = pump + FuelDepot.HANDLE
 	junk_at = junk
 	for kind in KINDS:
 		var node := Node3D.new()
-		pile_at[kind] = scrap if kind == "scrap" else bags
+		pile_at[kind] = scrap if kind == "scrap" else fuel
 		_piles[kind] = field.add_solid("prop", node, pile_at[kind], 0.0, Vector3(1.0, 0.45, 0.6))
 		_signs[kind] = make_sign(node, Vector3(0, 1.45, 0))
 		for i in 15:
@@ -175,12 +182,13 @@ func place(scrap: Vector3, bags: Vector3, sand: Vector3, junk: Vector3) -> void:
 			if kind == "scrap":
 				item.position = Vector3(0.12 * (row % 2) - 0.06, 0.02 + row * 0.21, -0.48 + spot * 0.24)
 				item.rotation.y = 0.13 * ((i * 7) % 5 - 2)
-			else:  # five in a layer: two and two along, one across the middle
-				item.position = Vector3([-0.62, 0.62, -0.62, 0.62, 0.0][spot], 0.02 + row * 0.2, [-0.21, -0.21, 0.21, 0.21, 0.0][spot])
-				item.rotation.y = PI / 2 if spot == 4 else 0.0
-				item.scale = Vector3.ONE * 0.9
+			else:  # upright: eight below in two rows, seven on top of them
+				var place_ := i if i < 8 else i - 8
+				item.position = Vector3(-0.72 + (place_ % 4) * 0.48 + (0.0 if i < 8 else 0.1), 0.0 if i < 8 else 0.66, -0.26 if place_ < 4 else 0.26)
+				item.rotation.y = i * 1.9
 			node.add_child(item)
-	make_sign(self, sand + Vector3(0, 1.2, 0)).text = tr("SIGN_SAND")
+	depot = FuelDepot.new(field, pump)
+	add_child(depot)
 	make_sign(self, junk + Vector3(0, 2.6, 0)).text = tr("SIGN_JUNK")
 	field.add_solid("prop", _make_heap(), junk, 0.2, Vector3(1.9, 0.75, 1.35))
 	_refresh()
@@ -196,18 +204,7 @@ static func make_item(kind: String) -> Node3D:
 			model.rotation.y = PI / 2
 			model.position.y = 0.12
 		return holder
-	var node := MeshInstance3D.new()
-	var s := LowPoly.new()
-	var cloth := Color("a8946a")
-	# a stuffed bag lying along X, its tied end to the right
-	var lying := Basis(Vector3.BACK, -PI / 2)
-	for part: Array in [[-0.33, 0.11, 0.18, 0.08], [-0.25, 0.18, 0.195, 0.24], [-0.01, 0.195, 0.18, 0.22], [0.21, 0.18, 0.07, 0.09],
-			[0.30, 0.05, 0.08, 0.06]]:
-		s.prism(Vector3(part[0], 0.105, 0), part[1], part[2], part[3], 8, cloth.darkened(0.12) if part[1] == 0.05 else cloth, lying,
-			Vector2(0.58, 1.0))
-	node.mesh = s.commit()
-	node.material_override = LowPoly.material()
-	return node
+	return FuelDepot.make_drum()
 
 
 ## A handful of it: a rusty girder, a bent sheet and a cog that surely belonged to something.
@@ -293,6 +290,11 @@ func is_full(kind: String) -> bool:
 	return int(stock[kind]) >= (room() if kind in KINDS else Armoury.ROOM)
 
 
+## Drums that should lie ready: a few for later, more with every machine.
+func fuel_wanted() -> int:
+	return mini(room(), 2 + 4 * (big.machines.size() if big else 0))
+
+
 ## Buildings of a kind that are more than a ruin.
 func count_of(kind: String) -> int:
 	return houses.filter(func(h: VoxelBuilding) -> bool: return h.kind == kind and h.integrity() > RUIN).size()
@@ -369,7 +371,7 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 	# ends may touch a neighbour, and trenches may even cross
 	var reach := half.x - (0.0 if kind == "trench" else 0.35)
 	var edge := field.terrain.reach() - 3.0
-	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(sand_at) < 3.0 or at.distance_to(junk_at) < 3.8:
+	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(depot_at) < FuelDepot.ROOM or at.distance_to(junk_at) < 3.8:
 		return false
 	var house := kind in HOUSES or kind in MACHINES
 	if (kind in HOUSES or kind == "nest") and not may(kind) or guns.any(func(g: FieldGun) -> bool: return house and g.position.distance_to(at) < 5.0):
@@ -377,7 +379,9 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 	var middle := field.terrain.height_at(at.x, at.z)
 	var slope := MACHINE_SLOPE if kind in MACHINES else HOUSE_SLOPE if house else GUN_SLOPE
 	var wide := Vector2(half.x, half.z).length()
-	var near := field.solids.filter(func(s: Battlefield.Solid) -> bool:
+	var things := field.solids.duplicate()
+	field.woods.near(at, wide + 1.0, things)
+	var near := things.filter(func(s: Battlefield.Solid) -> bool:
 		return Vector2(s.at.x - at.x, s.at.z - at.z).length() < wide + Vector2(s.half.x, s.half.z).length() + 0.2)
 	for x: float in [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0] if house else [-1.0, -0.5, 0.0, 0.5, 1.0]:
 		for z: float in [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0] if house else [-1.0, 0.0, 1.0]:
@@ -761,6 +765,11 @@ func what(at: Vector3, cargo: String, man: PlayerSoldier = null) -> Dictionary:
 		for plan in plans:
 			if plan.data()["item"] == cargo and plan.lacks() > 0 and plan.far(at) < 1.7:
 				return offer("deliver", plan)
+		if cargo == "fuel" and big:
+			var dry := big.to_refuel(at)
+			if dry:
+				dry.waits = 0.5
+				return offer("refuel", dry)
 		if _pile_far(cargo, at) < 1.5 and not is_full(cargo):
 			return offer("store", cargo)
 		return offer("drop", null)
@@ -790,8 +799,8 @@ func what(at: Vector3, cargo: String, man: PlayerSoldier = null) -> Dictionary:
 				return offer("take", kind)
 	if junk_far(at) < 1.3:
 		return offer("rummage", null)
-	if Vector2(at.x - sand_at.x, at.z - sand_at.z).length() < 2.6:
-		return offer("fill", null)
+	if Vector2(at.x - pump_at.x, at.z - pump_at.z).length() < 1.7:
+		return offer("pump", null)
 	for kind in KINDS:
 		if int(stock[kind]) > 0 and _pile_far(kind, at) < 1.3:
 			return offer("take", kind)
@@ -799,7 +808,7 @@ func what(at: Vector3, cargo: String, man: PlayerSoldier = null) -> Dictionary:
 
 
 func offer(do: String, target: Variant) -> Dictionary:
-	var at := sand_at
+	var at := pump_at
 	match do:
 		"deliver", "build":
 			at = target.at
@@ -809,9 +818,11 @@ func offer(do: String, target: Variant) -> Dictionary:
 			at = target
 		"pick":
 			at = target["at"]
+		"refuel":
+			at = big.meeting(target)
 		"rummage":
 			at = junk_at
-	return {"do": do, "target": target, "at": at, "hold": do in ["build", "rummage", "fill"], "text": Armoury.USES[target] if do == "arm" else "USE_TAKE_AMMO" if do == "take" and str(target) == "ammo" else "USE_" + do.to_upper()}
+	return {"do": do, "target": target, "at": at, "hold": do in ["build", "rummage", "pump", "refuel"], "text": Armoury.USES[target] if do == "arm" else "USE_TAKE_AMMO" if do == "take" and str(target) == "ammo" else "USE_" + do.to_upper()}
 
 
 func _pile_far(kind: String, at: Vector3) -> float:
@@ -847,7 +858,9 @@ func valid(job: Dictionary, cargo: String) -> bool:
 			return cargo == ""
 		"supply":
 			return cargo == "ammo"
-	return cargo == "" if job["do"] in ["fill", "rummage"] else cargo != ""
+		"refuel":
+			return cargo == "fuel" and (job["target"] as Machine).wants_fuel()
+	return cargo == "" if job["do"] in ["pump", "rummage"] else cargo != ""
 
 
 ## One frame of a job by a man who stands at it. True once it is done (or there is nothing left to do).
@@ -862,11 +875,24 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 		"deliver":
 			man.put_down()
 			target.got += 1
-			Sounds.at(field, "sandbag" if target.data()["item"] == "bags" else "crate_drop", target.at, -5.0)
+			Sounds.at(field, "crate_drop", target.at, -5.0)
 			_show(target)
+		"refuel":
+			var one: Machine = target
+			one.waits = 0.5
+			if man.toil(delta, "refuel", one.position):
+				Sounds.at(field, "pump", man.position, -10.0)
+				man.set_meta("glugs", int(man.get_meta("glugs", 0)) + 1)
+				if int(man.get_meta("glugs")) >= GLUGS:
+					man.set_meta("glugs", 0)
+					man.put_down()
+					one.refuel()
+					changed.emit()
+					return true
+			return false
 		"store":
 			give(man.put_down(), 1)
-			Sounds.at(field, "sandbag" if target == "bags" else "crate_drop", job["at"], -7.0)
+			Sounds.at(field, "crate_drop", job["at"], -7.0)
 		"drop":
 			drop(man.put_down(), man.to_global(Vector3(0, 0, -0.6)), man.rotation.y)
 			Sounds.at(field, "sandbag", man.position, -9.0)
@@ -890,14 +916,15 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 			(target["node"] as Node3D).queue_free()
 			man.pick_up(target["kind"])
 			Sounds.at(field, "sandbag", job["at"], -11.0)
-		"fill":
-			if man.toil(delta, "fill", sand_at):
-				Sounds.at(field, ["dig_a", "dig_b"][randi() % 2], man.position, -7.0)
-				field.effects.burst("dirt", man.to_global(Vector3(0, 0.3, -0.9)), Vector3.UP, Color("cbb27a"))
-				man.set_meta("scoops", int(man.get_meta("scoops", 0)) + 1)
-				if int(man.get_meta("scoops")) >= SCOOPS:
-					man.set_meta("scoops", 0)
-					man.pick_up("bags")
+		"pump":
+			var full := man.toil(delta, "pump", depot_at)
+			depot.press(man.pressed())
+			if full:
+				Sounds.at(field, "pump", man.position, -7.0)
+				man.set_meta("pumps", int(man.get_meta("pumps", 0)) + 1)
+				if int(man.get_meta("pumps")) >= PUMPS:
+					man.set_meta("pumps", 0)
+					man.pick_up("fuel")
 					return true
 			return false
 		"rummage":

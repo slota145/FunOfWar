@@ -10,6 +10,7 @@ signal was_hurt(from: Vector3)
 const SPEED := 3.7
 ## With something in the arms.
 const LADEN_SPEED := 2.7
+const ROLLING_SPEED := 2.3
 const RADIUS := 0.28
 const CLIMB := 1.6
 const RELOAD := 1.6
@@ -76,7 +77,7 @@ var _throw := -1.0
 var _throw_at := Vector3.ZERO
 var _pin: Node3D
 var _step := 0.0
-## What he carries: "", "scrap" or "bags".
+## What he carries: "", "scrap", "ammo"..., or "fuel": a drum that he rolls in front of him.
 var cargo := ""
 var _cargo_node: Node3D
 var _toil := ""
@@ -86,11 +87,14 @@ var _hammer := MeshInstance3D.new()
 ## Kinds of work: seconds of one stroke and the part of it at which the tool lands.
 const TOIL := {
 	"rummage": [1.1, 0.7], "hammer": [0.55, 0.5], "pat": [0.7, 0.5],
-	"dig": [SoldierRig.DIG_TIME / DIG_PACE, 0.28], "fill": [SoldierRig.DIG_TIME / DIG_PACE, 0.28],
+	"dig": [SoldierRig.DIG_TIME / DIG_PACE, 0.28], "pump": [0.9, 0.55], "refuel": [0.9, 0.6],
 }
 
 
 ## [param look]: the name of a soldier in assets/models.
+var _rumble: AudioStreamPlayer3D
+
+
 func _init(on: Battlefield, look := "soldier") -> void:
 	field = on
 	rig = SoldierRig.new(look)
@@ -144,7 +148,7 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 
 func _walk_on(delta: float, move: Vector3) -> void:
 	walking = move.length() > 0.1
-	var way := move.limit_length() * (speed if cargo == "" else LADEN_SPEED) * delta
+	var way := move.limit_length() * (speed if cargo == "" else ROLLING_SPEED if cargo == "fuel" else LADEN_SPEED) * delta
 	var climbing := false
 	if walking:
 		for one: Vector3 in [way, Vector3(way.x, 0, 0), Vector3(0, 0, way.z)]:
@@ -453,6 +457,8 @@ func _pose(aims: bool) -> void:
 		_pin.position = hand + Vector3(0, 0.06, 0)
 	elif _dig >= 0.0:
 		rig.pose_dig(_dig)
+	elif cargo == "fuel":
+		_roll()
 	elif cargo != "":
 		rig.pose_carry(_walk, _cargo_node, walking)
 	elif tool == "shovel":
@@ -481,13 +487,31 @@ func pick_up(kind: String) -> void:
 	_dig = -1.0
 	_cargo_node = Yard.make_item(kind)
 	rig.skeleton.add_child(_cargo_node)
-	rig.pose_carry(_walk, _cargo_node, false)
+	if kind == "fuel":
+		_roll()
+	else:
+		rig.pose_carry(_walk, _cargo_node, false)
+
+
+## The drum lies across his way and turns as far as he goes.
+func _roll() -> void:
+	rig.pose_roll(_walk, walking, FuelDepot.DRUM)
+	_cargo_node.transform = Transform3D(Basis(Vector3.RIGHT, -_walk / 1.75 * ROLLING_SPEED / FuelDepot.DRUM) * Basis(Vector3.BACK, PI / 2),
+		Vector3(FuelDepot.DRUM_TALL * 0.5, FuelDepot.DRUM, -0.62))
+	if walking and _rumble == null:
+		_rumble = Sounds.at(_cargo_node, "drum_roll", Vector3.ZERO, -15.0, true)
+		_rumble.stream = _rumble.stream.duplicate()
+		(_rumble.stream as AudioStreamOggVorbis).loop = true
+		_rumble.play()
+	if _rumble:
+		_rumble.stream_paused = not walking
 
 
 ## Empties the hands; returns what was in them.
 func put_down() -> String:
 	var out := cargo
 	cargo = ""
+	_rumble = null  # it goes away with the drum
 	if _cargo_node:
 		_cargo_node.queue_free()
 		_cargo_node = null
@@ -511,8 +535,17 @@ func toil(delta: float, what: String, at: Vector3) -> bool:
 	_hammer.visible = what == "hammer"
 	var p := fmod(_toil_t, stroke) / stroke
 	match what:
-		"dig", "fill":
+		"dig":
 			rig.pose_dig(p * SoldierRig.DIG_TIME)
+		"pump":  # the lever goes down with both hands and the back
+			var press := smoothstep(0.1, lands, p) * (1.0 - smoothstep(0.6, 1.0, p))
+			var grip := lerpf(1.32, 0.92, press)
+			rig.pose_work(lerpf(0.12, 0.5, press), 0.0, Vector3(-0.07, grip, -0.47), Vector3(0.07, grip, -0.47))
+		"refuel":  # tips the drum up to the filler
+			var tip := smoothstep(0.0, 0.5, p) * (1.0 - smoothstep(0.75, 1.0, p))
+			rig.pose_work(0.2, 0.0, Vector3(-0.26, lerpf(0.95, 1.12, tip), -0.42), Vector3(0.26, lerpf(1.05, 1.22, tip), -0.40))
+			if _cargo_node:
+				_cargo_node.transform = Transform3D(Basis(Vector3.RIGHT, -0.5 - 0.7 * tip), Vector3(0, 0.75 + 0.1 * tip, -0.30))
 		"rummage":
 			# both hands in the heap, then a tug with the whole back
 			var tug := smoothstep(0.45, lands, p) * (1.0 - smoothstep(0.75, 1.0, p))
@@ -525,6 +558,14 @@ func toil(delta: float, what: String, at: Vector3) -> bool:
 			_hammer.transform = Transform3D(Basis(Vector3.RIGHT, lerpf(-0.1, 1.1, up)), hand)
 			rig.pose_work(0.62, 0.0, Vector3(-0.17, 0.70, -0.46), hand)
 	return floori((_toil_t - lands * stroke) / stroke) > floori((before - lands * stroke) / stroke)
+
+
+## How far the tool of his present work is down, 0 to 1.
+func pressed() -> float:
+	if _toil == "":
+		return 0.0
+	var p := fmod(_toil_t, float(TOIL[_toil][0])) / float(TOIL[_toil][0])
+	return smoothstep(0.1, float(TOIL[_toil][1]), p) * (1.0 - smoothstep(0.6, 1.0, p))
 
 
 func _stop_toil() -> void:
