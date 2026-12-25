@@ -13,7 +13,8 @@ var _overlay: Screen
 
 
 func _ready() -> void:
-	%Play.pressed.connect(_go.bind(%Play, Game.RANGE))
+	%Play.pressed.connect(_go.bind(%Play, Game.BRIDGE))
+	%Range.pressed.connect(_go.bind(%Range, Game.RANGE))
 	%BattleTest.pressed.connect(_go.bind(%BattleTest, Game.BATTLE_TEST))
 	%Options.pressed.connect(_open_options)
 	%Changelog.pressed.connect(_open_info.bind(false))

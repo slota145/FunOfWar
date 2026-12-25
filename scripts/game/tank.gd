@@ -9,6 +9,9 @@ const KINDS := {
 	"heavy_tank": {"speed": 4.6, "turn": 0.85, "turret": 0.6, "reload": 4.2, "power": VoxelBuilding.HEAVY_SHELL, "crater": 1.6,
 		"hatch": Vector3(0.475, 2.9, 0.07), "half": Vector3(1.75, 1.35, 2.9)},
 }
+## Shells took its last strength.
+signal destroyed
+
 const LOWEST := deg_to_rad(-9.0)
 const TOP := deg_to_rad(22.0)
 
@@ -19,6 +22,10 @@ var solid: Battlefield.Solid
 var speed := 0.0
 ## Someone is inside, the engine runs.
 var crew: SoldierRig
+## 1: ours, -1: theirs, 0: nobody's. [member health] in craters of the shells that hit it.
+var side := 0
+var health := 1000000.0
+var wrecked := false
 var turret_yaw := 0.0
 var barrel_pitch := 0.0
 var _data: Dictionary
@@ -36,9 +43,14 @@ var _t := 0.0
 func _init(on: Battlefield, tank_kind := "medium_tank") -> void:
 	field = on
 	kind = tank_kind
-	_data = KINDS[kind.trim_prefix("enemy_")]
+	_data = KINDS[kind.trim_prefix("enemy_")].duplicate()
 	rig = TankRig.new(kind)
 	add_child(rig)
+
+
+## Another crew loads at another pace.
+func set_reload(seconds: float) -> void:
+	_data["reload"] = seconds
 
 
 func place(at: Vector3, yaw: float) -> void:
@@ -98,9 +110,12 @@ func _drive(delta: float, turn: float) -> void:
 		var at := next + feeler.rotated(Vector3.UP, _yaw + turn)
 		for high: float in [0.75, 1.15, 1.6]:
 			var met := field.wall_at(at + Vector3.UP * high)
-			if met:
+			if met and met.has_meta("sturdy"):
+				stuck = true
+			elif met:
 				building = met
 				bumps.append(at + Vector3.UP * high)
+		stuck = stuck or field.is_deep(at.x, at.z)
 		for other in field.solids:
 			if other == solid or other.fallen or not other.holds(at + Vector3.UP * 0.5):
 				continue
@@ -194,7 +209,7 @@ func _fire() -> void:
 	var barrel := rig.barrel_transform()
 	var way := -barrel.basis.z.normalized()
 	var muzzle := rig.muzzle()
-	field.shell(muzzle, way, _data["power"], _data["crater"], self)
+	field.shell(muzzle, way, _data["power"], _data["crater"], self, side)
 	field.effects.flash(muzzle)
 	field.effects.burst("smoke", muzzle, way)
 	field.shaken.emit(position, 0.8)
@@ -202,6 +217,34 @@ func _fire() -> void:
 	# the empty case leaves through the hatch
 	get_tree().create_timer(0.55, false).timeout.connect(func() -> void:
 		field.effects.throw_case("heavy_shell_case", hatch() + Vector3.UP * 0.1, _yaw, basis * Vector3(1.6, 2.6, 1.0), 0.8))
+
+
+func hurt(amount: float) -> void:
+	if wrecked:
+		return
+	health -= amount
+	if health > 0.0:
+		return
+	wrecked = true
+	speed = 0.0
+	var top := hatch()
+	field.effects.burst("blast", top, Vector3.UP, Color("4a4238"))
+	field.effects.burst("smoke", top, Vector3.UP, Color(0.2, 0.19, 0.18, 0.85))
+	var out := leave()
+	if out:
+		out.queue_free()
+	rig.aim(turret_yaw + 0.25, LOWEST, 0.3)
+	var burnt: StandardMaterial3D = LowPoly.material().duplicate()
+	burnt.albedo_color = Color(0.36, 0.34, 0.32)
+	for mesh: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_override = burnt
+	var smoke := Effects.particles(self, 14, 3.2, 0.42, Color(0.2, 0.19, 0.18, 0.6), false, to_local(top))
+	smoke.direction = Vector3.UP
+	smoke.spread = 10.0
+	smoke.initial_velocity_min = 0.8
+	smoke.initial_velocity_max = 1.6
+	smoke.gravity = Vector3(0.3, 0.3, 0)
+	destroyed.emit()
 
 
 # --- the crew ---

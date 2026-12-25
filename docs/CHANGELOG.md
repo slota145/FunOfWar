@@ -2,6 +2,15 @@
 
 ## Poprawki do 0.1.0
 
+- **Obrona mostu! „Graj” otwiera prawdziwą bitwę.** Wróg idzie przez most w trzech coraz większych falach, a w ostatniej
+  ma czołg. Jeśli zniszczy sztab, przegrywasz. Poligon ma teraz własny przycisk w menu.
+- **Czas nie goni:** zwiad mówi, kto idzie, a fala rusza dopiero po przycisku „Jesteśmy gotowi!” (klawisz G).
+  Między falami naprawiasz i budujesz, ile chcesz.
+- **Masz drużynę:** sześciu strzelców samo zajmuje Twoje okopy i miejsca za workami, a za workami kuca między strzałami.
+  Zenek i Mietek w czasie szturmu też chwytają za broń.
+- **Działo z obsługą:** ładowniczy donosi pocisk, celowniczy strzela, wylatuje łuska. Gdy ktoś z obsługi oberwie,
+  zastępuje go najbliższy strzelec.
+- **Lazaret zamiast śmierci:** „puf”, zostaje hełm, a Ty budzisz się z plastrem na nosie.
 - **Celowanie i strzał to teraz dwie różne rzeczy.** W widoku z góry palec na ziemi tylko celuje, a strzelasz przyciskiem
   „Ognia!”. Są dwa: po prawej i po lewej stronie. Z łopatą w ręku zmieniają się w „Kop!”.
 - **Linia strzału** pokazuje, gdzie poleci kula, i kończy się na pierwszej przeszkodzie. Czołg też ją ma.

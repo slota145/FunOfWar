@@ -6,6 +6,7 @@ signal quality_changed
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 const OPTIONS := "res://scenes/options.tscn"
 const RANGE := "res://scenes/training_range.tscn"
+const BRIDGE := "res://scenes/bridge.tscn"
 const BATTLE_TEST := "res://scenes/battle_test.tscn"
 const INFO := "res://scenes/info_screen.tscn"
 

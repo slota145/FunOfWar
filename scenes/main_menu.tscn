@@ -68,6 +68,13 @@ size_flags_horizontal = 0
 theme_override_font_sizes/font_size = 34
 text = "MENU_PLAY"
 
+[node name="Range" type="Button" parent="SafeArea/Left"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 64)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "MENU_RANGE"
+
 [node name="BattleTest" type="Button" parent="SafeArea/Left"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(340, 64)

@@ -31,9 +31,12 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 
 ## M3 – Obrona mostu
 
-- [ ] Działo z obsługą: ładowanie, strzał, łuska
-- [ ] Wróg, szturm po przycisku „Jesteśmy gotowi”, wygrana i przegrana
-- [ ] Lazaret zamiast śmierci
+- [x] Nowa mapa: rzeka, kamienny most, sztab i lazaret (poligon ma własny przycisk w menu)
+- [x] Drużyna: sześciu strzelców samo zajmuje okopy i miejsca za workami, Zenek i Mietek chwytają za broń
+- [x] Działo z obsługą: ładowanie, strzał, łuska
+- [x] Wróg, trzy rosnące fale po przycisku „Jesteśmy gotowi”, wygrana i przegrana
+- [x] Lazaret zamiast śmierci
+- [ ] Fale bez końca jako osobny tryb
 
 ## M4 – Prawdziwa armia
 

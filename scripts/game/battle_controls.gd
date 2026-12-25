@@ -186,6 +186,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("accept")
 			KEY_B:
 				pressed.emit("build" if mode == "play" else "cancel")
+			KEY_G:
+				pressed.emit("ready")
 			KEY_H:
 				pressed.emit("order_0")
 			KEY_J:

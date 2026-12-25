@@ -3,6 +3,10 @@ extends Node3D
 ## A soldier who can do everything the player needs: walks, climbs, shoots, digs, carries and works.
 ## The helpers are the same soldiers, moved by their own heads.
 
+## Somebody or something took his last strength.
+signal fell(man: PlayerSoldier, by: PlayerSoldier)
+signal was_hurt(from: Vector3)
+
 const SPEED := 3.7
 ## With something in the arms.
 const LADEN_SPEED := 2.7
@@ -12,6 +16,7 @@ const RELOAD := 1.6
 ## Digging is quicker here than in the model's own pace.
 const DIG_PACE := 1.7
 const REACH := 1.5
+const DUCK := -0.68
 
 var field: Battlefield
 var rig: SoldierRig
@@ -20,6 +25,18 @@ var tool := "rifle"
 var always_aims := false
 var pitch := 0.0
 var walking := false
+## 1: ours, -1: theirs. Only those in Battlefield.people can be hit.
+var side := 1
+var health := 100.0
+## Knocked out and gone from the field for now.
+var down := false
+## What one of his bullets takes.
+var damage := 34.0
+var speed := SPEED
+## In a trench he steps up to shoot over its bank: metres.
+var lift := 0.0
+## He keeps his head down behind bags.
+var ducks := false
 var _t := 0.0
 var _walk := 0.0
 var _fall := 0.0
@@ -69,6 +86,7 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 		move = Vector3.ZERO
 	_walk_on(delta, move)
 	var to := aim - position
+	_step_up(delta, to, trigger or always_aims or _since < 0.5)
 	var aims := always_aims or trigger or _since < 2.4 or digging
 	if cargo != "":
 		aims = always_aims
@@ -76,7 +94,7 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 	if facing.length() > 0.15:
 		rotation.y = lerp_angle(rotation.y, atan2(-facing.x, -facing.z), 1.0 - exp(-delta * (30.0 if always_aims else 14.0)))
 	var flat := Vector2(to.x, to.z).length()
-	var wanted := clampf(atan2(to.y - 1.35, maxf(flat, 0.6)), -1.0, 1.0)
+	var wanted := clampf(atan2(to.y - 1.35 - lift, maxf(flat, 0.6)), -1.0, 1.0)
 	pitch = lerpf(pitch, wanted if aims and tool == "rifle" else 0.0, 1.0 - exp(-delta * 16.0))
 	if cargo != "":
 		pass  # both hands are full
@@ -94,7 +112,7 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 
 func _walk_on(delta: float, move: Vector3) -> void:
 	walking = move.length() > 0.1
-	var way := move.limit_length() * (SPEED if cargo == "" else LADEN_SPEED) * delta
+	var way := move.limit_length() * (speed if cargo == "" else LADEN_SPEED) * delta
 	var climbing := false
 	if walking:
 		for one: Vector3 in [way, Vector3(way.x, 0, 0), Vector3(0, 0, way.z)]:
@@ -131,7 +149,82 @@ func _walk_on(delta: float, move: Vector3) -> void:
 
 
 func _no_room(at: Vector3) -> bool:
-	return field.blocked(at.x, at.z, position.y)
+	return field.blocked(at.x, at.z, position.y) or field.is_deep(at.x, at.z)
+
+
+# --- trenches ---
+
+## How far he has to step up in a trench to shoot this way over its bank.
+func needed_lift(way: Vector3) -> float:
+	var terrain := field.terrain
+	if terrain.change_at(position.x, position.z) > -0.4:
+		return 0.0
+	way.y = 0.0
+	way = way.normalized()
+	var crest := -100.0
+	for i in 9:
+		var at := position + way * (0.3 + i * 0.25)
+		crest = maxf(crest, terrain.height_at(at.x, at.z))
+	return clampf(crest + 0.14 - (position.y + 1.27), 0.0, 0.75)
+
+
+func _step_up(delta: float, to: Vector3, aims: bool) -> void:
+	var wanted := needed_lift(to) if aims and tool == "rifle" and cargo == "" else (DUCK if ducks and not walking else 0.0)
+	if lift != wanted:
+		lift = move_toward(lift, wanted, delta * 3.0)
+		rig.position.y = lift
+
+
+# --- being hit ---
+
+func hurt(amount: float, from: Vector3, by: PlayerSoldier) -> void:
+	if down:
+		return
+	health -= amount
+	was_hurt.emit(from)
+	if health > 0.0:
+		if randf() < 0.4:
+			Sounds.at(field, "voice_ouch", position, -8.0)
+		return
+	down = true
+	put_down()
+	_stop_toil()
+	_dig = -1.0
+	Sounds.at(field, "voice_ouch", position, -3.0)
+	# no blood here: a puff, and only the helmet is left
+	field.effects.burst("smoke", position + Vector3.UP * 0.8, Vector3.UP, Color(0.96, 0.95, 0.90, 0.9))
+	hide()
+	fell.emit(self, by)
+
+
+## Back on his feet at another place.
+func revive(at: Vector3) -> void:
+	down = false
+	health = 100.0
+	position = at
+	lift = 0.0
+	ducks = false
+	rig.position.y = 0.0
+	show()
+
+
+## Steps aside from others who stand too near; those who meet pass on the right.
+func keep_apart(others: Array[Vector3], room: float, delta: float) -> void:
+	for other in others:
+		var away := position - other
+		away.y = 0.0
+		if away.length() >= room or absf(position.y - other.y) > 1.5:
+			continue
+		if away.length() < 0.02:
+			away = basis.x
+		away = away.normalized() * minf(room - away.length(), delta * SPEED)
+		if walking:
+			away += basis.x * delta * 1.8
+		var next := field.push_out(position + away, RADIUS)
+		# not into a house or the river, and not into the wall of a trench
+		if not field.blocked(next.x, next.z, position.y) and not field.is_deep(next.x, next.z) \
+				and absf(field.floor_at(next.x, next.z, position.y) - position.y) < 0.4:
+			position = Vector3(next.x, position.y, next.z)
 
 
 ## Where bullets leave the rifle.
@@ -143,7 +236,7 @@ func _shoot(aim: Vector3) -> void:
 	_since = 0.0
 	_bolt_heard = false
 	var from := muzzle()
-	field.bullet(from, aim)
+	field.bullet(from, aim, self)
 	field.effects.flash(from, 2.5)
 	field.effects.burst("dust", from, (aim - from).normalized(), Color(0.85, 0.82, 0.76))
 	Sounds.at(field, ["rifle_shot_a", "rifle_shot_b"][randi() % 2], from, -3.0)

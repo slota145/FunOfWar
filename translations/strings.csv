@@ -51,7 +51,7 @@ TOUCH_MENU,Pauza,Pause
 FRAMES,%d kl./s,%d fps
 PAUSE_TITLE,"Przerwa na kawę","Coffee break"
 PAUSE_RESUME,Do roboty!,Back to work!
-PAUSE_AGAIN,Poligon od nowa,Restart the range
+PAUSE_AGAIN,Od nowa,Start again
 PAUSE_MENU,Menu główne,Main menu
 MENU_BATTLE_TEST,Test wielkich bitew,Big battle test
 BENCH_ABOUT,"Na pole wychodzą coraz większe bitwy, a gra mierzy, ile udźwignie Twój sprzęt. Trwa to około dwóch minut. Odłóż telefon i nic nie klikaj, wojsko poradzi sobie samo. Na koniec skopiujesz wyniki jednym przyciskiem.","Bigger and bigger battles take the field while the game measures what your device can carry. It takes about two minutes. Put the phone down and touch nothing, the troops will manage. At the end one button copies the results."
@@ -118,3 +118,30 @@ MOOD_DROP,Odkłada,Puts it down
 PLAN_FRONT,PRZÓD,FRONT
 PLAN_BACK,TYŁ,BACK
 MOOD_SUPERVISE,Nadzoruje kolegę,Supervises his mate
+MENU_RANGE,Poligon,Training range
+MOOD_FIGHT,Broni mostu,Holds the bridge
+READY,Jesteśmy gotowi!,We are ready!
+SIGN_HQ,Sztab,Headquarters
+SIGN_HOSPITAL,Lazaret,Field hospital
+BAR_HQ,Sztab,HQ
+BAR_YOU,Ty,You
+BRIDGE_WELCOME,Buduj! Wróg grzecznie poczeka.,Build! The enemy waits politely.
+SCOUT_1,Zwiad: idzie 8 piechurów,Scouts: 8 infantrymen coming
+SCOUT_2,Zwiad: idzie 13 piechurów,Scouts: 13 infantrymen coming
+SCOUT_3,Zwiad: 18 piechurów i czołg!,Scouts: 18 infantrymen and a tank!
+WAVE_COMES,Idą!,Here they come!
+WAVE_NOW,"Fala %d z %d, wrogów: %d","Wave %d of %d, enemies: %d"
+WAVE_BEATEN,Odparci! Czas na naprawy i herbatę.,Beaten! Time for repairs and tea.
+TANK_DOWN,Czołg z głowy!,That tank is done for!
+HOSPITAL_WAIT,Oj! Pobudka w lazarecie za %d...,Ouch! Hospital: waking up in %d...
+HOSPITAL_WAKE,"Plaster na nosie i do roboty!","A plaster on the nose and back to work!"
+END_WON,Most obroniony!,The bridge is ours!
+END_LOST,Sztab padł...,The headquarters fell...
+END_SCORE,"Unieszkodliwieni wrogowie: %d
+W tym przez Ciebie: %d
+Strzały z działa: %d
+Drzemki w lazarecie: %d","Enemies knocked out: %d
+By you alone: %d
+Shots of the gun: %d
+Naps in the hospital: %d"
+END_AGAIN,Jeszcze raz!,Once more!

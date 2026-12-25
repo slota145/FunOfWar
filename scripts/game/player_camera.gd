@@ -28,6 +28,11 @@ func _init(on: Battlefield) -> void:
 		_shake = maxf(_shake, strength * clampf(1.0 - at.distance_to(global_position) / 45.0, 0.0, 1.0)))
 
 
+## Shakes the picture whatever the distance.
+func jolt(strength: float) -> void:
+	_shake = maxf(_shake, strength)
+
+
 func look(by: Vector2) -> void:
 	yaw = wrapf(yaw - by.x, -PI, PI)
 	pitch = clampf(pitch - by.y, -1.1, 0.9)

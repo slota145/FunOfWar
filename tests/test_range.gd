@@ -301,6 +301,6 @@ func _check_views_and_pause() -> void:
 	_range.get_node("%Menu").pressed.emit()
 	await wait_frames(4)
 	check(current_scene.name == "MainMenu", "back to the menu")
-	current_scene.get_node("%Play").pressed.emit()
+	current_scene.get_node("%Range").pressed.emit()
 	await wait_frames(6)
-	check(current_scene != null and current_scene.name == "TrainingRange", "Play leads to the range")
+	check(current_scene != null and current_scene.name == "TrainingRange", "the menu leads to the range")

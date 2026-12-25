@@ -59,7 +59,7 @@ Coraz więcej ludzi do logistyki, produkcji i walki u boku gracza. Mają imiona,
 
 ## Poligon
 
-Miejsce do sprawdzania gry bez wroga i bez przegranej (przycisk „Graj”, dopóki nie ma prawdziwej bitwy).
+Miejsce do sprawdzania gry bez wroga i bez przegranej (przycisk „Poligon” w menu).
 
 **Ustalone z autorem:** gracz może **wsiąść do czołgu i sam nim jeździć**. Menu z dokładnymi modelami i sypiącym się
 domem działa na telefonie autora płynnie, więc dalsze budynki mogą mieć tę samą dokładność.
@@ -84,6 +84,25 @@ a umocnienia rosną kawałek po kawałku. Zenek ma kolegę do pomocy, żeby robo
 - kolega ma na imię Mietek, robotą dzielą się sami, a rozkazy każdy dostaje osobno (wygląd Mietka zostaje, decyzja autora);
 - pomocnicy dostają rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sami po niego idą;
 - jedna osoba niesie jedną rzecz i idzie wtedy wolniej, a strzelać nie może.
+
+## Obrona mostu
+
+Ustalone z autorem:
+
+- Przegrywamy, gdy wróg zniszczy **sztab za mostem**. Most to tylko droga, więc linii obrony może być kilka.
+- Broni **mała drużyna**: gracz, Zenek, Mietek i sześciu strzelców, którzy sami zajmują okopy i miejsca za workami,
+  oraz działo z obsługą.
+- Szturm to **trzy rosnące fale** z przerwami na naprawy, w ostatniej jest czołg. Fale bez końca będą osobnym trybem.
+- Osobna mapa pod „Graj”; poligon zostaje i ma własny przycisk.
+
+Na próbę (do oceny w grze):
+
+- Fale: 8, 13 i 18 piechurów, z ostatnią czołg. Kolejna fala też czeka na „Jesteśmy gotowi”.
+- Gracz trafia mocniej i leczy się sam po 5 sekundach spokoju. Po trafieniu budzi się w lazarecie po 6 sekundach.
+- Strzelcy wracają do zdrowia między falami, Zenek i Mietek po kilkunastu sekundach.
+- Mostu nie da się zburzyć, a drut i worki wróg rozbiera, gdy nie ma innej drogi.
+- Trudność: gdy gracz stoi bezczynnie, rozsądne umocnienia powinny zwykle wystarczyć, a bez nich bywa różnie.
+  Sprawdza to `tools/bridge_sim.gd`, które rozgrywa całe bitwy bez obrazu.
 
 ## Test wielkich bitew
 

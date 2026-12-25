@@ -8,6 +8,8 @@ extends Node3D
 signal shaken(at: Vector3, strength: float)
 ## A tree lies on the ground.
 signal felled(tree: Solid)
+## A bullet or a blast of [param side] hit something that can take only so much ("hq").
+signal struck(solid: Solid, damage: float, side: int)
 
 const STEP := 0.45
 const BODY := 1.6
@@ -23,6 +25,8 @@ class Solid:
 	var half := Vector3.ONE
 	var yaw := 0.0
 	var fallen := false
+	## Blasts that it can take before it is gone; -1: any number.
+	var strength := -1.0
 
 	func to_own(point: Vector3) -> Vector3:
 		return (point - at).rotated(Vector3.UP, -yaw)
@@ -36,6 +40,10 @@ var terrain := Terrain.new()
 var effects: Effects
 var buildings: Array[VoxelBuilding] = []
 var solids: Array[Solid] = []
+## Everybody who can be hit.
+var people: Array[PlayerSoldier] = []
+## (x, z) -> whether the water is too deep to walk there. Unset: no water.
+var deep: Callable
 ## Flying shells: {"node", "way", "left", "power", "crater", "from"}.
 var _shells: Array[Dictionary] = []
 
@@ -109,6 +117,10 @@ func add_solid(kind: String, node: Node3D, at: Vector3, yaw: float, half: Vector
 func remove_solid(solid: Solid) -> void:
 	solids.erase(solid)
 	solid.node.queue_free()
+
+
+func is_deep(x: float, z: float) -> bool:
+	return deep.is_valid() and deep.call(x, z)
 
 
 # --- where one can stand ---
@@ -213,7 +225,7 @@ func cast(from: Vector3, to: Vector3, ignore: Node3D = null, skip_roofs := false
 			best = {"position": hit["position"], "kind": "wall", "node": building, "material": hit["material"]}
 			end = hit["position"]
 	for solid in solids:
-		if solid.fallen or solid.node == ignore:
+		if solid.fallen or solid.node == ignore or solid.kind == "wire":  # one can see and shoot through wire
 			continue
 		var box := AABB(Vector3(-solid.half.x, 0, -solid.half.z), solid.half * 2.0)
 		var met: Variant = box.intersects_segment(solid.to_own(from), solid.to_own(end))
@@ -223,10 +235,38 @@ func cast(from: Vector3, to: Vector3, ignore: Node3D = null, skip_roofs := false
 	return best
 
 
-## One rifle bullet towards a point; returns what it hit.
-func bullet(from: Vector3, towards: Vector3) -> Dictionary:
+## The first one of the other side on the way, or null.
+func person_on(from: Vector3, to: Vector3, side: int) -> PlayerSoldier:
+	var way := Vector2(to.x - from.x, to.z - from.z)
+	var long := way.length_squared()
+	var best: PlayerSoldier = null
+	var nearest := 1.0
+	for one in people:
+		if one.down or one.side == side:
+			continue
+		var own := Vector2(one.position.x - from.x, one.position.z - from.z)
+		var t := own.dot(way) / maxf(long, 0.001)
+		if t <= 0.0 or t > nearest or (way * t).distance_squared_to(own) > 0.075:
+			continue
+		var y := lerpf(from.y, to.y, t) - one.position.y - one.lift
+		if y > 0.0 and y < 1.72:
+			nearest = t
+			best = one
+	return best
+
+
+## One rifle bullet towards a point; returns what it hit ("person" for somebody of the other side).
+func bullet(from: Vector3, towards: Vector3, shooter: PlayerSoldier = null) -> Dictionary:
 	var end := from + (towards - from).normalized() * 120.0
 	var hit := cast(from, end)
+	var man := person_on(from, hit.get("position", end), shooter.side) if shooter and not people.is_empty() else null
+	if man:
+		var far := Vector2(man.position.x - from.x, man.position.z - from.z).length()
+		var spot := from + (end - from).normalized() * far
+		effects.tracer(from, spot)
+		effects.burst("dust", spot, (from - spot).normalized(), Color("d8cfae"))
+		man.hurt(shooter.damage, from, shooter)
+		return {"position": spot, "kind": "person", "node": man}
 	effects.tracer(from, hit.get("position", end))
 	if hit.is_empty():
 		return hit
@@ -234,9 +274,10 @@ func bullet(from: Vector3, towards: Vector3) -> Dictionary:
 	var back := (from - at).normalized()
 	match hit["kind"]:
 		"ground":
-			effects.burst("dust", at, Vector3.UP)
+			effects.burst("dust", at, Vector3.UP, Color("dfeef2") if is_deep(at.x, at.z) else Effects.EARTH)
 		"wall":
-			(hit["node"] as VoxelBuilding).explode(at, VoxelBuilding.BULLET)
+			if not (hit["node"] as VoxelBuilding).has_meta("sturdy"):
+				(hit["node"] as VoxelBuilding).explode(at, VoxelBuilding.BULLET)
 			effects.burst("dust", at, back, Color("c9b89a"))
 			Sounds.at(self, "hit_wall", at, -4.0)
 		"vehicle":
@@ -247,15 +288,17 @@ func bullet(from: Vector3, towards: Vector3) -> Dictionary:
 		_:
 			effects.burst("dust", at, back, Color("9a7a50"))
 			Sounds.at(self, "wood_break", at, -14.0)
+			if hit["kind"] == "hq" and from.distance_to(at) < 18.0:  # not by chance from far away
+				struck.emit(hit["solid"], 1.0, shooter.side if shooter else 0)
 	return hit
 
 
 ## A tank shell. [param power] is one of VoxelBuilding's hits, [param crater] the radius of its hole in the ground.
-func shell(from: Vector3, way: Vector3, power: Vector2, crater: float, from_node: Node3D) -> void:
+func shell(from: Vector3, way: Vector3, power: Vector2, crater: float, from_node: Node3D, side := 0) -> void:
 	var node := SoldierRig.load_model("heavy_shell", self)
 	node.scale = Vector3.ONE * 0.8
 	node.transform = Transform3D(Basis.looking_at(way), from)
-	_shells.append({"node": node, "way": way.normalized(), "left": 160.0, "power": power, "crater": crater, "from": from_node})
+	_shells.append({"node": node, "way": way.normalized(), "left": 160.0, "power": power, "crater": crater, "from": from_node, "side": side})
 
 
 func _process(delta: float) -> void:
@@ -263,9 +306,13 @@ func _process(delta: float) -> void:
 		var node: Node3D = flying["node"]
 		var step: Vector3 = flying["way"] * SHELL_SPEED * delta
 		var hit := cast(node.position, node.position + step, flying["from"])
+		if int(flying["side"]) != 0:
+			var man := person_on(node.position, hit.get("position", node.position + step), flying["side"])
+			if man:
+				hit = {"position": man.position + Vector3.UP * 0.3, "kind": "person", "node": man}
 		flying["left"] = float(flying["left"]) - step.length()
 		if not hit.is_empty():
-			explode(hit["position"], flying["power"], flying["crater"], hit)
+			explode(hit["position"], flying["power"], flying["crater"], hit, flying["side"])
 		if not hit.is_empty() or float(flying["left"]) <= 0.0:
 			node.queue_free()
 			_shells.erase(flying)
@@ -274,20 +321,48 @@ func _process(delta: float) -> void:
 
 
 ## A blast: a hole in the ground or in a wall, and everything light around it falls over.
-func explode(at: Vector3, power: Vector2, crater: float, hit := {}) -> void:
+## [param side]: whose it is; it does not hurt its own people.
+func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0) -> void:
 	effects.flash(at + Vector3.UP * 0.5, 6.0)
 	effects.burst("blast", at)
 	effects.burst("smoke", at, Vector3.UP, Color(0.35, 0.32, 0.29, 0.8))
 	Sounds.at(self, "explosion_big", at, -2.0)
 	shaken.emit(at, crater)
 	for building in buildings:
-		if hit.get("node") == building or _cell(building, at).x >= 0:
+		if not building.has_meta("sturdy") and (hit.get("node") == building or _cell(building, at).x >= 0):
 			building.explode(at, power)
 	if at.y - terrain.height_at(at.x, at.z) < 0.6 and hit.get("kind", "ground") != "wall":
 		terrain.crater(at, crater)
 	for solid in solids:
 		if solid.kind in ["target", "tree", "wire"] and not solid.fallen and solid.at.distance_to(at) < crater * 2.4:
 			knock_down(solid, at)
+	for solid: Solid in solids.duplicate():
+		if solid.strength > 0.0 and solid.holds(Vector3(at.x, solid.at.y + 0.1, at.z), crater * 0.6):
+			solid.strength -= crater
+			if solid.strength <= 0.0:
+				break_up(solid)
+		elif solid.kind == "hq" and solid.holds(Vector3(at.x, solid.at.y + 0.1, at.z), crater * 1.5):
+			struck.emit(solid, crater * 9.0, side)
+	var struck_node: Variant = hit.get("node")
+	if struck_node is Tank and (struck_node as Tank).side != side:
+		(struck_node as Tank).hurt(crater)
+	var reach := crater * 2.3
+	for man: PlayerSoldier in people.duplicate():
+		if man.down or man.side == side or side == 0:
+			continue
+		var far := man.position.distance_to(at)
+		if far < reach:
+			# whoever stands in a trench is safe from what bursts above
+			var shelter := 0.35 if terrain.change_at(man.position.x, man.position.z) < -0.6 and at.y > man.position.y + 0.5 else 1.0
+			man.hurt(130.0 * (1.0 - far / reach * 0.75) * shelter, at, null)
+
+
+## A fortification falls apart.
+func break_up(solid: Solid) -> void:
+	effects.burst("smoke", solid.at + Vector3.UP * 0.4, Vector3.UP, Color(0.75, 0.68, 0.52, 0.8))
+	effects.burst("dirt", solid.at + Vector3.UP * 0.4, Vector3.UP, Color("b9a272"))
+	Sounds.at(self, "sandbag", solid.at, -2.0)
+	remove_solid(solid)
 
 
 ## A target tips over and gets up again after a while; a tree stays down and wire is pressed flat.

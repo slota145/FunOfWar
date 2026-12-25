@@ -166,21 +166,7 @@ func _keep_apart(delta: float) -> void:
 	for mate in mates:
 		if mate != self:
 			others.append(mate.body.position)
-	for other in others:
-		var away := body.position - other
-		away.y = 0.0
-		if away.length() >= APART or absf(body.position.y - other.y) > 1.5:
-			continue
-		if away.length() < 0.02:
-			away = body.basis.x
-		away = away.normalized() * minf(APART - away.length(), delta * PlayerSoldier.SPEED)
-		if body.walking:
-			away += body.basis.x * delta * 1.8
-		var next := yard.field.push_out(body.position + away, PlayerSoldier.RADIUS)
-		# not into a house, and not into the wall of a trench
-		if not yard.field.blocked(next.x, next.z, body.position.y) \
-				and absf(yard.field.terrain.height_at(next.x, next.z) - body.position.y) < 0.4:
-			body.position = Vector3(next.x, body.position.y, next.z)
+	body.keep_apart(others, APART, delta)
 
 
 ## Where to get more of something that is not in the pile.

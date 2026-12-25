@@ -55,7 +55,9 @@ Budynki z voxeli: `tools/buildings/*.py` -> `assets/buildings/` (niszczenie: `sc
 Referencje od autora: `docs/references/`. Ruchy żołnierza liczy `scripts/art/soldier_rig.gd`.
 Poligon (`scenes/training_range.tscn`, kod w `scripts/game/`) nie używa silnika fizyki: chodzenie i strzały pytają wprost voxele.
 Zaplecze: `yard.gd` (surowce, plany, wszystkie prace), `planner.gd` (rysowanie umocnień palcem), `helper.gd` (głowa pomocnika), `path_map.gd` (szukanie drogi).
-Zdjęcia: `tools/range_shot.gd`, `tools/yard_shot.gd`. Test wielkich bitew: `scripts/game/battle_test.gd`
+Wspólne dla poligonu i bitwy (gracz, kamera, zaplecze, pauza): `play_screen.gd`. Obrona mostu: `bridge_battle.gd` (mapa, fale, sztab, lazaret),
+`trooper.gd` (głowa żołnierza obu stron), `field_gun.gd` (działo z obsługą). Po zmianie siły broni lub fal rozegraj bitwy: `tools/bridge_sim.gd`.
+Zdjęcia: `tools/range_shot.gd`, `tools/yard_shot.gd`, `tools/bridge_shot.gd`. Test wielkich bitew: `scripts/game/battle_test.gd`
 (raport od autora czytaj według wiersza `columns`), zdjęcia: `tools/battle_shot.gd`. Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
 
 ## Aktualizacje gry

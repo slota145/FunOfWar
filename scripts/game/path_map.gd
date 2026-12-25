@@ -14,6 +14,8 @@ var _until := -1.0
 ## Building -> its blocked cells; forgotten when the building changes.
 var _walls := {}
 var _marked: Array[Vector2i] = []
+## Water, which nobody crosses.
+var _closed := {}
 
 
 func _init(on: Battlefield) -> void:
@@ -22,6 +24,13 @@ func _init(on: Battlefield) -> void:
 	_grid.region = Rect2i(0, 0, side, side)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	_grid.update()
+	if field.deep.is_valid():
+		for x in side:
+			for y in side:
+				var at := _point(Vector2i(x, y))
+				if field.is_deep(at.x, at.z):
+					_closed[Vector2i(x, y)] = true
+					_grid.set_point_solid(Vector2i(x, y))
 
 
 ## Points to walk through, the last one as near to [param to] as one can get. Empty if already there.
@@ -70,9 +79,12 @@ func _refresh() -> void:
 		return
 	_until = now + FRESH
 	for cell in _marked:
-		_grid.set_point_solid(cell, false)
+		if not _closed.has(cell):
+			_grid.set_point_solid(cell, false)
 	_marked.clear()
 	for building in field.buildings:
+		if building.has_meta("sturdy"):
+			continue  # a bridge: Battlefield.deep knows where its deck is
 		if not _walls.has(building):
 			_walls[building] = _look_at(building)
 			if not building.changed.is_connected(_on_changed):

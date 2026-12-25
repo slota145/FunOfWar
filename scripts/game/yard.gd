@@ -21,6 +21,8 @@ const PLANS := {
 	"trench": {"name": "PLAN_TRENCH", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "",
 		"solid": "", "half": Vector3(1.3, 0.5, 0.6)},
 }
+## Blasts, measured by their craters, that a piece of a wall of bags can take.
+const BAGS_STRENGTH := 2.2
 const TRENCH_DEPTH := 4  # voxels
 
 
@@ -164,7 +166,7 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 		for z: float in [-1.0, 0.0, 1.0]:
 			var p := at + Vector3(x * reach, 0, z * half.z).rotated(Vector3.UP, yaw)
 			var ground := field.terrain.height_at(p.x, p.z)
-			if field.blocked(p.x, p.z, ground):
+			if field.blocked(p.x, p.z, ground) or field.is_deep(p.x, p.z):
 				return false
 			for solid in field.solids:
 				if not solid.fallen and solid.holds(Vector3(p.x, solid.at.y + 0.1, p.z), 0.05):
@@ -363,7 +365,9 @@ func _finish(plan: Plan) -> void:
 	if plan.model:
 		var node := plan.model
 		plan.node.remove_child(node)
-		field.add_solid(plan.data()["solid"], node, plan.at, plan.yaw, plan.half)
+		var solid := field.add_solid(plan.data()["solid"], node, plan.at, plan.yaw, plan.half)
+		if plan.kind == "sandbags":
+			solid.strength = BAGS_STRENGTH
 	plan.node.queue_free()
 	Sounds.at(field, "crate_drop", plan.at, -4.0)
 
