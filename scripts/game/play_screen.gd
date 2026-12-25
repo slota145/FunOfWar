@@ -9,7 +9,7 @@ const BOARD_FROM := 3.9
 ## People that come with every barracks, and how they look.
 const NEWCOMERS := 4
 const NEWCOMER_LOOKS: Array[String] = ["mechanic", "soldier", "carrier", "engineer"]
-const NEWCOMER_NAMES := 12
+const NEWCOMER_NAMES := 24
 ## Foremen that come with the huts, one with each: name and looks.
 const NEW_FOREMEN: Array[Array] = [["HELPER_WIESIEK", "machine_gunner"], ["HELPER_TADEK", "medic"], ["HELPER_ZDZICHU", "officer"],
 	["HELPER_MANIEK", "cook"]]

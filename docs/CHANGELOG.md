@@ -2,6 +2,9 @@
 
 ## Poprawki do 0.1.0
 
+- **Sześć baraków zamiast trzech:** do bazy przyjedzie nawet 24 pomocników.
+- **Mniej zasłania:** pasek bitwy, złom i worki są wyraźnie mniejsze.
+- **Gwizdek „Gotowi!”** przeniósł się ze środka ekranu do prawego górnego rogu, pod kamerę. Koniec z falą zaczętą łokciem.
 - **Do sześciu oddziałów!** Każda kanciapa (teraz możesz postawić cztery) przywozi nowego brygadzistę. Dostanie ludzi
   z następnego baraku albo tych, których mu przeniesiesz.
 - **Nowy wygląd wszystkiego, co klikasz!** Malowane blaszki z nitami, ikony zamiast napisów i wyraźne kolory
@@ -22,7 +25,7 @@
 - **Rekord fal:** najlepszy wynik widać w menu głównym, a pobity świętujemy.
 - **Nieskończona obrona!** „Graj” to teraz fale bez końca, każda większa od poprzedniej. Ile wytrzymasz?
 - **Cztery budynki ze złomu**, w „Buduj”:
-  - **barak** (12 złomu): czterech nowych pomocników przyjeżdża ciężarówką, najwyżej trzy baraki,
+  - **barak** (12 złomu): czterech nowych pomocników przyjeżdża ciężarówką, najwyżej sześć baraków,
   - **magazyn** (8): więcej miejsca na złom i worki, bo stosy mają teraz limit 20 sztuk,
   - **warsztat** (14): wszyscy pracują o jedną trzecią szybciej,
   - **kanciapa brygadzisty** (10): po każdej fali brygadziści sami planują naprawę worków i zasieków.
@@ -43,7 +46,7 @@
 - To wydanie trzeba raz **pobrać w całości** (menu samo o tym powie), bo telefon musi dostać zgodę na żyroskop.
 - **Obrona mostu! „Graj” otwiera prawdziwą bitwę.** Wróg idzie przez most w trzech coraz większych falach, a w ostatniej
   ma czołg. Jeśli zniszczy sztab, przegrywasz. Poligon ma teraz własny przycisk w menu.
-- **Czas nie goni:** zwiad mówi, kto idzie, a fala rusza dopiero po przycisku „Jesteśmy gotowi!” (klawisz G).
+- **Czas nie goni:** zwiad mówi, kto idzie, a fala rusza dopiero po gwizdku „Gotowi!” (klawisz G).
   Między falami naprawiasz i budujesz, ile chcesz.
 - **Masz drużynę:** sześciu strzelców samo zajmuje Twoje okopy i miejsca za workami, a za workami kuca między strzałami.
   Zenek i Mietek w czasie szturmu też chwytają za broń.

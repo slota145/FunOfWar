@@ -110,7 +110,6 @@ PLAN_BACK,TYŁ,BACK
 MOOD_SUPERVISE,Nadzoruje kolegę,Supervises his mate
 MENU_RANGE,Poligon,Training range
 MOOD_FIGHT,Broni mostu,Holds the bridge
-READY,Jesteśmy gotowi!,We are ready!
 SIGN_HQ,Sztab,Headquarters
 SIGN_HOSPITAL,Lazaret,Field hospital
 BRIDGE_WELCOME,Buduj! Wróg grzecznie poczeka.,Build! The enemy waits politely.
@@ -217,3 +216,16 @@ HELPER_WIESIEK,Wiesiek,Wiesiek
 HELPER_TADEK,Tadek,Tadek
 HELPER_ZDZICHU,Zdzichu,Zdzichu
 HELPER_MANIEK,Maniek,Maniek
+HELPER_NEW_13,Bolek,Bolek
+HELPER_NEW_14,Jasiek,Jasiek
+HELPER_NEW_15,Stefek,Stefek
+HELPER_NEW_16,Witek,Witek
+HELPER_NEW_17,Felek,Felek
+HELPER_NEW_18,Lutek,Lutek
+HELPER_NEW_19,Romek,Romek
+HELPER_NEW_20,Zbyszek,Zbyszek
+HELPER_NEW_21,Gienek,Gienek
+HELPER_NEW_22,Olek,Olek
+HELPER_NEW_23,Julek,Julek
+HELPER_NEW_24,Bronek,Bronek
+READY_SHORT,Gotowi!,Ready!

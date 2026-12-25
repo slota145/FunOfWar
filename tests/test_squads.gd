@@ -306,3 +306,4 @@ func _check_hut() -> void:
 	var house: Node3D = _yard.houses.filter(func(h: Node3D) -> bool: return h.kind == "barracks")[0]
 	_battle._welcome(Vector3(0, 0, 30), house)
 	check(_battle.helpers[-1].boss == foremen[3], "newcomers go where people are missing")
+	check(_yard.PLANS["barracks"]["most"] * _battle.NEWCOMERS == _battle.NEWCOMER_NAMES, "everybody from all the barracks has a name of his own")

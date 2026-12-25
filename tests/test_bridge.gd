@@ -65,6 +65,9 @@ func _check_quiet() -> void:
 	_play(20.0)
 	check(_battle.phase == "quiet" and _battle.enemies.is_empty(), "the enemy waits until the player is ready")
 	check(_battle.hud.shows("ready") and _battle.squad.size() == 8, "the squad and the button are there")
+	var whistle: Vector2 = _battle.hud.place_of("ready")
+	var screen: Vector2 = _battle.hud.size
+	check(whistle.x > screen.x * 0.85 and whistle.y < screen.y * 0.45, "the whistle is in the corner, away from the view and the thumbs %s" % whistle)
 
 
 func _check_cover() -> void:

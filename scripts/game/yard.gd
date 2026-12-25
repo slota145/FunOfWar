@@ -27,7 +27,7 @@ const PLANS := {
 	"gun": {"name": "PLAN_GUN", "item": "", "need": 0, "strokes": 0, "toil": "", "model": "gun_carriage", "solid": "", "half": Vector3(1.0, 0.6, 1.5)},
 	# "most": how many of them there may be
 	"barracks": {"name": "PLAN_BARRACKS", "item": "scrap", "need": 12, "strokes": 3, "toil": "hammer", "model": "", "solid": "",
-		"half": Vector3(2.0, 1.9, 3.1), "most": 3},
+		"half": Vector3(2.0, 1.9, 3.1), "most": 6},
 	"storehouse": {"name": "PLAN_STOREHOUSE", "item": "scrap", "need": 8, "strokes": 3, "toil": "hammer", "model": "", "solid": "",
 		"half": Vector3(2.2, 1.9, 2.7), "most": 3},
 	"workshop": {"name": "PLAN_WORKSHOP", "item": "scrap", "need": 14, "strokes": 3, "toil": "hammer", "model": "", "solid": "",

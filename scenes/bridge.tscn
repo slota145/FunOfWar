@@ -53,7 +53,7 @@ layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 0
 mouse_filter = 2
-theme_override_constants/margin_top = 168
+theme_override_constants/margin_top = 272
 
 [node name="Frames" type="Label" parent="SafeArea/Corner"]
 unique_name_in_owner = true

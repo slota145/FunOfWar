@@ -52,7 +52,8 @@ przycisków ma swój kolor. Środek ekranu zostaje pusty.
 - **Po lewej oddziały** (życzenie autora: miejsce na więcej niż dwa): portret brygadzisty, kolor, liczba ludzi, rozkaz.
   Mieści się sześć, przy większej liczbie pasek ma strony. Dotknięcie otwiera kartę: rozkazy, ludzie i to, co robią,
   przenoszenie wybranego do innego oddziału. „Wszyscy” to jeden rozkaz dla całej ekipy.
-- **U góry stan bitwy:** numer fali, sztab, zdrowie, liczba wrogów, przycisk „Jesteśmy gotowi!” i komunikaty.
+- **U góry stan bitwy:** numer fali, sztab, zdrowie, liczba wrogów i komunikaty. Ma być mały, żeby nie zasłaniał pola (uwaga autora).
+- **Gwizdek „Gotowi!”** (start fali): w prawym górnym rogu pod kamerą, z dala od środka i kciuków, żeby nie kliknąć go przypadkiem (uwaga autora).
 - **Po prawej stosy:** złom i worki. Pełny stos świeci na złoto.
 - **„Buduj”:** panel z zakładkami (umocnienia, budynki, pojazdy) i kartami z obrazkiem oraz kosztem. Czerwony koszt nie
   blokuje planowania, bo materiał można donieść. Szara karta mówi, czego brakuje.
@@ -146,7 +147,7 @@ Pomysły autora, ustalona kolejność:
 
 **Na próbę (do oceny w grze):**
 
-- Koszt w złomie: barak 12, magazyn 8, warsztat 14, kanciapa 10. Najwyżej 3 baraki, 3 magazyny, 4 kanciapy i 1 warsztat.
+- Koszt w złomie: barak 12, magazyn 8, warsztat 14, kanciapa 10. Najwyżej 6 baraków (24 pomocników, życzenie autora), 3 magazyny, 4 kanciapy i 1 warsztat.
 - Stos mieści 20 sztuk, każdy magazyn dodaje 20. Warsztat przyspiesza pracę o 35%.
 - Kanciapa: przyjeżdża nowy brygadzista z własnym oddziałem (na początku pustym), a po odpartej fali brygadziści sami planują odbudowę zniszczonych worków i zasieków.
 - Budynku nie wolno postawić na drodze, tuż przed sztabem ani przy lazarecie. Ziemia pod nim się wyrównuje.

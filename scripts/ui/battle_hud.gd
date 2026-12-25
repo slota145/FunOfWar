@@ -313,28 +313,31 @@ static func mood_icon(mood: String) -> String:
 
 
 func _add_piles() -> void:
-	var y := insets.y + 32.0
+	var y := insets.y + 24.0
 	for kind: String in ["scrap", "bags"]:
-		_add("", Rect2(size.x - insets.z - 290, y, 172, 58), func(r: Rect2, _down: bool) -> void:
+		_add("", Rect2(size.x - insets.z - 234, y, 118, 36), func(r: Rect2, _down: bool) -> void:
 			var have: int = stock[kind]
-			UiKit.plate(get_canvas_item(), r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 12, false, 3.0)
-			UiKit.put(self, kind, r.position + Vector2(20, 28), 68)
-			UiKit.write(self, "%d/%d" % [have, room], r.position + Vector2(112, 29), 28, 104, UiKit.GOLD if have >= room else UiKit.CREAM))
-		y += 74.0
+			UiKit.plate(get_canvas_item(), r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 9, false)
+			UiKit.put(self, kind, r.position + Vector2(16, 17), 42)
+			UiKit.write(self, "%d/%d" % [have, room], r.position + Vector2(75, 18), 20, 76, UiKit.GOLD if have >= room else UiKit.CREAM))
+		y += 44.0
 
 
 ## The middle of what lies at the top: a card pushes it aside on a narrow screen.
 func _middle() -> float:
-	return maxf(size.x * 0.5, insets.x + 692.0) if card >= 0 else size.x * 0.5
+	return maxf(size.x * 0.5, insets.x + 666.0) if card >= 0 else size.x * 0.5
 
 
 func _add_news(y: float) -> void:
-	var lines := _wrapped(news, 20, 420.0)
-	var high := 14.0 + lines.size() * 25.0
-	_add("", Rect2(_middle() - 226, y, 452, high), func(r: Rect2, _down: bool) -> void:
+	var lines := _wrapped(news, 18, 380.0)
+	var high := 10.0 + lines.size() * 22.0
+	var wide := 120.0
+	for line in lines:
+		wide = maxf(wide, UiKit.font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28.0)
+	_add("", Rect2(_middle() - wide * 0.5, y, wide, high), func(r: Rect2, _down: bool) -> void:
 		UiKit.plate(get_canvas_item(), r, Color("34372a"), UiKit.CREAM.darkened(0.25), 9, false)
 		for i in lines.size():
-			UiKit.write(self, lines[i], r.position + Vector2(226, 20 + i * 25), 20, 430, UiKit.CREAM, 0, 0))
+			UiKit.write(self, lines[i], r.position + Vector2(wide * 0.5, 16 + i * 22), 18, wide - 16.0, UiKit.CREAM, 0, 0))
 
 
 static func _wrapped(text: String, letters: int, wide: float) -> PackedStringArray:
@@ -354,43 +357,46 @@ static func _wrapped(text: String, letters: int, wide: float) -> PackedStringArr
 func _add_battle() -> void:
 	var item := get_canvas_item()
 	var middle := _middle()
-	var panel := Rect2(middle - 200, insets.y + 32, 400, 96)
+	var panel := Rect2(middle - 145, insets.y + 20, 290, 60)
 	_add("", panel, func(r: Rect2, _down: bool) -> void:
-		UiKit.plate(item, r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 14, false, 3.0)
-		UiKit.put(self, "tent", r.position + Vector2(30, 37), 36)
-		UiKit.bar(item, Rect2(r.position + Vector2(54, 26), Vector2(244, 24)), battle["hq"], UiKit.RED if battle["hq"] < 0.35 else Color("e8a033"))
-		UiKit.put(self, "helmet", r.position + Vector2(30, 71), 32)
-		UiKit.bar(item, Rect2(r.position + Vector2(54, 59), Vector2(244, 24)), battle["health"], UiKit.RED if battle["health"] < 0.35 else UiKit.GREEN)
+		UiKit.plate(item, r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 10, false)
+		UiKit.put(self, "tent", r.position + Vector2(20, 21), 25)
+		UiKit.bar(item, Rect2(r.position + Vector2(36, 13), Vector2(176, 16)), battle["hq"], UiKit.RED if battle["hq"] < 0.35 else Color("e8a033"))
+		UiKit.put(self, "helmet", r.position + Vector2(20, 43), 23)
+		UiKit.bar(item, Rect2(r.position + Vector2(36, 35), Vector2(176, 16)), battle["health"], UiKit.RED if battle["health"] < 0.35 else UiKit.GREEN)
 		var alone := int(battle["tanks"]) == 0
-		UiKit.hollow(item, Rect2(r.position + Vector2(308, 16), Vector2(80, 68)), Color("4c2f28"), 8)
-		UiKit.put(self, "rifle", r.position + Vector2(326, 50 if alone else 34), 26)
-		UiKit.write(self, str(battle["men"]), r.position + Vector2(362, 50 if alone else 34), 24, 46)
+		UiKit.hollow(item, Rect2(r.position + Vector2(219, 8), Vector2(63, 45)), Color("4c2f28"), 6)
+		UiKit.put(self, "rifle", r.position + Vector2(233, 30 if alone else 20), 19)
+		UiKit.write(self, str(battle["men"]), r.position + Vector2(261, 30 if alone else 20), 19, 36)
 		if not alone:
-			UiKit.put(self, "tank", r.position + Vector2(326, 66), 27)
-			UiKit.write(self, str(battle["tanks"]), r.position + Vector2(362, 67), 24, 46)
-		var top := r.position + Vector2(200, 4)
+			UiKit.put(self, "tank", r.position + Vector2(233, 41), 20)
+			UiKit.write(self, str(battle["tanks"]), r.position + Vector2(261, 41), 19, 36)
+		var top := r.position + Vector2(145, 1)
 		for side: float in [-1.0, 1.0]:
 			for k in 3:
-				var feather := PackedVector2Array([Vector2(20 * side, -14 + k * 8), Vector2((66 - k * 12) * side, -14 + k * 8),
-					Vector2((61 - k * 12) * side, -7 + k * 8), Vector2(20 * side, -7 + k * 8)])
+				var feather := PackedVector2Array([Vector2(13 * side, -9 + k * 5), Vector2((43 - k * 8) * side, -9 + k * 5),
+					Vector2((40 - k * 8) * side, -5 + k * 5), Vector2(13 * side, -5 + k * 5)])
 				var moved := PackedVector2Array()
 				for p in feather:
 					moved.append(p + top)
 				draw_colored_polygon(moved, UiKit.CREAM.darkened(0.05 + 0.1 * k))
 				moved.append(moved[0])
-				draw_polyline(moved, UiKit.DARK, 2.0, true)
-		UiKit.put(self, "shield", top + Vector2(0, 2), 56)
-		UiKit.put(self, "shield", top + Vector2(0, 2), 45, Color("5d6348"))
-		UiKit.write(self, str(battle["wave"]), top + Vector2(0, 0), 30, 38))
-	var y := panel.end.y + 6.0
+				draw_polyline(moved, UiKit.DARK, 1.5, true)
+		UiKit.put(self, "shield", top + Vector2(0, 1), 38)
+		UiKit.put(self, "shield", top + Vector2(0, 1), 31, Color("5d6348"))
+		UiKit.write(self, str(battle["wave"]), top, 21, 27))
 	if can_start and mode == "play":
-		_add("ready", Rect2(middle - 125, y, 250, 58), func(r: Rect2, down: bool) -> void:
-			UiKit.plate(item, r, Color("d8901f") if down else Color("f0ab2f"), UiKit.CREAM, 13, false, 3.5)
-			UiKit.put(self, "whistle", r.position + Vector2(36, 28), 42)
-			UiKit.write(self, tr("READY"), r.position + Vector2(146, 29), 22, 176))
-		y += 64.0
+		_add_ready()
 	if news != "":
-		_add_news(y)
+		_add_news(panel.end.y + 7.0)
+
+
+## The whistle that starts a wave: in the corner with the pause, away from the thumbs and from the view.
+func _add_ready() -> void:
+	var at := Vector2(size.x - insets.z - 62, insets.y + 230)
+	_add("ready", Rect2(at.x - 40, at.y - 40, 80, 94), func(_r: Rect2, down: bool) -> void:
+		UiKit.round_button(self, at, 38, "gold", "whistle", down)
+		UiKit.write(self, tr("READY_SHORT"), at + Vector2(0, 49), 16, 92))
 
 
 func _add_build_panel() -> void:
