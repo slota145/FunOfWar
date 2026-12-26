@@ -2,6 +2,13 @@
 
 ## Poprawki do 0.1.0
 
+- **Okopy z deskami!** Gdy rów jest dość głęboki, ludzie chwytają za młotki: ściany dostają deski i słupki, a dno kratkę
+  pod buty. Wybuch wyrywa dziurę w szalunku, a po fali brygadziści ją łatają.
+- **Ciężarówka wozi też paliwo.** Gdy w bazie robi się pusto, kierowca zatrzymuje się przy składzie, pompuje beczki,
+  ładuje je na pakę i wiezie do bazy, nawet sześć naraz. Sam też możesz podjechać i załadować beczkę.
+- **Koniec z prześwitywaniem:** sprawdziliśmy wszystkie modele i załataliśmy dziury w beczce, workach, gąsienicach czołgów
+  i maszyn oraz w kilkunastu innych.
+- **Kamera za czołgiem** nie wjeżdża już pod ziemię, gdy patrzysz w górę.
 - **Mapa cztery razy większa i dużo ładniejsza!** Za rzeką stoi wioska z kościołem, ruinami i wiatrakiem, po naszej stronie
   gospodarstwo. Do tego lasy, sady, łany zboża, strumień, kręta rzeka z pianą przy brzegach, wysoka trawa, kwiaty,
   wzgórza we mgle i malowane chmury. Wróg idzie teraz przez wioskę.

@@ -22,6 +22,8 @@ const DRY := 0.3
 const DRUM := 0.75
 const FUMES := 0.35
 const START_FUEL := 0.6
+## So many drums stand on the bed of the truck.
+const DRUMS := 6
 
 var field: Battlefield
 var kind := ""
@@ -32,8 +34,9 @@ var speed := 0.0
 ## Whoever sits in it: the helper who works with it, or null (the player, or nobody).
 var driver: Helper
 var crew: SoldierRig
-## Pieces of scrap on it.
+## Pieces of scrap on it, or drums: what it is called in freight. Never both at once.
 var cargo := 0
+var freight := "scrap"
 ## Seconds since the player left it: his seat stays free for a while.
 var left_alone := 100.0
 ## Key of what its driver is doing.
@@ -55,6 +58,8 @@ var _tilt := Vector2.ZERO
 var _engine: AudioStreamPlayer3D
 var _load: Node3D
 var _load_shown := 0.0
+var _drums: Array[Node3D] = []
+var _drums_shown := 0.0
 var _label: Label3D
 var _ruts := 0.0
 var _cough := 0.0
@@ -74,6 +79,14 @@ func _init(on: Battlefield, what: String) -> void:
 		"work_truck":
 			_load = heap(Vector3(0.98, 1.45, 1.18), 46, 3)
 			_load.position = Vector3(0, 1.12, 1.20)
+			for i in DRUMS:
+				var drum := FuelDepot.make_drum()
+				add_child(drum)
+				@warning_ignore("integer_division")
+				drum.position = Vector3(0.62 * (i % 3 - 1), 1.10, 0.75 + 0.66 * (i / 3))
+				drum.rotation.y = i * 1.1
+				drum.hide()
+				_drums.append(drum)
 		"bulldozer":
 			_load = heap(Vector3(1.25, 0.95, 0.75), 26, 5)
 			_load.position = Vector3(0, 0, -2.75)
@@ -132,7 +145,10 @@ func step(delta: float) -> void:
 		left_alone += delta
 		speed = 0.0
 	if _load:
-		_load_shown = move_toward(_load_shown, float(cargo) / room(), delta * 1.2)
+		_load_shown = move_toward(_load_shown, 0.0 if carries("fuel") else float(cargo) / room(), delta * 1.2)
+		_drums_shown = minf(_drums_shown + delta * 2.0, cargo) if carries("fuel") else 0.0
+		for i in _drums.size():
+			_drums[i].visible = i < roundi(_drums_shown)
 		_load.visible = _load_shown > 0.01
 		_load.scale = Vector3(1.0, maxf(_load_shown, 0.05), 1.0) if kind == "work_truck" else Vector3.ONE * lerpf(0.35, 1.0, _load_shown)
 	waits -= delta
@@ -188,7 +204,22 @@ func far(at: Vector3) -> float:
 
 
 func room() -> int:
-	return _data["load"]
+	return DRUMS if carries("fuel") else int(_data["load"])
+
+
+func carries(what: String) -> bool:
+	return cargo > 0 and freight == what
+
+
+## Whether one more piece of this kind fits on it.
+func takes(what: String) -> bool:
+	return cargo == 0 or freight == what and cargo < room()
+
+
+func put(what: String, count := 1) -> void:
+	if cargo == 0:
+		freight = what
+	cargo += count
 
 
 func is_on_wheels() -> bool:

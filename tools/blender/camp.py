@@ -515,7 +515,7 @@ def barrel():
         colors += [body, rim, rim, rim]
     profile += [(0.283, 0.828), (0.300, 0.840), (0.300, 0.880), (0.272, 0.880), (0.272, 0.858)]
     colors += [body, rim, rim, shade(rim, 0.12), shade(rim, -0.2)]
-    lathe(m, (0, 0, 0), "y", profile, colors, "", 12, (False, shade(GREEN, 0.10)), jitter=0.07)
+    lathe(m, (0, 0, 0), "y", profile, colors, "", 12, (shade(GREEN, -0.10), shade(GREEN, 0.10)), jitter=0.07)
     lathe(m, (0.14, 0.858, -0.10), "y", [(0.050, 0), (0.046, 0.020), (0.026, 0.020), (0.024, 0.030)], [STEEL, TIN, STEEL], "", 8, (False, STEEL))
     lathe(m, (-0.15, 0.858, 0.08), "y", [(0.028, 0), (0.025, 0.018)], STEEL, "", 6, (False, TIN))
     return m

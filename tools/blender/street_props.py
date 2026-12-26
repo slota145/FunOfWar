@@ -43,6 +43,8 @@ CERAMIC = rgb("dcdcd4")
 def drop(m, direction, limit=0.97):
     """Throws away the faces of the last part that look in this direction and nobody will see."""
     part, d = m.parts[-1], Vector(direction).normalized()
+    if d.y < -0.9:  # undersides stay: things get rolled, thrown and looked at from below
+        return
     keep = []
     for i, face in enumerate(part.faces):
         p = [part.verts[j] for j in face]
@@ -555,7 +557,7 @@ def haystack():
                 q.x, q.z = q.x * w, q.z * w
         m.loft(rings, tone, "", bottom=shade(STRAW, -0.45), jitter=0.05)
         part = m.parts[-1]
-        part.faces, part.colors = part.faces[n:-1] + part.faces[-1:], part.colors[n:-1] + part.colors[-1:]
+        part.faces, part.colors = part.faces[n:], part.colors[n:]
         drop(m, (0, -1, 0), 0.5)
         split(m)
         # the ragged hem hangs from the edge of the tier: a front row of tufts and a darker one behind

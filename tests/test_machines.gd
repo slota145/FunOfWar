@@ -21,6 +21,7 @@ func run() -> void:
 	_battle.field.terrain.threaded = false
 	_yard = _battle.yard
 	_big = _yard.big
+	_yard.stock["fuel"] = 20  # here it is all about scrap; test_fuel sends the truck for drums
 	_check_words()
 	_check_ground()
 	await _check_order()

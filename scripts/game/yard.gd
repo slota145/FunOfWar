@@ -76,6 +76,9 @@ const GUN_SLOPE := 0.55
 ## Blasts, measured by their craters, that a piece of a wall of bags can take.
 const BAGS_STRENGTH := 2.2
 const TRENCH_DEPTH := 4  # voxels
+## Blows of the hammer that board a piece of a trench once it is deep enough, and their share of the whole work.
+const BOARDS := 3
+const BOARDING := 0.2
 const RUST := Color("8a5233")
 const IRON := Color("7d858c")
 
@@ -156,12 +159,16 @@ var arms: Armoury
 var works: Array[Dictionary] = []
 ## The look of what is only planned.
 var _planned: StandardMaterial3D
+## Boards in the trenches.
+var lining: TrenchLining
 var _piles := {}
 var _signs := {}
 
 
 func _init(on: Battlefield) -> void:
 	field = on
+	lining = TrenchLining.new(on)
+	add_child(lining)
 
 
 ## Piles for scrap and for fuel, the pump of the depot and the scrapyard.
@@ -327,6 +334,7 @@ func mend() -> int:
 		if fits(work["kind"], work["at"], work["yaw"], work["long"]):
 			add_plan(work["kind"], work["at"], work["yaw"], work["long"])
 			count += 1
+	lining.mend()
 	return count
 
 
@@ -596,6 +604,11 @@ static func fit_ghost(ghost: Node3D, kind: String, long: float, look: StandardMa
 func share(plan: Plan) -> float:
 	if plan.kind != "trench":
 		return float(plan.strokes) / (int(plan.data()["need"]) * int(plan.data()["strokes"]))
+	return _dug(plan) * (1.0 - BOARDING) + BOARDING * plan.strokes / BOARDS
+
+
+## How much of a trench is dug.
+func _dug(plan: Plan) -> float:
 	var deep := 0.0
 	var points := _trench_points(plan)
 	for p in points:
@@ -691,10 +704,8 @@ func _finish(plan: Plan) -> void:
 	if not plan.line.is_empty():
 		plan.line["built"] = true
 	if plan.kind == "trench":
-		# tidy up the odd columns left between the bites
-		for p in _trench_points(plan):
-			while field.terrain.dig(p, 0.42, TRENCH_DEPTH) > 0:
-				pass
+		_tidy(plan)
+		lining.board(plan.at, plan.yaw, plan.half.x)
 	if plan.kind == "nest":
 		_place_nest(plan)
 	elif plan.model:
@@ -724,6 +735,13 @@ func _finish(plan: Plan) -> void:
 		assembled.emit(big.add(plan.kind, plan.at, plan.yaw))
 	plan.node.queue_free()
 	Sounds.at(field, "crate_drop", plan.at, -4.0)
+
+
+## The odd columns left between the bites of the shovel.
+func _tidy(plan: Plan) -> void:
+	for p in _trench_points(plan):
+		while field.terrain.dig(p, 0.42, TRENCH_DEPTH) > 0:
+			pass
 
 
 func _place_nest(plan: Plan) -> void:
@@ -772,6 +790,8 @@ func what(at: Vector3, cargo: String, man: PlayerSoldier = null) -> Dictionary:
 				return offer("refuel", dry)
 		if _pile_far(cargo, at) < 1.5 and not is_full(cargo):
 			return offer("store", cargo)
+		if cargo == "fuel" and big and big.to_stow(at):
+			return offer("stow", big.to_stow(at))
 		return offer("drop", null)
 	var best := {}
 	var nearest := 1.5
@@ -820,6 +840,8 @@ func offer(do: String, target: Variant) -> Dictionary:
 			at = target["at"]
 		"refuel":
 			at = big.meeting(target)
+		"stow":
+			at = target.position
 		"rummage":
 			at = junk_at
 	return {"do": do, "target": target, "at": at, "hold": do in ["build", "rummage", "pump", "refuel"], "text": Armoury.USES[target] if do == "arm" else "USE_TAKE_AMMO" if do == "take" and str(target) == "ammo" else "USE_" + do.to_upper()}
@@ -860,6 +882,8 @@ func valid(job: Dictionary, cargo: String) -> bool:
 			return cargo == "ammo"
 		"refuel":
 			return cargo == "fuel" and (job["target"] as Machine).wants_fuel()
+		"stow":
+			return cargo == "fuel" and (job["target"] as Machine).takes("fuel")
 	return cargo == "" if job["do"] in ["pump", "rummage"] else cargo != ""
 
 
@@ -890,6 +914,8 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 					changed.emit()
 					return true
 			return false
+		"stow":
+			big.stow(man, target)
 		"store":
 			give(man.put_down(), 1)
 			Sounds.at(field, "crate_drop", job["at"], -7.0)
@@ -953,6 +979,17 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 			Sounds.at(field, "hammer" if toil == "hammer" else "sandbag", spot, -7.0)
 			_show(plan)
 		return not valid(offer("build", plan), "")
+	if _dug(plan) >= 0.999:  # deep enough: now the boards
+		var wall := plan.at + Vector3(lerpf(-plan.half.x, plan.half.x, (plan.strokes + 0.5) / BOARDS), 0,
+				0.6 if plan.strokes % 2 else -0.6).rotated(Vector3.UP, plan.yaw)
+		if man.toil(delta, "hammer", wall):
+			if plan.strokes == 0:
+				_tidy(plan)
+			plan.strokes += 1
+			lining.board(plan.at, plan.yaw, plan.half.x, minf(0.999, float(plan.strokes) / BOARDS))
+			Sounds.at(field, "hammer", wall, -7.0)
+			_show(plan)
+		return not plan in plans
 	# the shallowest place first
 	var at := Vector3.ZERO
 	var least := 100.0

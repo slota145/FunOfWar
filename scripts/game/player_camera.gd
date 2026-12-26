@@ -5,6 +5,10 @@ extends Camera3D
 ## How many metres the view from above moves towards the aim, at the edge of the screen.
 const LEAD := Vector2(3.4, 2.4)
 
+## How far one can look up from behind a tank: farther, and the camera would dig itself in. And its room above the ground.
+const LOWEST := 0.42
+const ABOVE := 0.35
+
 enum { TOP, BEHIND, EYES }
 
 var field: Battlefield
@@ -48,6 +52,8 @@ func follow(delta: float, at: Vector3, eyes: Vector3, big: bool, higher := 1.0, 
 	if _centre == Vector3.INF or _centre.distance_to(at) > 20.0:
 		_centre = at
 	_centre = _centre.lerp(at, 1.0 - exp(-delta * 10.0))
+	if big and view == BEHIND:
+		pitch = minf(pitch, LOWEST)
 	var turned := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	match view:
 		TOP:
@@ -63,7 +69,9 @@ func follow(delta: float, at: Vector3, eyes: Vector3, big: bool, higher := 1.0, 
 			var hit := field.cast(pivot, pivot + back * 1.08)
 			if not hit.is_empty() and hit["kind"] in ["ground", "wall"]:
 				back *= clampf((pivot.distance_to(hit["position"]) - 0.2) / back.length(), 0.12, 1.0)
-			transform = Transform3D(turned, pivot + back)
+			var place := pivot + back
+			place.y = maxf(place.y, field.terrain.height_at(place.x, place.z) + ABOVE)
+			transform = Transform3D(turned, place)
 		EYES:
 			fov = 68.0
 			transform = Transform3D(turned, eyes)

@@ -266,6 +266,7 @@ func _check_helper_builds() -> void:
 	check(_lazy < 2.0, "and does not idle meanwhile (%.1f s)" % _lazy)
 	check(_field.solids.size() == solids + 2, "sandbags and wire stand on the field")
 	check(_field.terrain.change_at(trench.at.x, trench.at.z) < -0.9, "the trench is a metre deep")
+	_check_boards(trench)
 	check(_yard.stock["fuel"] == 3 and _yard.stock["scrap"] == 0, "made of what was in the piles %s" % str(_yard.stock))
 	# and with empty piles he gets the material himself
 	_yard.stock = {"scrap": 0, "fuel": 0}
@@ -273,6 +274,23 @@ func _check_helper_builds() -> void:
 	_yard.add_plan("sandbags", Vector3(-9, 0, 9.0), 0.0)
 	t = await _work(600.0, func() -> bool: return _yard.plans.is_empty())
 	check(_yard.plans.is_empty(), "with empty piles he gets the material himself (%.0f s, %s)" % [t, _helper.mood])
+
+
+## Boards appear along a trench, leave room where another one joins, break in a blast and are mended.
+func _check_boards(trench: RefCounted) -> void:
+	var lining: Node3D = _yard.lining
+	var mine: Array = lining.stretches.filter(func(s: RefCounted) -> bool: return s.at.distance_to(trench.at) < 0.5)
+	check(mine.size() == 1 and mine[0].done == 1.0 and mine[0].node != null, "and boarded")
+	if mine.is_empty():
+		return
+	var one: RefCounted = mine[0]
+	var whole: int = one.node.mesh.surface_get_array_len(0)
+	check(whole < 5000, "with few enough corners for a phone (%d)" % whole)
+	_field.explode(_range._on_ground(one.at + Vector3(0.9, 0, 0)), Vector2(1, 1), 0.8)
+	lining._blast(one.at + Vector3(0.9, 0, 0), 0.8)
+	check(one.broken.size() > 0 and one.broken.size() < one.sections() and one.node.mesh.surface_get_array_len(0) < whole, "a blast tears out some of them (%d of %d)" % [one.broken.size(), one.sections()])
+	lining.mend()
+	check(one.broken.is_empty(), "and they are mended")
 
 
 func _check_helper_gathers() -> void:

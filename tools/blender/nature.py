@@ -75,7 +75,7 @@ def crown(m, blobs, colors, rough=0.13, tufts=60, size=0.45):
         m.add(verts, faces, colors[0], "", jitter=0)
         part = m.parts[-1]
         tone = rng.uniform(-0.07, 0.07)
-        keep = [f for f in part.faces if not any(other is not blob and all(inside(part.verts[i], other, 0.94) for i in f) for other in blobs)]
+        keep = [f for f in part.faces if not any(other is not blob and all(inside(part.verts[i], other, 0.84) for i in f) for other in blobs)]
         part.faces, part.colors = keep, []
         for f in keep:
             height = (part.verts[f[0]].y - low) / (high - low)

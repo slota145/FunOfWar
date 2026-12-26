@@ -99,6 +99,8 @@ drzewa zostają jako osłona. Zenek ma kolegę do pomocy, żeby robota szła szy
 
 - dwa surowce: złom (5 szarpnięć za kawałek, złomowisko się nie kończy) i paliwo (opis niżej);
 - każde ok. 2 m muru z worków to 2 kawałki złomu, każde ok. 2 m zasieków to 2 kawałki złomu, okop to sama praca;
+- **okopy mają deski** (ustalone z autorem): na próbę bez kosztu, trzy uderzenia młotka na odcinek po wykopaniu. Deski są ozdobą
+  i niczego nie zasłaniają. Wybuch je wyrywa, a naprawia je kanciapa po fali;
 - kolega ma na imię Mietek, robotą dzielą się sami, a rozkazy każdy dostaje osobno (wygląd Mietka zostaje, decyzja autora);
 - pomocnicy dostają rozkazy „buduj”, „zbieraj” i „za mną”; gdy brakuje materiału, sami po niego idą;
 - jedna osoba niesie jedną rzecz i idzie wtedy wolniej, a strzelać nie może.
@@ -116,6 +118,9 @@ drzewa zostają jako osłona. Zenek ma kolegę do pomocy, żeby robota szła szy
 - 5 ruchów dźwigni to jedna beczka, a beczka to 75% baku. Pełny bak wystarcza na niecałe 5 minut pracy.
 - Poniżej 30% ktoś z oddziału „buduj” albo „zbieraj” sam toczy beczkę do maszyny. Gracz też może zatankować.
 - Bez paliwa maszyna jedzie i pracuje mniej więcej trzy razy wolniej. Zbieracze trzymają zapas zależny od liczby maszyn, resztę czasu zbierają złom.
+- **Ciężarówka wozi też paliwo** (ustalone z autorem). Szczegóły na próbę: gdy w stosie brakuje więcej niż trzech beczek do zapasu,
+  kierowca zawraca przy złomowisku, staje przy składzie, pompuje do sześciu beczek i zawozi je do bazy. Złom i beczki nigdy
+  nie jadą razem. Dopóki kierowca pracuje, inni toczą beczki tylko wtedy, gdy w stosie są mniej niż dwie.
 
 ## Obrona mostu
 

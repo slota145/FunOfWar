@@ -94,6 +94,17 @@ func _check_tilt() -> void:
 	camera.pitch = 0.0
 	camera.look(controls.by_tilt(Vector3(1, 0, 0), 0.5))
 	check(is_equal_approx(camera.pitch, 0.5), "its back raised, it looks up")
+	# behind a tank or a man that looks up it stays above the ground
+	camera.view = 1
+	var lowest := 100.0
+	for big: bool in [true, false]:
+		for i in 12:
+			var at: Vector3 = _range._on_ground(Vector3(-14 + i * 2.5, 0, 14))
+			camera.yaw = i * 0.7
+			camera.pitch = 0.9
+			camera.follow(1.0, at, at + Vector3.UP, big)
+			lowest = minf(lowest, camera.position.y - _range.field.terrain.height_at(camera.position.x, camera.position.z))
+	check(lowest > 0.3, "from behind it never looks out of the ground (%.2f m above it)" % lowest)
 	camera.free()
 
 

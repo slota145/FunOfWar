@@ -138,7 +138,7 @@ class Machine(Tank):
             self.drive_wheel(1 + len(roads), (middle, back[1], back[0]), back[2], wide * 0.8, shade(rim, 0.05), teeth=11, spokes=5)
             for i, (z, y, r) in enumerate(rollers):
                 self.roller(2 + len(roads) + i, (middle, y, z), r, wide * 0.7, rim)
-            self.track([front] + roads + [back] + rollers, x0, x1, links, color, "bars", 0.045, pad, horns=0, covered=False)
+            self.track([front] + roads + [back] + rollers, x0, x1, links, color, "bars", 0.045, pad, horns=0)
             for part in self.parts:
                 part.verts = [Vector(v) for v in part.verts]
 

@@ -261,6 +261,10 @@ static func scrap_places(ground: Callable) -> Dictionary:
 	out["bay_out"] = PackedVector3Array([Vector3(BAY.x, 0, HAUL_Z - BEND)]) + _backwards(_bend(BAY.x, 1.0))
 	out["base_in"] = PackedVector3Array([Vector3(-12, 0, HAUL_Z)]) + _bend(UNLOADING.x, 1.0) + PackedVector3Array([UNLOADING + axle])
 	out["base_out"] = _backwards(_bend(UNLOADING.x, -1.0))
+	# beside the pump, with the bed at its door, on the way back from the bay
+	var stop := Vector3(PUMP.x - 1.2, 0, HAUL_Z)
+	out["pump_stop"] = ground.call(stop)
+	out["pump_in"] = PackedVector3Array([Vector3(PUMP.x + 7.0, 0, HAUL_Z), stop + Vector3(1.42, 0, 0)])
 	out["push"] = [ground.call(Vector3(DUMP.x, 0, 15.0)), ground.call(DUMP - Vector3(0, 0, 2.45))]
 	out["haul"] = PackedVector3Array([Vector3(DUMP.x - 1.0, 0, 32), Vector3(22, 0, HAUL_Z), Vector3(SCRAP.x, 0, HAUL_Z), Vector3(SCRAP.x, 0, 35.3)])
 	out["home"] = PackedVector3Array([Vector3(-15, 0, HAUL_Z), Vector3(20, 0, HAUL_Z)])

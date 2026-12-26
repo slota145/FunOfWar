@@ -92,6 +92,7 @@ USE_BUILD,Buduj,Build
 USE_RUMMAGE,Grzeb w złomie,Rummage
 USE_PUMP,Napompuj beczkę,Pump a drum full
 USE_REFUEL,Zatankuj,Refuel
+USE_STOW,Załaduj beczkę,Load the drum
 USE_TAKE,Weź,Take
 HELPER_ZENEK,Zenek,Zenek
 HELPER_MIETEK,Mietek,Mietek
@@ -186,6 +187,8 @@ MOOD_DRIVE,Prowadzi i trąbi,Drives and honks
 MOOD_LOADED,Czeka na ładunek,Waits for his load
 MOOD_LOAD,Ładuje złom,Loads scrap
 MOOD_UNLOAD,Rozładowuje,Unloads
+MOOD_FOR_FUEL,Jedzie po paliwo,Drives for fuel
+MOOD_DRUMS,Ładuje beczki,Loads drums
 MOOD_PUSH,Spycha złom,Pushes scrap
 MOOD_CRANE,Macha szczypcami,Swings the grab
 MOOD_TO_MACHINE,Biegnie do maszyny,Runs to his machine

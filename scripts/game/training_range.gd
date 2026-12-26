@@ -30,6 +30,7 @@ func _fill_yard() -> void:
 		var z := _trench((run[0] + run[1]) * 0.5)
 		yard.lines.append({"kind": "trench", "a": Vector3(run[0], 0, z), "b": Vector3(run[1], 0, z), "front": Vector3.FORWARD,
 			"built": true})
+		yard.lining.board(_on_ground(Vector3((run[0] + run[1]) * 0.5, 0, z)), 0.0, (run[1] - run[0]) * 0.5)
 	yard.give("scrap", 4)
 	yard.give("fuel", 3)
 

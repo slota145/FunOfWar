@@ -56,7 +56,9 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Ostateczny wygląd zbrojowni według referencji autora
 - [x] Paliwo zamiast worków: skład paliw, toczenie beczek i tankowanie maszyn
 - [x] Mapa 4 razy większa: wioska, gospodarstwo, lasy, pola, nowa woda, trawa i niebo
-- [ ] Ciężarówka wozi także paliwo
+- [x] Ciężarówka wozi także paliwo
+- [x] Okopy z deskami
+- [x] Dziury w modelach załatane, kamera nie wjeżdża pod ziemię
 - [ ] Produkcja dział i pojazdów bojowych
 - [ ] Meldunki zwiadu, złom z wraków
 - [ ] Pomocnicy z imionami i charakterem, kuchnia polowa i morale

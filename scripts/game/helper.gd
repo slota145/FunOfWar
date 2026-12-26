@@ -270,7 +270,8 @@ func _choose() -> Dictionary:
 		var tank := _refuel()
 		if not tank.is_empty():
 			return tank
-		var kind := "fuel" if _soon("fuel") < yard.fuel_wanted() or _soon("scrap") >= yard.room() else "scrap"
+		var enough := yard.fuel_wanted() if yard.big == null or not yard.big.brings_fuel() else 2  # the rest comes by truck
+		var kind := "fuel" if _soon("fuel") < enough or _soon("scrap") >= yard.room() else "scrap"
 		return _source(kind) if _soon(kind) < yard.room() else {}
 	var thirsty := _refuel()
 	if not thirsty.is_empty():
@@ -512,6 +513,26 @@ func load_by_hand(delta: float, place: Vector3) -> void:
 			_tries = 0
 		return
 	yard.act(body, {"do": "load", "target": null, "at": place, "hold": true, "text": ""}, delta)
+
+
+## At the fuel depot beside the truck: pumps a drum full, rolls it over and lifts it onto the bed; its own tank comes first.
+func fill_drums(delta: float) -> void:
+	if at_wheel:
+		_step_out()
+		_nearest = 1000.0
+		_way.clear()
+	_to_wheel = false
+	var full := body.cargo == "fuel"
+	mood = "MOOD_DRUMS" if full else "MOOD_PUMP"
+	var place := machine.bed() + Vector3(0, 0, 1.75) if full else yard.pump_at
+	var far := Machine.flat_far(body.position, place)
+	if far > 0.45 and not (full and machine.far(body.position) < 0.7):
+		if not _walk(delta, place):
+			_tries = 0
+		return
+	_way.clear()
+	_nearest = 1000.0
+	yard.act(body, yard.offer("pump" if not full else "refuel" if machine.wants_fuel() else "stow", machine if full else null), delta)
 
 
 # --- walking ---

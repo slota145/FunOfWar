@@ -26,6 +26,8 @@ func run() -> void:
 	await _check_dry()
 	await _check_refuel()
 	await _check_player_refuels()
+	await _check_player_loads()
+	await _check_trip()
 
 
 func _play(seconds: float, done := Callable()) -> float:
@@ -42,7 +44,8 @@ func _check_words() -> void:
 	var missing := []
 	for language: String in ["en", "pl"]:
 		game.set_language(language)
-		for key: String in ["ITEM_FUEL", "SIGN_FUEL", "SIGN_LOW_FUEL", "SIGN_NO_FUEL", "FUEL_EMPTY", "USE_PUMP", "USE_REFUEL", "MOOD_PUMP", "MOOD_REFUEL"]:
+		for key: String in ["ITEM_FUEL", "SIGN_FUEL", "SIGN_LOW_FUEL", "SIGN_NO_FUEL", "FUEL_EMPTY", "USE_PUMP", "USE_REFUEL", "MOOD_PUMP", "MOOD_REFUEL",
+				"MOOD_FOR_FUEL", "MOOD_DRUMS", "USE_STOW"]:
 			if tr(key) == key:
 				missing.append(key)
 	check(missing.is_empty(), "fuel has all its words %s" % str(missing))
@@ -146,3 +149,48 @@ func _check_player_refuels() -> void:
 	await _play(8.0, func() -> bool: return _battle.soldier.cargo == "")
 	_battle.controls.using = false
 	check(truck.fuel > 0.7 and _battle.soldier.cargo == "", "and the drum is empty (%d%%)" % roundi(truck.fuel * 100.0))
+
+
+func _check_player_loads() -> void:
+	var truck: Node3D = _big.find("work_truck")
+	truck.fuel = 1.0
+	_battle.soldier.pick_up("fuel")
+	truck.cargo = 3
+	truck.freight = "scrap"
+	await _play(0.2)
+	check(_battle._offer.get("do") != "stow", "no drums on top of scrap")
+	truck.cargo = 0
+	await _play(0.2)
+	check(_battle._offer.get("do") == "stow", "the player can lift a drum onto an empty truck (%s)" % str(_battle._offer.get("do")))
+	_battle.controls.using = true
+	await _play(0.3)
+	_battle.controls.using = false
+	await _play(1.2)
+	check(truck.carries("fuel") and truck.cargo == 1 and _battle.soldier.cargo == "" and truck._drums[0].visible, "and there it stands")
+	check(not truck.takes("scrap") and truck.room() == truck.DRUMS, "scrap has to wait")
+	truck.cargo = 0
+
+
+## The driver sees to the fuel by himself: past the pump, some drums, and home.
+func _check_trip() -> void:
+	var truck: Node3D = _big.find("work_truck")
+	_battle.soldier.position = _battle._on_ground(Vector3(-2, 0, 18))
+	_yard.stock["fuel"] = 0
+	_yard.stock["scrap"] = 0
+	for helper: Object in _battle.helpers:
+		if helper.boss == null:
+			helper.order = "build"
+	var seen := {}
+	var most := [0, 0]
+	var t := await _play(260.0, func() -> bool:
+		if truck.driver:
+			seen[truck.driver.mood] = true
+		if truck.carries("fuel"):
+			most[0] = maxi(most[0], truck.cargo)
+		most[1] = maxi(most[1], int(_yard.stock["fuel"]))
+		return int(_yard.stock["fuel"]) >= 5)
+	check(seen.has("MOOD_FOR_FUEL") and seen.has("MOOD_PUMP") and seen.has("MOOD_DRUMS"), "the driver goes for fuel, pumps and loads %s" % str(seen.keys()))
+	check(most[0] >= 5 and most[1] >= 5, "and brings %d drums at once, %d arrive (%.0f s)" % [most[0], most[1], t])
+	check(_big.drums_to_fetch() == 0, "then there is enough for a while")
+	t = await _play(120.0, func() -> bool: return truck.carries("scrap"))
+	check(truck.carries("scrap"), "and he goes back to scrap (%.0f s)" % t)

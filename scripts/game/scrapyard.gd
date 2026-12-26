@@ -20,6 +20,7 @@ const HEAP := Vector3(5.0, 3.0, 4.5)
 ## Pulls for a piece thrown onto the truck by hand: from the dump and out of the heap.
 const PULLS := {"dump": 2, "heap": 4}
 const UNLOAD := 0.3
+const UNLOAD_DRUM := 1.1
 ## How long a seat stays free after the player has left it.
 const FREE_SEAT := 5.0
 
@@ -203,8 +204,8 @@ func _set_off(one: Machine, way: PackedVector3Array) -> void:
 
 
 ## A piece flies over in a bow.
-func _throw(from: Vector3, to: Vector3, done := Callable()) -> void:
-	var item := Yard.make_item("scrap")
+func _throw(from: Vector3, to: Vector3, done := Callable(), what := "scrap") -> void:
+	var item := Yard.make_item(what)
 	field.add_child(item)
 	item.position = from
 	var tween := item.create_tween()
@@ -224,9 +225,9 @@ func _truck(delta: float, truck: Machine, mind: Dictionary) -> void:
 	truck.mood = "MOOD_DRIVE"
 	match mind["state"]:
 		"":
-			if Machine.flat_far(truck.bed(), places["bed"]) < 1.5:
+			if Machine.flat_far(truck.bed(), places["bed"]) < 1.5 and not truck.carries("fuel"):
 				mind["state"] = "load"
-			elif truck.cargo * 2 >= truck.room():
+			elif truck.carries("fuel") or truck.cargo * 2 >= truck.room():
 				mind["state"] = "to_base"
 				_set_off(truck, places["base_in"])
 			else:
@@ -236,7 +237,15 @@ func _truck(delta: float, truck: Machine, mind: Dictionary) -> void:
 			if truck.travel(delta) and truck.align(delta, places["bay"], 0.0):
 				mind["state"] = "load"
 		"load":
-			if truck.cargo >= truck.room():
+			if truck.cargo == 0 and drums_to_fetch() > 0:
+				# the bay is where it turns round: from here it comes past the pump on its way home
+				mind["drums"] = drums_to_fetch()
+				if truck.driver.on_foot():
+					truck.driver.climb_in()
+				else:
+					mind["state"] = "leave_bay_for_fuel"
+					truck.go(places["bay_out"], true)
+			elif truck.cargo >= truck.room():
 				if truck.driver.on_foot():
 					truck.driver.climb_in()
 				else:
@@ -253,11 +262,29 @@ func _truck(delta: float, truck: Machine, mind: Dictionary) -> void:
 			if truck.travel(delta):
 				mind["state"] = "to_base"
 				truck.go(places["base_in"])
+		"leave_bay_for_fuel":
+			truck.mood = "MOOD_FOR_FUEL"
+			if truck.travel(delta):
+				mind["state"] = "to_pump"
+				truck.go(places["pump_in"])
+		"to_pump":
+			truck.mood = "MOOD_FOR_FUEL"
+			if truck.travel(delta) and truck.align(delta, places["pump_stop"], PI / 2):
+				mind["state"] = "pump"
+		"pump":
+			truck.mood = "MOOD_DRUMS"
+			if truck.cargo < int(mind["drums"]) and truck.takes("fuel") or truck.driver.on_foot() and truck.driver.body.cargo == "fuel":
+				truck.driver.fill_drums(delta)
+			elif truck.driver.on_foot():
+				truck.driver.climb_in()
+			else:
+				mind["state"] = "to_base"
+				truck.go(places["base_in"])
 		"to_base":
 			if truck.travel(delta) and truck.align(delta, places["base"], 0.0):
 				mind["state"] = "unload"
 		"unload":
-			truck.mood = "MOOD_UNLOAD" if not yard.is_full("scrap") else "MOOD_FULL"
+			truck.mood = "MOOD_UNLOAD" if not yard.is_full(truck.freight) else "MOOD_FULL"
 			if truck.cargo == 0:
 				mind["state"] = "leave_base"
 				truck.go(places["base_out"], true)
@@ -269,15 +296,76 @@ func _truck(delta: float, truck: Machine, mind: Dictionary) -> void:
 				truck.go(places["bay_in"])
 
 
+## Drums that the truck should bring on its next round: only a load that is worth the way.
+func drums_to_fetch() -> int:
+	if not places.has("pump_stop"):
+		return 0
+	var lacks := yard.fuel_wanted() - int(yard.stock["fuel"])
+	return clampi(lacks + 2, 0, mini(Machine.DRUMS, yard.room() - int(yard.stock["fuel"]))) if lacks > 3 else 0
+
+
+## Whether the truck with its driver sees to the fuel, so that nobody has to roll drums all the way.
+func brings_fuel() -> bool:
+	var truck := find("work_truck")
+	return truck != null and truck.driver != null and truck.driver.in_charge and places.has("pump_stop")
+
+
+## The truck at which somebody with a drum can lift it onto the bed, or null.
+func to_stow(at: Vector3) -> Machine:
+	var truck := find("work_truck")
+	return truck if truck and absf(truck.speed) < 0.1 and truck.takes("fuel") and truck.far(at) < 1.5 else null
+
+
+func stow(man: PlayerSoldier, truck: Machine) -> void:
+	man.put_down()
+	truck.put("fuel")
+	_throw(man.position + Vector3.UP * 0.8, truck.bed() + Vector3.UP * 1.3, Callable(), "fuel")
+
+
+## A drum jumps down from the truck and rolls to its pile, around the scrap.
+func _roll_off(truck: Machine, done: Callable) -> void:
+	var drum := FuelDepot.make_drum()
+	field.add_child(drum)
+	var from := truck.bed() + Vector3(0, 1.3, 0)
+	var to: Vector3 = yard.pile_at["fuel"]
+	var beside := truck.bed() + (to - truck.bed()).normalized() * 2.0 + Vector3(0, 0, 1.2)
+	var way := PackedVector3Array([beside, beside.lerp(to, 0.5) + Vector3(0, 0, 1.6), to])
+	var rumble := Sounds.at(drum, "drum_roll", Vector3.ZERO, -15.0, true)
+	var move := func(k: float) -> void:
+		var at := from.lerp(beside, minf(k * 4.0, 1.0))
+		if k > 0.25:
+			var p := (k - 0.25) / 0.75
+			at = way[0].lerp(way[1], p).lerp(way[1].lerp(way[2], p), p)
+		var ground := field.terrain.height_at(at.x, at.z) + FuelDepot.DRUM
+		at.y = lerpf(from.y, ground, minf(k * 4.0, 1.0) ** 2) if k < 0.25 else ground
+		var ahead := way[2] - way[0]
+		drum.transform = Transform3D(Basis(Vector3.UP, atan2(-ahead.x, -ahead.z)) * Basis(Vector3.RIGHT, -k * 18.0) * Basis(Vector3.BACK, PI / 2), at)
+		drum.translate_object_local(Vector3(0, -FuelDepot.DRUM_TALL * 0.5, 0))
+	move.call(0.0)
+	var tween := drum.create_tween()
+	tween.tween_method(move, 0.0, 1.0, 2.2)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(rumble):
+			rumble.stop()
+		drum.queue_free()
+		Sounds.at(field, "crate_drop", to, -10.0)
+		done.call())
+
+
 func _unload(delta: float, truck: Machine) -> void:
+	var what := truck.freight
 	var wait := float(truck.get_meta("unload", 0.0)) - delta
-	if wait <= 0.0 and truck.cargo > 0 and int(yard.stock["scrap"]) + int(truck.get_meta("flying", 0)) < yard.room():
-		wait = UNLOAD
+	if wait <= 0.0 and truck.cargo > 0 and int(yard.stock[what]) + int(truck.get_meta("flying", 0)) < yard.room():
+		wait = UNLOAD if what == "scrap" else UNLOAD_DRUM
 		truck.cargo -= 1
 		truck.set_meta("flying", int(truck.get_meta("flying", 0)) + 1)
-		_throw(truck.bed() + Vector3(0, 2.2, randf_range(-0.8, 0.8)), yard.pile_at["scrap"] + Vector3.UP * 0.5, func() -> void:
+		var there := func() -> void:
 			truck.set_meta("flying", int(truck.get_meta("flying", 0)) - 1)
-			yard.give("scrap", 1))
+			yard.give(what, 1)
+		if what == "fuel":
+			_roll_off(truck, there)
+		else:
+			_throw(truck.bed() + Vector3(0, 2.2, randf_range(-0.8, 0.8)), yard.pile_at["scrap"] + Vector3.UP * 0.5, there)
 	truck.set_meta("unload", wait)
 
 
@@ -412,7 +500,7 @@ func put_in_place(crane: Machine) -> void:
 ## A truck that stands within reach and has room, or null.
 func _truck_to_load(crane: Crane) -> Machine:
 	var truck := find("work_truck")
-	if truck and absf(truck.speed) < 0.05 and truck.there() and truck.cargo < truck.room() and crane.reaches(truck.bed()):
+	if truck and absf(truck.speed) < 0.05 and truck.there() and truck.takes("scrap") and crane.reaches(truck.bed()):
 		return truck
 	return null
 
@@ -468,7 +556,7 @@ func _on_grab(at: Vector3, crane: Crane) -> void:
 			box -= crane.held
 		"truck":
 			var truck := find("work_truck")
-			crane.held = mini(truck.cargo, GRAB["box"])
+			crane.held = mini(truck.cargo, GRAB["box"]) if truck.carries("scrap") else 0  # no juggling with drums
 			truck.cargo -= crane.held
 	_show()
 
@@ -479,8 +567,9 @@ func _on_open(at: Vector3, crane: Crane) -> void:
 	match under(at):
 		"truck":
 			var truck := find("work_truck")
-			var fits := mini(rest, truck.room() - truck.cargo)
-			truck.cargo += fits
+			var fits := mini(rest, truck.room() - truck.cargo) if truck.takes("scrap") else 0
+			if fits > 0:
+				truck.put("scrap", fits)
 			rest -= fits
 		"box":
 			var fits := mini(rest, BOX_ROOM - box)
@@ -506,7 +595,7 @@ func _on_open(at: Vector3, crane: Crane) -> void:
 func _help_player(delta: float, one: Machine) -> void:
 	match one.kind:
 		"work_truck":
-			if absf(one.speed) < 0.3 and Machine.flat_far(one.bed(), yard.pile_at["scrap"]) < 5.0:
+			if absf(one.speed) < 0.3 and Machine.flat_far(one.bed(), yard.pile_at[one.freight]) < (5.0 if one.freight == "scrap" else 8.0):
 				_unload(delta, one)
 		"bulldozer":
 			scrape(delta, one)
@@ -535,7 +624,7 @@ func operate(delta: float, crane: Crane, by: Vector2, trigger: bool) -> void:
 func what(at: Vector3) -> Dictionary:
 	var truck := find("work_truck")
 	var near := Machine.flat_far(at, places["dump"]) < 2.4
-	if near and truck and absf(truck.speed) < 0.1 and truck.cargo < truck.room() and Machine.flat_far(truck.bed(), places["dump"]) < 5.5:
+	if near and truck and absf(truck.speed) < 0.1 and truck.takes("scrap") and Machine.flat_far(truck.bed(), places["dump"]) < 5.5:
 		return _offer("load", places["dump"])
 	if near and dump > 0:
 		return _offer("scoop", places["dump"])
@@ -552,7 +641,7 @@ func valid(job: Dictionary) -> bool:
 	if job["do"] == "scoop":
 		return dump > 0
 	var truck := find("work_truck")
-	return truck != null and truck.cargo < truck.room() and Machine.flat_far(truck.bed(), places["dump"]) < 5.5
+	return truck != null and truck.takes("scrap") and Machine.flat_far(truck.bed(), places["dump"]) < 5.5
 
 
 ## Loads the truck by hand, piece after piece, or takes one from the dump.
@@ -570,6 +659,6 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 			dump = maxi(0, dump - 1)
 			_show()
 			var truck := find("work_truck")
-			truck.cargo += 1
+			truck.put("scrap")
 			_throw(man.position + Vector3.UP * 1.3, truck.bed() + Vector3.UP * 1.8)
 	return not valid(job)

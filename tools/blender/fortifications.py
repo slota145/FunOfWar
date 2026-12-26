@@ -61,11 +61,11 @@ def bag(m, at, yaw, length, depth=DEPTH, height=0.255, tone=0.0, half=False, tie
     turn = Matrix.Rotation(yaw, 3, "Y")
     place = lambda p: Vector(at) + turn @ p
     up, down = [place(p) for p in outline + top], [place(p) for p in outline + low]
-    faces = [[up[i] for i in f] for f in skirt + lid] + [[down[i] for i in reversed(f)] for f in skirt]
+    faces = [[up[i] for i in f] for f in skirt + lid] + [[down[i] for i in reversed(f)] for f in skirt + lid]
     base = shade(BAG, tone)
-    colors = [base] * len(skirt) + [shade(base, 0.06)] * len(lid) + [shade(base, -0.05)] * len(skirt)
+    colors = [base] * len(skirt) + [shade(base, 0.06)] * len(lid) + [shade(base, -0.05)] * len(skirt + lid)
     if half:
-        faces.append([up[2], up[8], up[9], up[3], down[9], down[8]])
+        faces.append([down[8], down[9], up[3], up[9], up[8], up[2]])
         colors.append(shade(base, -0.10))
     skin(m, faces, colors, "", 0.02)
     if tie:

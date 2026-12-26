@@ -196,7 +196,7 @@ class Tank(Model):
         def paint(band, i):
             return shade(look[band], spokes * (1 if i % 2 else -1)) if band == dished and spokes else look[band]
         with self.wheel_bone(index, at):
-            self.lathe(at, (1, 0, 0), profile, paint, sides, cap=shade(rim, 0.16), back=False)
+            self.lathe(at, (1, 0, 0), profile, paint, sides, cap=shade(rim, 0.16))
             for i in range(bolts):
                 a = math.tau * i / bolts
                 y, z = at[1] + math.cos(a) * r * 0.52, at[2] + math.sin(a) * r * 0.52
@@ -213,7 +213,7 @@ class Tank(Model):
             return (dark if i % 2 else rim) if band == 2 else ring
         with self.wheel_bone(index, at):
             self.lathe(at, (1, 0, 0), [(-w, r), (w, r), (w, r * 0.77), (w - 0.10, r * hub),
-                                       (w + 0.05, r * hub * 0.86)], paint, n, cap=shade(rim, 0.18), back=False)
+                                       (w + 0.05, r * hub * 0.86)], paint, n, cap=shade(rim, 0.18))
             for i in range(teeth):
                 a = math.tau * i / teeth
                 out, along = Vector((0, math.cos(a), math.sin(a))), Vector((0, -math.sin(a), math.cos(a)))
@@ -226,13 +226,11 @@ class Tank(Model):
         w = width / 2
         with self.wheel_bone(index, at):
             self.lathe(at, (1, 0, 0), [(-w, r), (w, r), (w, r * 0.64)], [TIRE, shade(TIRE, 0.08)], 6,
-                       cap=shade(rim, 0.1), back=False)
+                       cap=shade(rim, 0.1))
 
-    def track(self, circles, x0, x1, count, color, pads="bars", thick=0.10, pad=0.08, horns=2, top_pads=True,
-              covered=True):
+    def track(self, circles, x0, x1, count, color, pads="bars", thick=0.10, pad=0.08, horns=2, top_pads=True):
         """A belt around circles [(z, y, radius)], listed from the front wheel along the ground and back over the top.
-        pads: "bars" across the belt or "chevrons"; horns: a guide tooth on every horns-th link;
-        covered: a mudguard hides the upper run from above.
+        pads: "bars" across the belt or "chevrons"; horns: a guide tooth on every horns-th link.
         Every link has a bone at its first joint ("track_r_0", ...), numbered along the belt: the game rolls the track
         by moving each of them towards the next one."""
         path = _belt(circles)
@@ -254,10 +252,6 @@ class Tank(Model):
                 faces.append((i * 4 + a, i * 4 + b, j * 4 + b, j * 4 + a))
                 colors.append(shade(color, -0.30))
         self.add(ring, faces, colors, [{links[i // 4]: 1.0} for i in range(len(ring))], jitter=0)
-        belt = self.parts[-1]
-        for k in reversed(range(len(faces))):  # nobody sees the side against the hull or the top under the mudguard
-            if (k % 4 == 3 and kinds[k // 4] != "end") or (covered and k % 4 == 2 and kinds[k // 4] == "top"):
-                del belt.faces[k], belt.colors[k]
         middle = (x0 + x1) / 2
         for i in range(count):
             (p, n), (q, m) = joints[i], joints[(i + 1) % count]
@@ -269,9 +263,6 @@ class Tank(Model):
                 rings = [[spot(x0 - 0.02, a, h), spot(x1 + 0.02, a, h), spot(x1 + 0.02, b, h), spot(x0 - 0.02, b, h)]
                          for a, b, h in ((0.10, 0.90, thick * 0.6), (0.24, 0.76, thick + pad))]
                 self.loft(rings, shade(color, 0.07), links[i], jitter=0)
-                if kinds[i] == "top":  # only the outer end shows
-                    part = self.parts[-1]
-                    part.faces, part.colors = [part.faces[k] for k in (0, 1, 2)], part.colors[:3]
             else:
                 rings = []
                 for lo, hi, h in ((-0.02, 0.62, thick * 0.6), (0.10, 0.50, thick + pad)):
@@ -525,7 +516,7 @@ def medium_tank():
         t.track(wheels + rollers, 1.80, 2.93, 36, TRACK, "chevrons")
         # suspension arms behind the wheels
         for z in (-1.79, -0.05, 1.70):
-            t.lathe((1.7, 1.18, z), (1, 0, 0), [(0, 0.20), (0.32, 0.17)], shade(green, -0.1), 6, back=False)
+            t.lathe((1.7, 1.18, z), (1, 0, 0), [(0, 0.20), (0.32, 0.17)], shade(green, -0.1), 6)
         t.fender(1.70, 2.96, [(-5.08, 2.26, 0.10), (-4.65, 2.76, 0.12), (0, 2.76, 0.12), (4.60, 2.76, 0.12),
                               (5.12, 2.24, 0.10)])
         t.slab([(1.70, 2.30, -5.02), (1.70, 2.74, -4.62), (1.70, 2.74, -3.50), (1.70, 2.20, -4.50)], (0.05, 0, 0))
@@ -937,8 +928,7 @@ def enemy_heavy_tank():
         t.drive_wheel(9, (2.60, 1.08, 4.32), 0.58, 0.80, grey, spokes=7, dark=dark, hub=0.36)
         wheels.append((4.32, 1.08, 0.58))
         over = [(z, 0.82, 0.68) for z in (3.19, 1.41, -0.37, -2.14)]
-        t.track(wheels + over, 1.90, 3.24, 35, TRACK_BROWN, "bars", 0.08, 0.09, horns=0,
-                covered=False)
+        t.track(wheels + over, 1.90, 3.24, 35, TRACK_BROWN, "bars", 0.08, 0.09, horns=0)
         # mudguards: flat at the front, a flared strip along the side, flaps at the back
         t.fender(1.80, 3.24, [(-5.10, 2.10, 0.20), (-4.90, 2.24, 0.12), (-3.55, 2.50, 0.12)])
         t.block((2.55, 2.40, -4.42), (0.10, 0.07, 0.30), dark, (-11, 0, 0))
