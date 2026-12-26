@@ -156,6 +156,11 @@ Na próbę (do oceny w grze):
   a z dwoma barakami i naprawami na mniej więcej pięć. Bez umocnień bywa różnie.
   Sprawdza to `tools/bridge_sim.gd`, które rozgrywa całe bitwy bez obrazu.
 
+## Obrona plaży
+
+**Życzenie autora:** dodatkowy tryb obok obrony mostu. Szykujemy obronę plaży przed gigantyczną inwazją, a gra liczy,
+jak długo wytrzymamy. Szczegóły są do ustalenia.
+
 ## Rozbudowa zaplecza
 
 **Ustalone z autorem:** na początku skupiamy się na **nieskończonej obronie i budowaniu bazy**, a kontratak przyjdzie później.
@@ -229,12 +234,12 @@ Decyzje autora: osobny budynek, broń wybierana na karcie oddziału, bez amunicj
 - Działa i czołgi powstają w **osobnym, dużym budynku z bramą**, z której wyjeżdża gotowy sprzęt. Fabryka kosztuje dużo złomu.
 - Cztery rzeczy: działo polowe, ciężkie działo (potężny strzał na dużą odległość, wolne ładowanie, raz postawione zostaje),
   czołg średni i czołg ciężki.
+- Obecny wygląd hali na razie zostaje.
 - Czołg prowadzi **pomocnik**, sam wsiada i broni mostu, ale gracz może przejąć go w każdej chwili.
 - **Paliwo i naprawy:** bez paliwa czołg ledwo pełznie, po fali ludzie naprawiają go za złom, a wrak to już tylko złom.
 
 **Przyjęte na próbę, do oceny przez autora:**
 
-- Wygląd hali jest roboczy, ostateczny powstanie według referencji autora.
 - Fabryka: 24 sztuki złomu, najwyżej jedna. Przed bramą musi być wolna droga; drzewa stamtąd znikają same.
 - Na podłodze powstaje jedna rzecz naraz, do czterech zamówień w kolejce.
 
