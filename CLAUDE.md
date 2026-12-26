@@ -66,6 +66,8 @@ Zaplecze: `yard.gd` (surowce, plany, wszystkie prace), `planner.gd` (rysowanie u
 `building_site.gd` (rosnący budynek), `lorry.gd` (ciężarówka z nowymi).
 Mapa mostu: `bridge_map.gd` (kształt, drogi, miejsca, budynki; po zmianie uruchom `tools/bake_map.gd`), `bridge_scenery.gd` (co na niej stoi i rośnie),
 `scripts/world/`: `woods.gd` (drzewa, płoty i skały jako jedna całość), `meadow.gd` (trawa i zboże), `horizon.gd` (wzgórza w oddali). Niebo: `tools/sky/make_sky.py`.
+Obrona plaży: `beach_battle.gd` (odmiana obrony mostu: ciągły szturm, zegar), `beach_map.gd` i `beach_scenery.gd` (klify, morze: `assets/shaders/sea.gdshader`),
+`landing_craft.gd` (barki). Bunkry: `Yard.SLITS`, `tools/buildings/beach.py`. Próbne bitwy: `tools/beach_sim.gd`, zdjęcia: `tools/beach_shot.gd`.
 Paliwo: `fuel_depot.gd` (skład i pompa), bak i beczki na pace w `machine.gd`, kurs po paliwo w `scrapyard.gd`. Deski w okopach: `scripts/world/trench_lining.gd`. Budynki wioski: `tools/buildings/village.py`.
 Maszyny do złomu: `scrapyard.gd` (wielkie złomowisko i praca maszyn), `machine.gd` (jazda), `crane.gd` (szczypce), `scripts/art/machine_rig.gd` (montaż z części).
 Mapa i minimapa: `lookout.gd` (znaczki, zauważeni wrogowie, chorągiewka), `scripts/ui/map_view.gd` (rysowanie). Papier w `assets/maps/*_paper.jpg`

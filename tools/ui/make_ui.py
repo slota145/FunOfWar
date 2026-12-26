@@ -159,6 +159,26 @@ def shield(d, s):
     d.polygon([(x * s, y * s) for x, y in [(.5, .03), (.90, .14), (.90, .56), (.5, .97), (.10, .56), (.10, .14)]], fill=255)
 
 
+def bridge(d, s):
+    d.pieslice([.04 * s, .20 * s, .96 * s, 1.12 * s], 180, 360, fill=255)
+    d.pieslice([.15 * s, .34 * s, .85 * s, 1.04 * s], 180, 360, fill=0)
+    for x in (.29, .5, .71):
+        d.rectangle([(x - .035) * s, .30 * s, (x + .035) * s, .62 * s], fill=255)
+    d.rectangle([0, .60 * s, s, .72 * s], fill=255)
+    d.rectangle([.10 * s, .72 * s, .20 * s, .90 * s], fill=255)
+    d.rectangle([.80 * s, .72 * s, .90 * s, .90 * s], fill=255)
+    d.rectangle([.20 * s, .72 * s, .80 * s, s], fill=0)
+    d.rectangle([0, .90 * s, s, s], fill=0)
+
+
+def boat(d, s):
+    """A landing craft from the side: high square bow, cabin at the stern."""
+    d.polygon([(x * s, y * s) for x, y in [(.03, .22), (.13, .22), (.25, .42), (.62, .42), (.62, .16), (.86, .16), (.86, .42), (.97, .42), (.90, .66), (.22, .66)]], fill=255)
+    d.rectangle([.68 * s, .23 * s, .80 * s, .33 * s], fill=0)
+    wave = [(i / 60, .83 + .055 * math.sin(i / 60 * math.tau * 2.5)) for i in range(3, 58)]
+    d.line([(x * s, y * s) for x, y in wave], fill=255, width=int(.10 * s), joint="curve")
+
+
 def button(name: str, top, low, ring_top=(250, 240, 214), ring_low=(214, 200, 164)) -> None:
     """A round button of 256 pixels, and the same pressed."""
     for pressed in (False, True):
@@ -240,7 +260,7 @@ def main() -> None:
         for (x, w), name in zip(cells, names.split()):
             if name != "_":  # better pictures come from the models
                 cut(sheets[sheet], x, y, w, h).save(OUT / f"{name}.png", optimize=True)
-    for paint in (wheel, sleep, people, arrow, play, download, tank, shield):
+    for paint in (wheel, sleep, people, arrow, play, download, tank, shield, bridge, boat):
         stamped(paint).save(OUT / f"{paint.__name__}.png", optimize=True)
     rivet()
     button("red", (250, 104, 66), (206, 52, 32))

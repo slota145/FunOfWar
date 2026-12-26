@@ -24,6 +24,10 @@ var keep_off: Callable
 var dugouts: Dugout
 ## What they look at from their places.
 var goals := PackedVector3Array()
+## Boats of an invasion, how far one can see here, and where the tanks look for a place (x and z).
+var boats: Array[LandingCraft] = []
+var reach := SEES
+var places := Rect2(-15, 10, 31, 13)
 var _minds := {}
 var _look_in := 0.0
 
@@ -129,13 +133,13 @@ func _choose_post(one: Tank) -> Vector3:
 	if best != Vector3.INF:
 		return best
 	var most := 0.0
-	for x in range(-15, 16, 3):
-		for z in range(10, 23, 3):
+	for x in range(int(places.position.x), int(places.end.x), 3):
+		for z in range(int(places.position.y), int(places.end.y), 3):
 			var at := Vector3(x, 0, z)
 			if not _is_free(at, one):
 				continue
 			at.y = field.terrain.height_at(at.x, at.z)
-			var worth := 3.0 - at.distance_to(Vector3(0, at.y, 11)) * 0.06 - Machine.flat_far(at, one.position) * 0.01
+			var worth := 3.0 - at.distance_to(Vector3(0, at.y, places.position.y + 1.0)) * 0.06 - Machine.flat_far(at, one.position) * 0.01
 			for goal in goals:
 				var hit := field.cast(at + Vector3.UP * 2.1, goal, one)
 				if hit.is_empty() or (hit["position"] as Vector3).distance_to(goal) < 2.0:
@@ -240,7 +244,7 @@ func _lead(one: Tank, delta: float, fighting: bool) -> void:
 	else:
 		if Machine.flat_far(mind["post"], one.position) > 2.0:
 			mind["post"] = one.position
-		var off := ahead.signed_angle_to(Vector3(-one.position.x * 0.5, 0, -one.position.z - 4.0), Vector3.UP)
+		var off := ahead.signed_angle_to(Vector3(-one.position.x * 0.5, 0, minf(places.position.y - 14.0 - one.position.z, -2.0)), Vector3.UP)
 		if absf(off) > 0.12:
 			steer = clampf(-off * 1.5, -0.6, 0.6)
 	one.mood = "MOOD_TANK_FIGHT" if aim != Vector3.INF else "MOOD_TANK"
@@ -250,13 +254,19 @@ func _lead(one: Tank, delta: float, fighting: bool) -> void:
 ## Tanks first, then the thickest of the crowd; only what the shell can really reach.
 func _target(one: Tank) -> Vector3:
 	var from := one.position + Vector3(0, 2.1, 0)
-	var nearest := SEES
+	var nearest := reach
 	var best := Vector3.INF
 	for tank in enemy_tanks:
 		var at := tank.position + Vector3(0, 1.3, 0)
 		if not tank.wrecked and from.distance_to(at) < nearest and _reaches(one, from, at, tank):
 			nearest = from.distance_to(at)
 			best = at
+	if best != Vector3.INF:
+		return best
+	for boat in boats:
+		if boat.is_loaded() and from.distance_to(boat.hull()) < nearest and _reaches(one, from, boat.hull(), boat):
+			nearest = from.distance_to(boat.hull())
+			best = boat.hull()
 	if best != Vector3.INF:
 		return best
 	var tried := 0

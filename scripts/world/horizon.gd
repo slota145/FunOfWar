@@ -7,10 +7,12 @@ const AROUND := 120
 const RINGS: Array[Vector3] = [Vector3(-0.3, 0, 0), Vector3(0.1, 0, 0), Vector3(5, 0.6, 0), Vector3(16, 1.5, 0), Vector3(34, 3.0, 0.04), Vector3(60, 7.0, 0.12),
 	Vector3(95, 13.0, 0.28), Vector3(130, 22.0, 0.48), Vector3(170, 33.0, 0.68), Vector3(215, 36.0, 0.82)]
 const HAZE := Color("a9bcc0")
+const SHORE := Color("b39a64")
 const TREES := 1300
 
 
-func _init(terrain: Terrain, noise: FastNoiseLite) -> void:
+## [param sea]: north of this the land goes down into the water; without it there is land all around.
+func _init(terrain: Terrain, noise: FastNoiseLite, sea := -INF) -> void:
 	var reach := terrain.reach()
 	var points: Array[PackedVector3Array] = []
 	for ring in RINGS:
@@ -21,6 +23,8 @@ func _init(terrain: Terrain, noise: FastNoiseLite) -> void:
 			var h := terrain.height_at(clampf(at.x, -reach + 0.1, reach - 0.1), clampf(at.y, -reach + 0.1, reach - 0.1))
 			h = (maxf(h, 0.2) if h > -0.4 else h) * smoothstep(60.0, 0.0, ring.x) + (-3.5 if ring.x < 0.0 else 0.0)
 			h += ring.y * (0.75 + noise.get_noise_2d(at.x * 0.45, at.y * 0.45) * 1.5)
+			if sea > -INF:
+				h = lerpf(-6.0, h, smoothstep(sea - 14.0, sea + 24.0, at.y))
 			row.append(Vector3(at.x, h, at.y))
 		points.append(row)
 	var tool := SurfaceTool.new()
@@ -34,6 +38,8 @@ func _init(terrain: Terrain, noise: FastNoiseLite) -> void:
 			var color := Color("71893f")
 			if r > 2:
 				color = Color("b39a4e") if patch > 0.22 else Color("8a9a4a") if patch > 0.05 else Color("5d7a3a") if patch < -0.22 else color
+			if middle.y < -0.2 and middle.z < sea + 22.0:
+				color = SHORE
 			var a := color.lerp(HAZE, RINGS[r].z)
 			var b := color.lerp(HAZE, RINGS[r + 1].z)
 			for one: Array in [[points[r][i], a], [points[r + 1][i], b], [points[r + 1][j], b], [points[r][i], a], [points[r + 1][j], b], [points[r][j], a]]:
@@ -65,7 +71,7 @@ func _add_trees(points: Array[PackedVector3Array], noise: FastNoiseLite) -> void
 		var j := (i + 1) % AROUND
 		var across := rng.randf()
 		var at := points[r][i].lerp(points[r][j], across).lerp(points[r + 1][i].lerp(points[r + 1][j], across), rng.randf())
-		if noise.get_noise_2d(at.x * 1.1 + 50.0, at.z * 1.1) < 0.06 or places[false].size() + places[true].size() >= TREES:
+		if noise.get_noise_2d(at.x * 1.1 + 50.0, at.z * 1.1) < 0.06 or at.y < 0.2 or places[false].size() + places[true].size() >= TREES:
 			continue
 		var color := (Color("3f6a35") if k % 2 else Color("6d8a3d")).lerp(HAZE, RINGS[r].z).darkened(rng.randf() * 0.15)
 		places[k % 2 == 1].append([Transform3D(Basis.from_scale(Vector3.ONE * rng.randf_range(0.6, 1.0)), at - Vector3(0, 0.3, 0)), color])

@@ -20,7 +20,7 @@ func _init(on: Battlefield, plan: BridgeMap) -> void:
 func _ready() -> void:
 	var bridge := field.add_building("bridge", Vector3(0, -1.6, BridgeMap.RIVER), 0.0)
 	bridge.set_meta("sturdy", true)
-	for one: Array in BridgeMap.HOUSES:
+	for one: Array in map.houses():
 		field.add_building(one[0], one[1], one[2])
 	_add_water()
 	_add_village()
@@ -87,7 +87,11 @@ func _add_farm() -> void:
 	for one: Array in [["haystack", 56, 58, 0.4, Vector3(1.0, 1.1, 1.0)], ["haystack", 60.5, 60, 1.4, Vector3(1.0, 1.1, 1.0)], ["horse_cart", 63.5, 58.5, 0.7, Vector3(0.85, 0.6, 1.2)],
 			["wheelbarrow", 57, 50.5, 2.0, Vector3.ZERO], ["log", 48.4, 55, 0.2, Vector3(1.0, 0.25, 0.27)], ["log", 48.6, 55.7, 0.15, Vector3(1.0, 0.25, 0.27)]]:
 		_thing(one[0], one[1], one[2], one[3], one[4])
-	for one: Array in BridgeMap.FIELDS:
+	_fence_fields()
+
+
+func _fence_fields() -> void:
+	for one: Array in map.fields():
 		var middle: Vector2 = one[1]
 		var half: Vector2 = one[2] + Vector2(0.8, 0.8)
 		if one[0] in ["orchard", "garden"]:
@@ -118,11 +122,15 @@ func _add_depot() -> void:
 func _add_poles() -> void:
 	for run: Array in [[Vector2(-76, 30), Vector2(-30, 40)], [Vector2(-30, 40), Vector2(-7.5, 40)], [Vector2(-7.5, 40), Vector2(44, 42)], [Vector2(-76, -40.5), Vector2(-34, -40.8)],
 			[Vector2(38, -40.5), Vector2(76, -39)]]:
-		var way: Vector2 = run[1] - run[0]
-		var count := roundi(way.length() / 14.0)
-		for i in count:
-			var at: Vector2 = run[0] + way * (float(i) / count)
-			_thing("telegraph_pole", at.x, at.y, PI / 2 - way.angle(), Vector3(0.14, 2.8, 0.14), "tree")
+		_poles(run[0], run[1])
+
+
+func _poles(from: Vector2, to: Vector2) -> void:
+	var way := to - from
+	var count := roundi(way.length() / 14.0)
+	for i in count:
+		var at := from + way * (float(i) / count)
+		_thing("telegraph_pole", at.x, at.y, PI / 2 - way.angle(), Vector3(0.14, 2.8, 0.14), "tree")
 
 
 func _add_rocks() -> void:
@@ -164,7 +172,7 @@ func _add_trees() -> void:
 			_tree("tree_spruce" if spruce == (_rng.randf() < 0.85) else TREES[1 + _rng.randi() % 2], x, z, _rng.randf_range(0.7, 1.05))
 			if likely > 0.3 and _rng.randf() < 0.16:
 				_thing("bush", x + 1.2, z + 0.6, _rng.randf() * TAU, Vector3.ZERO, "prop", _rng.randf_range(0.6, 1.0))
-	for one: Array in BridgeMap.FIELDS:
+	for one: Array in map.fields():
 		if one[0] == "orchard":
 			var half: Vector2 = one[2]
 			for ix in int(half.x / 1.9):
@@ -182,7 +190,13 @@ func _add_meadow() -> void:
 	var meadow := Meadow.new(field.terrain)
 	field.add_child(meadow)
 	meadow.sow(GRASS[Game.quality()], map.noise())
-	# reeds along the river, not in front of the bridge
+	_plant_wet(meadow)
+	_plant_fields(meadow)
+	meadow.finish()
+
+
+## Reeds along the river, not in front of the bridge.
+func _plant_wet(meadow: Meadow) -> void:
 	for i in 420:
 		var x := _rng.randf_range(-79, 79)
 		var side := 1.0 if _rng.randf() < 0.5 else -1.0
@@ -190,7 +204,10 @@ func _add_meadow() -> void:
 			continue
 		var z := map.river(x) + side * (map.river_half(x) + _rng.randf_range(-1.3, 0.2))
 		meadow.plant(Meadow.REEDS, x, z, _rng.randf_range(0.7, 1.05), _rng.randf() * TAU, Color.WHITE)
-	for one: Array in BridgeMap.FIELDS:
+
+
+func _plant_fields(meadow: Meadow) -> void:
+	for one: Array in map.fields():
 		var crop: int = {"wheat": Meadow.WHEAT, "garden": Meadow.CABBAGE}.get(one[0], -1)
 		if crop < 0:
 			continue
@@ -206,7 +223,6 @@ func _add_meadow() -> void:
 				if crop == Meadow.WHEAT:
 					at += Vector2(_rng.randf_range(-0.15, 0.15), _rng.randf_range(-0.15, 0.15))
 				meadow.plant(crop, at.x, at.y, _rng.randf_range(0.85, 1.15), _rng.randf() * TAU, Color.WHITE.darkened(_rng.randf() * 0.12))
-	meadow.finish()
 
 
 # --- water ---
@@ -214,14 +230,7 @@ func _add_meadow() -> void:
 func _add_water() -> void:
 	var look := ShaderMaterial.new()
 	look.shader = preload("res://assets/shaders/water.gdshader")
-	var waves := NoiseTexture2D.new()
-	waves.seamless = true
-	waves.width = 256
-	waves.height = 256
-	waves.generate_mipmaps = true
-	waves.noise = FastNoiseLite.new()
-	(waves.noise as FastNoiseLite).frequency = 0.02
-	look.set_shader_parameter("noise", waves)
+	look.set_shader_parameter("noise", _wave_noise())
 	var line := PackedVector2Array()
 	var halves := PackedFloat32Array()
 	for x in range(-118, 119):
@@ -232,11 +241,22 @@ func _add_water() -> void:
 	look.set_shader_parameter("foaming", 0.3)
 	line = PackedVector2Array()
 	halves = PackedFloat32Array()
-	for i in range(1, BridgeMap.BROOK.size()):
+	for i in range(1, map.brook().size()):
 		for k in 14:
-			line.append(BridgeMap.BROOK[i - 1].lerp(BridgeMap.BROOK[i], k / 14.0))
+			line.append(map.brook()[i - 1].lerp(map.brook()[i], k / 14.0))
 			halves.append(1.55)
 	_stream(line, halves, look)
+
+
+func _wave_noise() -> NoiseTexture2D:
+	var waves := NoiseTexture2D.new()
+	waves.seamless = true
+	waves.width = 256
+	waves.height = 256
+	waves.generate_mipmaps = true
+	waves.noise = FastNoiseLite.new()
+	(waves.noise as FastNoiseLite).frequency = 0.02
+	return waves
 
 
 ## A ribbon of water along a line.

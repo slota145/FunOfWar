@@ -12,7 +12,7 @@ import zlib
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[2] / "assets" / "buildings"
-PLASTER, BRICK, STONE, WOOD, TILE, GLASS, METAL, CLOTH = range(8)
+PLASTER, BRICK, STONE, WOOD, TILE, GLASS, METAL, CLOTH, CONCRETE = range(9)
 # patterns of assets/shaders/voxel.gdshader; boards and tiles run along an axis
 PLAIN, P_PLASTER, P_BRICK, P_STONE, ALONG_X, ALONG_Y, ALONG_Z, TILE_X, TILE_Z, P_STRAW, P_FLOOR = range(11)
 
@@ -100,6 +100,12 @@ PALETTE = {
     "shingle_ridge": ("59422e", TILE, PLAIN),
     "stone_warm": ("9b8867", STONE, P_STONE),
     "brass": ("b98a30", METAL, PLAIN),
+    "concrete": ("93918a", CONCRETE, P_PLASTER),
+    "concrete_dark": ("7f7d74", CONCRETE, P_PLASTER),
+    "concrete_light": ("a9a79e", CONCRETE, P_PLASTER),
+    "moss": ("6f7d3c", CLOTH, PLAIN),
+    "grass_y": ("86a043", CLOTH, PLAIN),
+    "red_wall": ("a8473a", PLASTER, P_PLASTER),
 }
 INDEX = {name: i + 1 for i, name in enumerate(PALETTE)}
 BASE = 61

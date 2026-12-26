@@ -44,6 +44,7 @@ var side := 1
 ## Gunner and loader; null: nobody.
 var crew: Array[PlayerSoldier] = [null, null]
 var tanks: Array[Tank] = []
+var boats: Array[LandingCraft] = []
 var shots := 0
 ## Rounds beside it; -1: they never run out.
 var ammo := -1
@@ -310,7 +311,7 @@ func _turn(delta: float) -> void:
 	_off = move_toward(_off, wanted, (TURN_BY_HAND if player else TURN) * delta)
 	rotation.y = _yaw + _off
 	solid.yaw = rotation.y
-	_pitch = move_toward(_pitch, clampf(atan2(way.y - axis.y, Vector2(way.x, way.z).length()), -0.18, 0.3), delta * (0.8 if player else 0.3))
+	_pitch = move_toward(_pitch, clampf(atan2(way.y - axis.y, Vector2(way.x, way.z).length()), -0.3, 0.3), delta * (0.8 if player else 0.3))
 	if _load >= loaded and (trigger if player else absf(_off - wanted) < 0.012):
 		_fire()
 
@@ -321,6 +322,9 @@ func _find() -> Vector3:
 	for tank in tanks:
 		if not tank.wrecked and _reaches(from, tank.position + Vector3(0, 1.2, 0), tank):
 			return tank.position + Vector3(0, 1.2, 0)
+	for boat in boats:
+		if boat.is_loaded() and _reaches(from, boat.hull(), boat):
+			return boat.hull()
 	var best := Vector3.INF
 	var most := 0
 	var tried := 0

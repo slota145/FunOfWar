@@ -8,7 +8,7 @@ const KEPT := 4.0
 const EVERY := 0.1
 ## So near to his flag the player has arrived.
 const THERE := 3.0
-const HOUSE_ICONS := {"barracks": "people", "storehouse": "crate", "workshop": "gear", "foreman_hut": "whistle", "armoury": "smg", "factory": "tank"}
+const HOUSE_ICONS := {"barracks": "people", "storehouse": "crate", "workshop": "gear", "foreman_hut": "whistle", "armoury": "smg", "factory": "tank", "bunker": "shield", "gun_bunker": "gun"}
 const FORT_COLORS := {"trench": Color("6b4428"), "sandbags": Color("a8864a"), "wire": Color("5b5a58")}
 const OURS := Color("3f8f3a")
 const THEIRS := Color("cf2f22")

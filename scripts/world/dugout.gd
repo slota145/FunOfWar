@@ -24,6 +24,8 @@ const SEEN := 75.0
 var field: Battlefield
 ## Finished ones: {"kind", "at", "yaw", "half", "node"}.
 var pits: Array[Dictionary] = []
+## Bunkers for guns, which pull a gun in like a pit does: {"kind", "at", "yaw", "house"}.
+var halls: Array[Dictionary] = []
 
 
 func _init(on: Battlefield) -> void:
@@ -98,6 +100,12 @@ func pit_for(kind: String, at: Vector3) -> Dictionary:
 		if kind in PITS[pit["kind"]]["takes"] and away < nearest:
 			nearest = away
 			best = pit
+	nearest = PULL * 1.3
+	for hall in halls if kind == "gun" else []:
+		var away := Machine.flat_far(hall["at"], at)
+		if away < nearest and is_instance_valid(hall["house"]) and (hall["house"] as VoxelBuilding).integrity() > Yard.RUIN:
+			nearest = away
+			best = hall
 	return best
 
 

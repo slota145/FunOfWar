@@ -18,7 +18,7 @@ const MOOD_ICONS := {"MOOD_IDLE": "sleep", "MOOD_SUPERVISE": "whistle", "MOOD_FO
 	"MOOD_REPAIR": "hammer", "MOOD_GUN": "gun", "MOOD_TANK": "tank", "MOOD_TANK_FIGHT": "tank", "MOOD_TO_TANK": "tank"}
 const GEAR := {"smg": "smg", "launcher": "launcher", "grenades": "grenade"}
 const TABS: Array[Array] = [["wire", ["sandbags", "wire", "trench", "gun", "nest", "mortar"]],
-	["shovel", ["pit_mg", "pit_mortar", "pit_gun", "pit_tank"]],
+	["shovel", ["pit_mg", "pit_mortar", "pit_gun", "pit_tank", "bunker", "gun_bunker"]],
 	["foreman_hut", ["barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory"]],
 	["truck", ["work_truck", "bulldozer", "crane"]], ["smg", ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "make_mortar"]],
 	["tank", ["make_gun", "make_heavy_gun", "medium_tank", "heavy_tank"]]]
@@ -48,7 +48,7 @@ var rack := {}
 ## Order -> [how many are ready, how many are ordered].
 var made := {}
 var can_remove := false
-## {"wave", "hq", "health": 0 to 1, "men", "tanks"} or {} where nobody attacks.
+## {"wave" or "clock", "hq", "health": 0 to 1, "men", "tanks"} or {} where nobody attacks.
 var battle := {}
 var can_start := false
 var news := ""
@@ -511,6 +511,12 @@ func _add_battle() -> void:
 				draw_colored_polygon(moved, UiKit.CREAM.darkened(0.05 + 0.1 * k))
 				moved.append(moved[0])
 				draw_polyline(moved, UiKit.DARK, 1.5, true)
+		if battle.has("clock"):  # how long we hold
+			var plate := Rect2(top - Vector2(43, 14), Vector2(86, 29))
+			UiKit.plate(item, plate, Color("5d6348"), UiKit.CREAM.darkened(0.12), 8, false)
+			UiKit.put(self, "stopwatch", plate.position + Vector2(15, 14), 21)
+			UiKit.write(self, str(battle["clock"]), plate.position + Vector2(53, 14), 20, 60)
+			return
 		UiKit.put(self, "shield", top + Vector2(0, 1), 38)
 		UiKit.put(self, "shield", top + Vector2(0, 1), 31, Color("5d6348"))
 		UiKit.write(self, str(battle["wave"]), top, 21, 27))

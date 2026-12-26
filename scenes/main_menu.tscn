@@ -3,7 +3,8 @@
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/menu/menu_diorama.gd" id="3"]
-[ext_resource type="Texture2D" path="res://assets/ui/play.png" id="play"]
+[ext_resource type="Texture2D" path="res://assets/ui/bridge.png" id="bridge"]
+[ext_resource type="Texture2D" path="res://assets/ui/boat.png" id="boat"]
 [ext_resource type="Texture2D" path="res://assets/ui/crosshair.png" id="crosshair"]
 [ext_resource type="Texture2D" path="res://assets/ui/gear.png" id="gear"]
 [ext_resource type="Texture2D" path="res://assets/ui/news.png" id="news"]
@@ -105,17 +106,39 @@ size_flags_horizontal = 0
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Play" type="Button" parent="SafeArea/Left/Panel/Rows"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(404, 122)
+[node name="Modes" type="HBoxContainer" parent="SafeArea/Left/Panel/Rows"]
 layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Play" type="Button" parent="SafeArea/Left/Panel/Rows/Modes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(196, 122)
+layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"GoldButton"
-theme_override_constants/icon_max_width = 72
-theme_override_constants/outline_size = 12
-theme_override_font_sizes/font_size = 46
-text = "MENU_PLAY"
-icon = ExtResource("play")
-alignment = 1
+theme_override_constants/icon_max_width = 62
+theme_override_constants/v_separation = 0
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 23
+text = "MENU_BRIDGE"
+icon = ExtResource("bridge")
+icon_alignment = 1
+vertical_icon_alignment = 0
+
+[node name="Beach" type="Button" parent="SafeArea/Left/Panel/Rows/Modes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(196, 122)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"GoldButton"
+theme_override_constants/icon_max_width = 62
+theme_override_constants/v_separation = 0
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 23
+text = "MENU_BEACH"
+icon = ExtResource("boat")
+icon_alignment = 1
+vertical_icon_alignment = 0
 
 [node name="Grid" type="GridContainer" parent="SafeArea/Left/Panel/Rows"]
 layout_mode = 2

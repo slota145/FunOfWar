@@ -10,7 +10,7 @@ func run() -> void:
 	change_scene_to_file(game.MAIN_MENU)
 	await wait_frames(3)
 	_menu = current_scene
-	for button: String in ["%Play", "%Range", "%BattleTest"]:
+	for button: String in ["%Play", "%Beach", "%Range", "%BattleTest"]:
 		check(_menu.get_node(button).pressed.get_connections().size() > 0, "%s does something" % button)
 	await _check_window("%Options")
 	await _check_window("%Changelog")

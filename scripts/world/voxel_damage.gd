@@ -4,8 +4,8 @@ extends RefCounted
 ## a hit (explosions, bullets, rubble: only near the point, quick) and a check (what fell off, slower).
 ## VoxelBuilding shows the result when it is ready; the frame never waits.
 
-## How much power a voxel stands, by material: plaster, brick, stone, wood, tile, glass, metal, cloth.
-const STRENGTH: Array[float] = [0.8, 3.5, 7.0, 4.5, 1.1, 0.05, 5.0, 0.7]
+## How much power a voxel stands, by material: plaster, brick, stone, wood, tile, glass, metal, cloth, concrete.
+const STRENGTH: Array[float] = [0.8, 3.5, 7.0, 4.5, 1.1, 0.05, 5.0, 0.7, 13.0]
 ## Weaker hits than this share of the strength leave no mark at all.
 const IGNORED := 0.4
 const SAMPLES := 48
@@ -28,7 +28,7 @@ var with_shapes := true
 
 ## Out: what happened.
 var removed := 0
-var removed_by := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
+var removed_by := PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
 var samples: Array[Dictionary] = []
 var broken_panes := PackedInt32Array()
 var falling: Array[Dictionary] = []
@@ -163,7 +163,8 @@ func _blast(centre: Vector3, radius: float, power: float) -> void:
 	if gone.size() > 120:
 		_heap({"cells": points, "values": values, "drop": 0.0})
 	removed += gone.size()
-	if gone.size() > 6 or removed_by[VoxelModel.BRICK] + removed_by[VoxelModel.WOOD] + removed_by[VoxelModel.STONE] > 0:
+	if gone.size() > 6 or removed_by[VoxelModel.BRICK] + removed_by[VoxelModel.WOOD] + removed_by[VoxelModel.STONE] \
+			+ removed_by[VoxelModel.CONCRETE] > 0:
 		weakened = true
 
 

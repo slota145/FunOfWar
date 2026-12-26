@@ -2,6 +2,12 @@
 
 ## Poprawki do 0.1.0
 
+- **Obrona plaży!** Nowy przycisk w menu i nowa mapa: klify, latarnia morska, piasek i morze z flotą na horyzoncie. Szykujesz się,
+  ile chcesz, a po gwizdku barki płyną bez końca i coraz gęściej. Zegar liczy, jak długo wytrzyma sztab, a menu pamięta rekord.
+- **Barki desantowe:** dopływają, opuszczają rampę i wybiega z nich piechota, a później zjeżdżają też czołgi. Działa i czołgi mogą
+  je zatopić po drodze. Załoga wraca wtedy wpław, cała, mokra i bardzo obrażona.
+- **Betonowe bunkry** w zakładce z łopatą: zwykły dla trzech strzelców i duży, do którego wtoczysz działo. Beton znosi dużo więcej
+  niż worki. Postawisz je na klifach i na płaskim, także przy moście.
 - **Okopy na działa, cekaemy, moździerze i czołgi!** Nowa zakładka z łopatą w „Buduj”. Ludzie kopią dół z podjazdem
   i obijają go deskami, a sprzęt ustawiony w pobliżu sam wskakuje na środek. Czołg wjeżdża tyłem okopu i wystaje mu tylko wieża.
 - **Moździerz!** Zamów go w zbrojowni i postaw kartą „Moździerz”. Rzuca bomby wysokim łukiem ponad domami i głowami naszych,

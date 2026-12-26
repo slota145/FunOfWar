@@ -93,6 +93,15 @@ def outline(share, color, wide):
 
 
 outline(water, (62, 104, 124), 3.4)
+# cliffs: short strokes down the slope
+fall_z, fall_x = np.gradient(ndimage.gaussian_filter(heights, 1.0), 0.25)
+steep = np.hypot(fall_x, fall_z)
+for z in range(2, n - 2) if name == "beach" else ():
+    for x in range(2, n - 2):
+        if steep[z, x] > 1.5 and steep[z, x] >= steep[z - 1:z + 2, x - 1:x + 2].max() - 0.12 and (x + z) % 2 == 0 and marks[z, x] != 2:
+            px, py = (x + 0.5) * 0.25 * k, (z + 0.5) * 0.25 * k
+            dx, dy = -fall_x[z, x] / steep[z, x], -fall_z[z, x] / steep[z, x]
+            draw.line([(px - dx * 6, py - dy * 6), (px + dx * 13, py + dy * 13)], fill=(112, 84, 58), width=3)
 fill = Image.fromarray((np.clip((road - 0.45) * 8, 0, 1) * 255).astype(np.uint8))
 picture.paste(Image.new("RGB", (big, big), (243, 229, 192)), (0, 0), fill)
 outline(road, (128, 92, 58), 2.6)

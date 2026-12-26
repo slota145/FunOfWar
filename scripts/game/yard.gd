@@ -51,6 +51,11 @@ const PLANS := {
 		"half": Vector3(2.2, 1.9, 2.7), "most": 4},
 	"factory": {"name": "PLAN_FACTORY", "item": "scrap", "need": 24, "strokes": 3, "toil": "hammer", "model": "", "solid": "",
 		"half": Vector3(3.8, 2.4, 4.5), "most": 1},
+	# of concrete: they stand also in front, on the cliffs or on flat ground
+	"bunker": {"name": "PLAN_BUNKER", "item": "scrap", "need": 12, "strokes": 4, "toil": "hammer", "model": "", "solid": "",
+		"half": Vector3(2.1, 1.25, 2.1), "most": 6},
+	"gun_bunker": {"name": "PLAN_GUN_BUNKER", "item": "scrap", "need": 20, "strokes": 4, "toil": "hammer", "model": "", "solid": "",
+		"half": Vector3(3.1, 1.45, 3.2), "most": 4},
 	# a heavy gun looks for its place, once and for all
 	"heavy_gun": {"name": "PLAN_HEAVY_GUN", "item": "", "need": 0, "strokes": 0, "toil": "", "model": "heavy_gun", "solid": "", "half": Vector3(2.1, 0.8, 2.1)},
 	# made in the factory one after another, see Factory
@@ -85,7 +90,11 @@ const PLANS := {
 }
 const BENCH := Vector3(0.6, 0.5, 0.35)
 const MACHINES: Array[String] = ["work_truck", "bulldozer", "crane"]
-const HOUSES: Array[String] = ["barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory"]
+const HOUSES: Array[String] = ["barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory", "bunker", "gun_bunker"]
+## Where people stand behind the slits of the bunkers, in the space of the building (the slit is at +Z).
+const SLITS := {"bunker": [Vector3(0, 0, 0.95), Vector3(-1.15, 0, 0.95), Vector3(1.15, 0, 0.95)], "gun_bunker": [Vector3(-1.85, 0, 1.75), Vector3(1.85, 0, 1.75)]}
+## The place of the gun in the large one.
+const GUN_HALL := Vector3(0, 0, 0.8)
 ## Guns that are pushed to their places.
 const GUNS: Array[String] = ["gun", "heavy_gun"]
 ## Guns that somebody carries to their places.
@@ -189,6 +198,8 @@ var conjured := false
 var houses: Array[VoxelBuilding] = []
 ## (point) -> whether no building may stand there: roads, and what has to stay in sight.
 var keep_clear: Callable
+## (point) -> whether no bunker may stand there, because it would close a road.
+var closes_way: Callable
 ## (point) -> whether nothing at all may be built there: the ways of the machines.
 var no_building: Callable
 ## The great scrapyard with its machines, or null.
@@ -390,7 +401,8 @@ func may(kind: String) -> bool:
 	if kind in CARRIED:
 		return guns.filter(func(g: FieldGun) -> bool: return g is GunNest if kind == "nest" else g is Mortar).size() \
 				+ plans.filter(func(p: Plan) -> bool: return p.kind == kind).size() < int(PLANS[kind]["most"])
-	return not PLANS[kind].has("most") or houses.filter(func(h: VoxelBuilding) -> bool: return h.kind == kind).size() \
+	return not PLANS[kind].has("most") or houses.filter(func(h: VoxelBuilding) -> bool:
+				return h.kind == kind and (not kind in SLITS or h.integrity() > RUIN)).size() \
 			+ plans.filter(func(p: Plan) -> bool: return p.kind == kind).size() < int(PLANS[kind]["most"])
 
 
@@ -491,7 +503,8 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 				return false
 			if (house or is_spot(kind)) and absf(ground - middle) > slope:
 				return false
-			if house and keep_clear.is_valid() and keep_clear.call(p):
+			var rule := closes_way if kind in SLITS else keep_clear
+			if house and rule.is_valid() and rule.call(p):
 				return false
 			for solid: Battlefield.Solid in near:
 				if kind in GUNS and guns.any(func(g: FieldGun) -> bool: return g.owns(solid)):
@@ -892,6 +905,8 @@ func _finish(plan: Plan) -> void:
 		houses.append(house)
 		field.effects.burst("smoke", plan.at + Vector3.UP, Vector3.UP, Color(0.75, 0.70, 0.62, 0.7))
 		_refresh()
+		if plan.kind == "gun_bunker":
+			dugouts.halls.append({"kind": "gun_bunker", "at": house.to_global(GUN_HALL), "yaw": wrapf(plan.yaw + PI, -PI, PI), "house": house})
 		if plan.kind == "armoury" and arms:
 			arms.open(house)
 		if plan.kind == "factory" and plant:

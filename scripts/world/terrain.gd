@@ -3,7 +3,7 @@ extends Node3D
 ## Ground made of voxel columns that can be dug, blown up and driven over. Heights are whole voxels.
 ## Changed chunks get their new mesh on worker threads, so a hole shows up a frame or two later.
 
-enum { GRASS, SOIL, ROAD, SCORCHED, RUT, SAND, TRACK, STUBBLE }
+enum { GRASS, SOIL, ROAD, SCORCHED, RUT, SAND, TRACK, STUBBLE, ROCK, WET }
 
 ## Blasts dig no deeper than this many voxels below the first ground.
 const CRATER_DEPTH := -3
@@ -13,8 +13,11 @@ const CHUNK := 32
 ## Metres around the middle that are drawn before the game begins.
 const AT_ONCE := 46.0
 const COLORS: Array[Color] = [Color("67823b"), Color("7d5b3a"), Color("a08053"), Color("55452f"), Color("75603d"),
-	Color("b8a273"), Color("876843"), Color("a88b48")]
+	Color("b8a273"), Color("876843"), Color("a88b48"), Color("8a857b"), Color("93805a")]
 const SIDE := Color("7a5a3a")
+## Layers of a cliff, from the bottom of the sea upwards, each so many voxels high.
+const LAYERS: Array[Color] = [Color("7d7a72"), Color("8d8980"), Color("76695a"), Color("99948a"), Color("827c72"), Color("7f6b55")]
+const LAYER := 3
 ## How far digging and blasts may go from the original ground, in voxels.
 const DEEPEST := 6
 const HIGHEST := 4
@@ -362,8 +365,18 @@ static func _mesh(tops: PackedInt32Array, kinds: PackedByteArray, at: Vector2) -
 				var z := b if along_z else a
 				var corner := Vector3(at.x + (x - 1 + maxi(way.x, 0)) * VOXEL, low * VOXEL, at.y + (z - 1 + maxi(way.y, 0)) * VOXEL)
 				var run := Vector3(0, 0, long * VOXEL) if along_z else Vector3(long * VOXEL, 0, 0)
-				_quad(points, normals, colors, corner, run, Vector3(0, (top - low) * VOXEL, 0), Vector3(way.x, 0, way.y),
-					COLORS[kinds[i]].darkened(0.16) if top - low == 1 else SIDE)
+				if kinds[i] == ROCK and top - low > 1:
+					# blocks of stone: the seams between the layers are not at the same height everywhere
+					var shift := posmod(roundi(corner.x / 2.0) * 7 + roundi(corner.z / 2.0) * 5, 4)
+					var from := low
+					while from < top:
+						var to := mini(top, (floori((from + shift) / float(LAYER)) + 1) * LAYER - shift)
+						_quad(points, normals, colors, Vector3(corner.x, from * VOXEL, corner.z), run, Vector3(0, (to - from) * VOXEL, 0),
+							Vector3(way.x, 0, way.y), LAYERS[posmod(floori((from + shift) / float(LAYER)) + shift, LAYERS.size())])
+						from = to
+				else:
+					_quad(points, normals, colors, corner, run, Vector3(0, (top - low) * VOXEL, 0), Vector3(way.x, 0, way.y),
+						COLORS[kinds[i]].darkened(0.16) if top - low == 1 else SIDE)
 				b += long
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)

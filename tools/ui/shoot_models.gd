@@ -9,7 +9,8 @@ const THINGS := {"sandbags": 25.0, "wire": 25.0, "gun": -35.0, "barracks": 150.0
 	"foreman_hut": 150.0, "armoury": 150.0, "nest": 155.0, "make_ammo": 30.0, "make_smg": 90.0, "make_grenades": 25.0,
 	"make_launcher": 90.0, "make_mg": 90.0, "fuel": 20.0, "work_truck": 145.0, "bulldozer": 145.0, "crane": 145.0,
 	"factory": 150.0, "make_gun": -35.0, "make_heavy_gun": -40.0, "medium_tank": -35.0, "heavy_tank": -35.0,
-	"mortar": 145.0, "make_mortar": 145.0, "pit_mg": 145.0, "pit_mortar": 145.0, "pit_gun": 145.0, "pit_tank": 145.0}
+	"mortar": 145.0, "make_mortar": 145.0, "pit_mg": 145.0, "pit_mortar": 145.0, "pit_gun": 145.0, "pit_tank": 145.0,
+	"bunker": 35.0, "gun_bunker": 35.0}
 const MADE := {"make_ammo": "ammo_crate", "make_smg": "submachine_gun", "make_grenades": "grenade", "make_launcher": "rocket_launcher",
 	"make_mg": "medium_machine_gun", "fuel": "jerrycan"}
 
@@ -86,6 +87,14 @@ func _make(thing: String, holder: Node3D) -> Node3D:
 			SoldierRig.load_model("medium_machine_gun", node).position = Vector3(0, 1.2, -0.28)
 		"mortar", "make_mortar":
 			_mortar(node)
+		"bunker", "gun_bunker":  # from the side of the slit, which is the back of the building
+			node.add_child(VoxelBuilding.create(thing))
+			if thing == "gun_bunker":
+				var gun := Node3D.new()
+				node.add_child(gun)
+				_make("gun", gun)
+				gun.position = Yard.GUN_HALL
+				gun.rotation.y = PI
 		"pit_mg", "pit_mortar", "pit_gun", "pit_tank":
 			_pit(thing, node)
 		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "fuel":

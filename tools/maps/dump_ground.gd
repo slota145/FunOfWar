@@ -9,7 +9,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var folder: String = OS.get_cmdline_user_args()[0]
-	for named: String in ["bridge", "training_range"]:
+	for named: String in ["bridge", "beach", "training_range"]:
 		change_scene_to_file("res://scenes/%s.tscn" % named)
 		await process_frame
 		await process_frame
@@ -34,7 +34,7 @@ func _run() -> void:
 						mark = 3
 					if map.road_far(x, z) < 0.0:
 						mark = 2
-					elif heights[-1] < map.WATER or map.brook_far(x, z) < 0.8:
+					elif heights[-1] < map.water() or map.brook_far(x, z) < 0.8:
 						mark = 1
 				else:
 					mark = {1: 3, 2: 2}.get(terrain.kind_at(x, z), 0)

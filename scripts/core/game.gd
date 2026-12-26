@@ -7,6 +7,7 @@ const MAIN_MENU := "res://scenes/main_menu.tscn"
 const OPTIONS := "res://scenes/options.tscn"
 const RANGE := "res://scenes/training_range.tscn"
 const BRIDGE := "res://scenes/bridge.tscn"
+const BEACH := "res://scenes/beach.tscn"
 const BATTLE_TEST := "res://scenes/battle_test.tscn"
 const INFO := "res://scenes/info_screen.tscn"
 
@@ -165,3 +166,16 @@ func set_fullscreen(on: bool) -> void:
 	if not OS.has_feature("mobile"):
 		DisplayServer.window_set_mode(
 			DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## The longest time for which the beach was held, in seconds.
+func best_beach() -> int:
+	return int(settings.get_value("progress", "beach", 0))
+
+
+## Called all the time: a phone may close the game at any moment, so a new record is saved every few seconds
+## ([param now]: at once, at the end).
+func hold_beach(seconds: int, now := false) -> void:
+	if seconds >= best_beach() + (1 if now else 5):
+		settings.set_value("progress", "beach", seconds)
+		save_settings()

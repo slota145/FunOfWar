@@ -58,7 +58,7 @@ func _run() -> void:
 	await _shot("4_card")
 	hud.press("close")
 	_battle._on_pressed("build")
-	for tab in [0, 1, 3]:
+	for tab in [0, 1, 4]:
 		hud.press("tab:%d" % tab)
 		await _shot("5_build_%d" % tab)
 	_battle._on_pressed("cancel")

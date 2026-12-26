@@ -127,7 +127,7 @@ func _ready() -> void:
 	%Menu.pressed.connect(_leave_for.bind(Game.MAIN_MENU))
 	Game.quality_changed.connect(_apply_quality)
 	_apply_quality()
-	Sounds.flat(field, "amb_meadow", -12.0, true)
+	Sounds.flat(field, _ambience(), -12.0, true)
 	_aim = soldier.position + Vector3(0, 1.2, -6)
 	_process(0.0)
 
@@ -149,6 +149,11 @@ func _baked() -> BakedGround:
 
 func _chunks() -> int:
 	return 9
+
+
+## What one hears all the time.
+func _ambience() -> String:
+	return "amb_meadow"
 
 
 func _height(_x: float, _z: float) -> float:
@@ -481,7 +486,7 @@ func _on_pressed(what: String) -> void:
 			var next := _gun_to_move()
 			if controls.mode != "play" and next:
 				_set_mode("draw", "heavy_gun" if next is HeavyGun else "gun")
-		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory", "nest", "mortar", "pit_mg", "pit_mortar", "pit_gun", "pit_tank":
+		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory", "bunker", "gun_bunker", "nest", "mortar", "pit_mg", "pit_mortar", "pit_gun", "pit_tank":
 			if controls.mode != "play" and yard.may(what) and (not what in ["nest", "mortar", "armoury"] or yard.arms and (what == "armoury" or yard.arms.is_open())):
 				_set_mode("draw", what)
 		"work_truck", "bulldozer", "crane":

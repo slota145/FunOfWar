@@ -3,7 +3,7 @@ extends Resource
 ## A voxel building as saved by tools/buildings/*.py: one byte per 10 cm voxel. Never edited by hand.
 ## Byte: bits 0-5 = palette index (0 = air, 63 = a window pane or wire net), bits 6-7 = soot (0-3).
 
-enum { PLASTER, BRICK, STONE, WOOD, TILE, GLASS, METAL, CLOTH }
+enum { PLASTER, BRICK, STONE, WOOD, TILE, GLASS, METAL, CLOTH, CONCRETE }
 
 const VOXEL := 0.1
 const PANE := 63

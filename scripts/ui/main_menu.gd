@@ -14,6 +14,7 @@ var _overlay: Screen
 
 func _ready() -> void:
 	%Play.pressed.connect(_go.bind(%Play, Game.BRIDGE))
+	%Beach.pressed.connect(_go.bind(%Beach, Game.BEACH))
 	%Range.pressed.connect(_go.bind(%Range, Game.RANGE))
 	%BattleTest.pressed.connect(_go.bind(%BattleTest, Game.BATTLE_TEST))
 	%Options.pressed.connect(_open_options)
@@ -76,8 +77,10 @@ func _on_overlay_closed(button: Button) -> void:
 
 func _refresh_texts() -> void:
 	_version.text = Game.version_label()
-	%Medal.visible = Game.best_waves() > 0
-	%Record.text = tr("MENU_RECORD") % Game.best_waves()
+	var waves := Game.best_waves()
+	var beach := BeachBattle.clock_text(Game.best_beach())
+	%Medal.visible = waves > 0 or Game.best_beach() > 0
+	%Record.text = tr("MENU_RECORD") % waves if Game.best_beach() == 0 else tr("MENU_BEACH_RECORD") % beach if waves == 0 else tr("MENU_RECORDS") % [waves, beach]
 	_on_update_state(Updater.state)
 
 

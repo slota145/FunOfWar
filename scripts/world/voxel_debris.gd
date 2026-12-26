@@ -58,7 +58,7 @@ func throw(at: Vector3, speed: Vector3, color: Color, material: int) -> void:
 			shape = Vector3(0.12, 0.09, 0.2)
 		VoxelModel.TILE:
 			shape = Vector3(0.18, 0.05, 0.22)
-		VoxelModel.STONE:
+		VoxelModel.STONE, VoxelModel.CONCRETE:
 			shape = Vector3(0.17, 0.13, 0.2) * _rng.randf_range(0.7, 1.2)
 		VoxelModel.GLASS:
 			shape = Vector3(0.09, 0.015, 0.07)

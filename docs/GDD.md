@@ -170,7 +170,21 @@ jak długo wytrzymamy.
 - **Betonowe bunkry**, które można stawiać i na klifach, i na płaskim terenie.
 - Ostrzału z okrętów w pierwszej wersji nie ma (autor go nie wybrał).
 
-Wygląd plaży, barek i bunkrów czeka na referencje autora.
+Wygląd według referencji autora: `beach_overview.jpg`, `beach_view.jpg`, `landing_craft.jpg`, `bunkers.jpg`.
+
+**Rozwiązania na próbę (do zmiany po testach):**
+
+- Mapa: dwa klify z przesmykiem pośrodku, za nimi baza. Na klify prowadzą drogi i schody, a z plaży dwa piaszczyste zbocza.
+  Większość wrogów idzie przesmykiem, część obchodzi klify bokiem.
+- Barka co 21 s na początku, co 4,5 s na końcu; przerwa skraca się o połowę co 3,5 minuty. W barce jest 6 do 8 ludzi.
+  Naraz walczy najwyżej 60 wrogów. Pierwszy czołg płynie po 3 minutach i 20 sekundach.
+- Barkę zatapiają dwa trafienia z działa, barkę z czołgiem trzy. Załoga odpływa cała i obrażona, a morze wyrzuca na brzeg trochę złomu.
+- Bunkier (12 złomu, najwyżej 6): trzech strzelców za szczeliną. Bunkier na działo (20 złomu, najwyżej 4): działo wskakuje
+  do środka jak do okopu, obok dwóch strzelców. Wybuchy na zewnątrz prawie nie szkodzą ludziom w środku. Działają też przy moście.
+- Szturm się nie kończy, więc wszystko dzieje się w jego trakcie: zbieracze dalej zbierają (chyba że wróg jest o krok),
+  strzelcy wracają z lazaretu, a gdy stoi kanciapa, brygadziści co 40 sekund łatają umocnienia.
+- Trudność, gdy gracz stoi bezczynnie (`tools/beach_sim.gd`): goła plaża wytrzymuje około 3 minut, okopy i dwa baraki około 5,
+  a pełna baza z bunkrami, bronią i czołgiem 8 do 10.
 
 ## Rozbudowa zaplecza
 

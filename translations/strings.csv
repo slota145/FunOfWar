@@ -300,3 +300,38 @@ PLAN_MORTAR,Moździerz,Mortar
 PLAN_MAKE_MORTAR,Moździerz,Mortar
 ITEM_MORTAR,Moździerz,Mortar
 MORTAR_READY,Moździerz stoi! Załoga zaraz przyjdzie.,The mortar is in place! Its crew is on the way.
+MENU_BRIDGE,Obrona mostu,Hold the bridge
+MENU_BEACH,Obrona plaży,Hold the beach
+MENU_RECORDS,"Rekord fal: %d
+Rekord plaży: %s","Best waves: %d
+Beach record: %s"
+MENU_BEACH_RECORD,"Rekord plaży:
+%s","Beach record:
+%s"
+BEACH_WELCOME,"Szykuj plażę na inwazję! Zaczną, gdy dasz znać. A potem już nie przestaną.",Get the beach ready for the invasion! They start when you say so. And then they never stop.
+BEACH_COMES,"Barki na horyzoncie! Działa je zatopią, zanim dobiją do brzegu.",Boats on the horizon! Guns can sink them before they land.
+BEACH_MENDS,Brygadziści łatają umocnienia.,The foremen are patching up the defences.
+BOAT_SUNK,Barka na dnie! Załoga wraca do domu wpław.,That boat is done for! The crew is swimming home.
+FERRY_SUNK,Barka z czołgiem zatopiona! Czołgi nie pływają.,The tank ferry is sunk! Tanks can't swim.
+BEACH_SCORE,"Plaża utrzymana przez: %s
+Zatopione barki: %d
+Unieszkodliwieni wrogowie: %d
+W tym przez Ciebie: %d
+Drzemki w lazarecie: %d","Beach held for: %s
+Boats sunk: %d
+Enemies knocked out: %d
+By you alone: %d
+Naps in the hospital: %d"
+BEACH_RECORD,Rekord plaży: %s,Beach record: %s
+SWIM_1,"Nie umiem pływać! A nie, jednak umiem.","I can't swim! Oh wait, I can."
+SWIM_2,A miał być rejs z obiadem!,They promised a cruise with dinner!
+SWIM_3,Moje suche skarpety!,My dry socks!
+SWIM_4,Wracam na statek. Obrażony!,Back to the ship. Offended!
+SWIM_5,Zimna! Zimna! Zimna!,Cold! Cold! Cold!
+PLAN_BUNKER,Bunkier,Bunker
+PLAN_GUN_BUNKER,Bunkier na działo,Gun bunker
+HINT_BUNKER,Betonowy bunkier: trzech strzelców za szczeliną. Pociski prawie im nie szkodzą.,Concrete bunker: three riflemen behind the slit. Shells hardly hurt them.
+HINT_GUN_BUNKER,"Bunkier na działo: postaw, a potem przetocz działo do środka przez wrota.","Gun bunker: build it, then roll a gun inside through the gates."
+RAISED_BUNKER,"Bunkier stoi! Strzelcy, do szczeliny!","The bunker is up! Riflemen, to the slit!"
+RAISED_GUN_BUNKER,Bunkier gotowy! Przetocz do niego działo.,The bunker is ready! Roll a gun into it.
+PLAN_SLIT,STRZAŁ W TĘ STRONĘ,FIRES THIS WAY

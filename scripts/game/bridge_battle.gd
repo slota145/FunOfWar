@@ -1,3 +1,4 @@
+class_name BridgeBattle
 extends PlayScreen
 ## The endless defence of the bridge. The enemy comes over it in ever greater waves and goes for our headquarters.
 ## Between the waves there is all the time in the world: the next one starts when the player says so.
@@ -26,7 +27,7 @@ const LOOKS: Array[String] = ["soldier", "soldier", "engineer", "soldier", "mach
 
 ## "quiet", "assault" or "lost".
 var phase := "quiet"
-var map := BridgeMap.new(_noise)
+var map := _make_map()
 ## Waves beaten so far.
 var wave := 0
 var hq := HQ_STRENGTH
@@ -64,7 +65,7 @@ var _end := CenterContainer.new()
 
 func _ready() -> void:
 	field.deep = map.is_deep
-	_record = Game.best_waves()
+	_record = _best()
 	super()
 	soldier.damage = 100.0
 	_load(soldier)
@@ -85,14 +86,26 @@ func _ready() -> void:
 		squad.append(man)
 		gun.crew[i] = man.body
 	_give_posts()
+	_welcome_player()
 	_ways.find(BridgeMap.START, HQ)  # its first look at the country takes a moment
+
+
+func _welcome_player() -> void:
 	_say("BRIDGE_WELCOME", 14.0)
 
 
 # --- the place ---
 
+func _make_map() -> BridgeMap:
+	return BridgeMap.new(_noise)
+
+
+func _best() -> int:
+	return Game.best_waves()
+
+
 func _baked() -> BakedGround:
-	return load(BridgeMap.BAKED) if ResourceLoader.exists(BridgeMap.BAKED) else null
+	return load(map.baked_file()) if ResourceLoader.exists(map.baked_file()) else null
 
 
 func _paper() -> Texture2D:
@@ -155,7 +168,12 @@ func _no_building(at: Vector3) -> bool:
 
 ## Buildings must not close the road, hide the headquarters from view or stand among the wounded.
 func _keep_clear(at: Vector3) -> bool:
-	return at.z < 9.0 or absf(at.x - _road(at.z)) < 2.3 or _flat_far(at, HQ) < 7.0 or _flat_far(at, BED) < 2.6
+	return at.z < 9.0 or _closes_way(at)
+
+
+## The same for bunkers, which may stand anywhere else.
+func _closes_way(at: Vector3) -> bool:
+	return absf(at.x - _road(at.z)) < 2.3 or _flat_far(at, HQ) < 7.0 or _flat_far(at, BED) < 2.6
 
 
 func _lorry_way() -> PackedVector3Array:
@@ -209,6 +227,7 @@ func _tell(key: String) -> void:
 
 func _fill_yard() -> void:
 	yard.keep_clear = _keep_clear
+	yard.closes_way = _closes_way
 	yard.no_building = _no_building
 	var big := Scrapyard.new(yard, BridgeMap.scrap_places(_on_ground))
 	field.add_child(big)
@@ -221,15 +240,33 @@ func _fill_yard() -> void:
 		if solid.strength > 0.0:
 			yard.works.append({"kind": "sandbags", "at": solid.at, "yaw": solid.yaw, "long": solid.half.x * 2.0, "solid": solid})
 	_armour = Armour.new(field, tanks, enemy_tanks, yard.big.roads())
-	_armour.goals = PackedVector3Array([Vector3(0, 1.2, -1.0), Vector3(0, 1.5, RIVER), Vector3(0, 1.5, -26.0)])
+	_place_armour()
 	_armour.dugouts = yard.dugouts
 	_armour.keep_off = func(at: Vector3) -> bool: return _in_front_of_guns(at) or _flat_far(at, HQ) < 7.0 or _no_building(at)
 	yard.give("scrap", 16)
 	yard.give("fuel", 3)
 
 
+func _place_armour() -> void:
+	_armour.goals = PackedVector3Array([Vector3(0, 1.2, -1.0), Vector3(0, 1.5, RIVER), Vector3(0, 1.5, -26.0)])
+
+
+func _scenery() -> Node3D:
+	return BridgeScenery.new(field, map)
+
+
+## Where our first gun stands.
+func _gun_place() -> Vector3:
+	return GUN
+
+
+## Walls of bags that are there from the start: [place, turn].
+func _first_bags() -> Array[Array]:
+	return [[Vector3(-3.6, 0, 7.0), 0.0], [Vector3(-5.6, 0, 7.0), 0.0], [Vector3(6.0, 0, 8.4), 0.0]]
+
+
 func _add_world() -> void:
-	field.add_child(BridgeScenery.new(field, map))
+	field.add_child(_scenery())
 	_prop("big_tent", HQ, 0.25, Vector3(3.3, 1.5, 2.6), "hq")
 	_hq_solid = field.solids[-1]
 	_flag(HQ + Vector3(4.3, 0, -1.6))
@@ -239,13 +276,13 @@ func _add_world() -> void:
 	Yard.make_sign(field, _on_ground(HQ) + Vector3(0, 3.9, 0)).text = tr("SIGN_HQ")
 	Yard.make_sign(field, _on_ground(HOSPITAL) + Vector3(0, 3.9, 0)).text = tr("SIGN_HOSPITAL")
 	_prop("field_kitchen", Vector3(1.5, 0, 31), -0.5, Vector3(0.6, 0.8, 1.0))
-	_prop("ammo_crate", GUN + Vector3(3.4, 0, 2.2), 0.3, Vector3(0.5, 0.2, 0.3))
+	_prop("ammo_crate", _gun_place() + Vector3(3.4, 0, 2.2), 0.3, Vector3(0.5, 0.2, 0.3))
 	gun = FieldGun.new(field)
-	gun.place(_on_ground(GUN), 0.0)
+	gun.place(_on_ground(_gun_place()), 0.0)
 	gun.tanks = enemy_tanks
 	guns.append(gun)
 	# a first wall of bags on each side of the road, the rest is up to the player
-	for at: Array in [[Vector3(-3.6, 0, 7.0), 0.0], [Vector3(-5.6, 0, 7.0), 0.0], [Vector3(6.0, 0, 8.4), 0.0]]:
+	for at in _first_bags():
 		_prop("sandbags_straight", at[0], at[1], Vector3(1.0, 0.5, 0.23))
 		field.solids[-1].strength = Yard.BAGS_STRENGTH
 
@@ -295,7 +332,7 @@ func _give_posts() -> void:
 		if helpers[i].machine == null and not _is_crew(helpers[i].body):
 			men.append(_fighters[i])
 	for i in 18:  # without cover they stand in the open
-		var open := _on_ground(Vector3(-7.0 + (i % 6) * 2.6, 0, 13.0 + i / 6 * 2.0))
+		var open := _on_ground(_open_place(i))
 		if not _in_front_of_guns(open):
 			spots.append(open)
 	for one in men:
@@ -306,7 +343,31 @@ func _give_posts() -> void:
 		one.post = free[0] if not free.is_empty() else one.body.position
 
 
-## Spots in finished trenches and behind bags from which one can shoot at the bridge.
+func _open_place(i: int) -> Vector3:
+	@warning_ignore("integer_division")
+	return Vector3(-7.0 + (i % 6) * 2.6, 0, 13.0 + i / 6 * 2.0)
+
+
+## Where the enemy comes from, as seen from behind some bags.
+func _exit_for(_at: Vector3) -> Vector3:
+	return Vector3(0, 0, RIVER)
+
+
+## What one should see from a good place there.
+func _goals_for(_at: Vector3) -> Array[Vector3]:
+	return [Vector3(0, 1.3, -1.0), Vector3(0, 1.6, RIVER)]
+
+
+## Whether somebody may wait for the enemy there at all, and how good the distance is (less is better).
+func _is_post(at: Vector3) -> bool:
+	return at.z >= 0.5 and Vector2(at.x, at.z).length() <= 26.0
+
+
+func _off_line(at: Vector3) -> float:
+	return absf(Vector2(at.x, at.z).length() - 10.0) * 0.08
+
+
+## Spots in bunkers, in finished trenches and behind bags from which one can shoot at the bridge.
 func _cover() -> Array[Vector3]:
 	var found: Array[Dictionary] = []
 	for line in yard.lines:
@@ -319,29 +380,30 @@ func _cover() -> Array[Vector3]:
 					+ (line["front"] as Vector3) * -Yard.STEP_ROW  # on the step
 			if field.terrain.change_at(at.x, at.z) < -0.4:
 				found.append({"at": at, "worth": 2.0})
+	for house in yard.houses:
+		if house.kind in Yard.SLITS and house.integrity() > Yard.RUIN:
+			for own: Vector3 in Yard.SLITS[house.kind]:
+				found.append({"at": house.to_global(own), "worth": 10.0})
 	for solid in field.solids:
 		if solid.strength <= 0.0 or solid.has_meta("nest"):
 			continue
 		for x: float in [-0.5, 0.5]:
 			var a := solid.at + Vector3(x * solid.half.x, 0, 0.62).rotated(Vector3.UP, solid.yaw)
 			var b := solid.at + Vector3(x * solid.half.x, 0, -0.62).rotated(Vector3.UP, solid.yaw)
-			var exit := Vector3(0, 0, RIVER)
+			var exit := _exit_for(solid.at)
 			found.append({"at": a if a.distance_to(exit) > b.distance_to(exit) else b, "worth": 1.0})
 	var out: Array[Vector3] = []
 	for one in found:
 		var at: Vector3 = one["at"]
-		if at.z < 0.5 or _in_front_of_guns(at) or field.is_deep(at.x, at.z) or _flat_far(field.push_out(at, PlayerSoldier.RADIUS), at) > 0.05:
+		if not _is_post(at) or _in_front_of_guns(at) or field.is_deep(at.x, at.z) or _flat_far(field.push_out(at, PlayerSoldier.RADIUS), at) > 0.05:
 			continue
 		one["at"] = _on_ground(at)
-		var far := Vector2(at.x, at.z).length()
-		if far > 26.0:
-			continue
 		var from: Vector3 = one["at"] + Vector3(0, 1.45, 0)
-		for goal: Vector3 in [Vector3(0, 1.3, -1.0), Vector3(0, 1.6, RIVER)]:
+		for goal in _goals_for(at):
 			var hit := field.cast(from + (goal - from).normalized() * 1.7, goal)
 			if hit.is_empty() or (hit["position"] as Vector3).distance_to(goal) < 1.5:
 				one["worth"] = float(one["worth"]) + 1.5
-		one["worth"] = float(one["worth"]) - absf(far - 10.0) * 0.08
+		one["worth"] = float(one["worth"]) - _off_line(at)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["worth"] > b["worth"])
 	for one in found:
 		if float(one["worth"]) > 1.5:
@@ -377,7 +439,7 @@ func _step_helper(helper: Helper, delta: float) -> void:
 			one.release(one.crew.find(man))
 	if _called.has(helper) and _go_to_gun(helper, delta):
 		return
-	if phase != "assault" or helper.wants_work():
+	if phase != "assault" or _keeps_working(helper):
 		helper.step(delta)
 		return
 	if man.cargo != "":
@@ -393,6 +455,11 @@ func _step_helper(helper: Helper, delta: float) -> void:
 		head.post = beside if _flat_far(beside, man.position) > 2.5 else man.position
 	head.step(delta)
 	head.post = post
+
+
+## Whether he has something better to do in a battle than to shoot.
+func _keeps_working(helper: Helper) -> bool:
+	return helper.wants_work()
 
 
 ## On the way to a gun that needs a second pair of hands. False once it does not need them any more.
@@ -526,31 +593,45 @@ func start_wave() -> void:
 	_say("WAVE_COMES", 5.0)
 
 
-func _arrive() -> void:
-	var man := PlayerSoldier.new(field, "enemy_" + LOOKS[randi() % LOOKS.size()])
+static func enemy_man(field_: Battlefield) -> PlayerSoldier:
+	var man := PlayerSoldier.new(field_, "enemy_" + LOOKS[randi() % LOOKS.size()])
 	man.rig.take("enemy_rifle")
 	man.side = -1
 	man.damage = 25.0
 	man.speed = randf_range(2.6, 3.2)
+	return man
+
+
+func _arrive() -> void:
+	var man := enemy_man(field)
 	field.add_child(man)
 	man.position = _on_ground(Vector3(_road(ENEMY_FROM) + randf_range(-5, 5), 0, ENEMY_FROM + randf_range(-1.5, 1.5)))
 	man.rotation.y = PI
+	var lane := randf_range(-2.3, 2.3)
+	_send_out(man, [Vector3(lane * 1.6, 0, RIVER - BRIDGE_LONG - 2.0), Vector3(lane, 0, RIVER + BRIDGE_LONG + 1.5)])
+
+
+## A new enemy goes for our headquarters, first to these places.
+func _send_out(man: PlayerSoldier, stages: Array[Vector3]) -> void:
 	field.people.append(man)
 	man.fell.connect(_on_enemy_fell)
 	var head := Trooper.new(man, _ways)
-	var lane := randf_range(-2.3, 2.3)
-	head.stages = [Vector3(lane * 1.6, 0, RIVER - BRIDGE_LONG - 2.0), Vector3(lane, 0, RIVER + BRIDGE_LONG + 1.5)]
+	head.stages = stages
 	head.post = _on_ground(HQ + Vector3(randf_range(-2.0, 4.0), 0, -4.5))
 	head.prey = _hq_solid
 	enemies.append(head)
 
 
-func _arrive_tank() -> void:
+func _enemy_tank() -> Tank:
 	var one := Tank.new(field, "enemy_medium_tank")
 	one.side = -1
 	one.health = 3.2
 	one.set_reload(6.5)
-	one.place(_on_ground(Vector3(_road(ENEMY_FROM), 0, ENEMY_FROM)), PI)
+	return one
+
+
+## It is on the field now and goes this way.
+func _send_tank(one: Tank, way: Array[Vector3]) -> void:
 	one.board(SoldierRig.new("enemy_tanker"))
 	enemy_tanks.append(one)
 	one.destroyed.connect(func() -> void:
@@ -558,13 +639,18 @@ func _arrive_tank() -> void:
 		if manned or tank:
 			knocked_by_player += 1
 		_say("TANK_DOWN", 4.0))
+	_tank_minds[one] = {"way": way, "look": 0.0, "aim": Vector3.INF, "stuck": 0.0}
+
+
+func _arrive_tank() -> void:
+	var one := _enemy_tank()
+	one.place(_on_ground(Vector3(_road(ENEMY_FROM), 0, ENEMY_FROM)), PI)
 	# down the road through the village and over the bridge
 	var way: Array[Vector3] = []
 	for z in range(int(ENEMY_FROM) + 8, -20, 8):
 		way.append(Vector3(_road(z), 0, z))
 	way.append_array([Vector3(0, 0, -16), Vector3(0, 0, 2), Vector3(-0.5, 0, 14), Vector3(-3, 0, 19)])
-	_tank_minds[one] = {"way": way, "look": 0.0, "aim": Vector3.INF,
-		"stuck": 0.0}
+	_send_tank(one, way)
 
 
 ## It rolls slowly to the headquarters and shoots at whatever it sees.
@@ -590,6 +676,7 @@ func _lead_tank(one: Tank, delta: float) -> void:
 		if float(mind["stuck"]) > 2.0:
 			mind["stuck"] = 0.0
 			_clear_way(one)
+			_look_for_way(one)
 	one.step(delta, throttle, steer, aim if aim != Vector3.INF else one.position - one.basis.z * 12.0 + Vector3.UP, aim != Vector3.INF)
 
 
@@ -615,6 +702,9 @@ func _tank_target(one: Tank) -> Vector3:
 			near = man.position + Vector3(0, 0.7, 0)
 	if near != Vector3.INF:
 		goals.append(near)
+	for house in yard.houses:  # at the slit
+		if house.kind in Yard.SLITS and _flat_far(house.position, one.position) < 30.0 and randf() < 0.5 and house.integrity() > Yard.RUIN:
+			goals.append(house.to_global(Vector3(randf_range(-1.0, 1.0), 1.3, house.model.origin.z * VoxelModel.VOXEL * 0.7)))
 	for goal in goals:
 		if from.distance_to(goal) > 34.0:
 			continue
@@ -622,6 +712,10 @@ func _tank_target(one: Tank) -> Vector3:
 		if hit.is_empty() or hit.get("solid") == _hq_solid or hit.get("node") is Tank and (hit["node"] as Tank).side > 0 or (hit["position"] as Vector3).distance_to(goal) < 3.0:
 			return goal
 	return Vector3.INF
+
+
+func _look_for_way(_one: Tank) -> void:
+	pass
 
 
 ## Bags in front of the tracks are crushed after a while.
@@ -709,6 +803,12 @@ func _run_assault(delta: float) -> void:
 		_tanks_coming -= 1
 		_next_tank = _clock + 16.0
 		_arrive_tank()
+	_step_enemies(delta)
+	if phase == "assault" and enemies_left() == 0:
+		_beat_wave()
+
+
+func _step_enemies(delta: float) -> void:
 	for head: Trooper in enemies.duplicate():
 		if head.gave_up:
 			field.effects.burst("smoke", head.body.position + Vector3.UP, Vector3.UP, Color(0.96, 0.95, 0.90, 0.9))
@@ -722,8 +822,6 @@ func _run_assault(delta: float) -> void:
 	for one in enemy_tanks:
 		if not one.wrecked:
 			_lead_tank(one, delta)
-	if phase == "assault" and enemies_left() == 0:
-		_beat_wave()
 
 
 func _crew_changed() -> void:
@@ -859,6 +957,16 @@ func _show_state() -> void:
 	hud.news = tr("HOSPITAL_WAIT") % ceili(_nap) if soldier.down else tr(_news) if _news_left > 0.0 else ""
 
 
+func _score() -> String:
+	return tr("END_SCORE") % [wave, knocked, knocked_by_player, gun.shots, naps]
+
+
+func _record_line() -> String:
+	if wave == 0 and _record == 0:
+		return ""
+	return tr("END_CONJURED") if yard.conjured else tr("END_RECORD") if wave > _record else (tr("MENU_RECORD") % _record).replace("\n", " ")
+
+
 func _finish() -> void:
 	phase = "lost"
 	_set_mode("play")
@@ -883,15 +991,15 @@ func _finish() -> void:
 	var words := Label.new()
 	words.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	words.text = tr("END_SCORE") % [wave, knocked, knocked_by_player, gun.shots, naps]
+	words.text = _score()
 	rows.add_child(words)
 	var best := Label.new()
 	best.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	best.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	best.add_theme_color_override("font_color", Color("ffd15a"))
 	best.add_theme_font_size_override("font_size", 30)
-	best.text = tr("END_CONJURED") if yard.conjured else tr("END_RECORD") if wave > _record else (tr("MENU_RECORD") % _record).replace("\n", " ")
-	best.visible = wave > 0 or _record > 0
+	best.text = _record_line()
+	best.visible = best.text != ""
 	rows.add_child(best)
 	for button: Array in [["END_AGAIN", scene_file_path], ["PAUSE_MENU", Game.MAIN_MENU]]:
 		var one := Button.new()

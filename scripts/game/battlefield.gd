@@ -12,6 +12,7 @@ signal struck(solid: Solid, damage: float, side: int)
 const STEP := 0.45
 const BODY := 1.6
 const SHELL_SPEED := 85.0
+const FOAM := Color("dfeef2")
 
 
 ## A box standing on the ground: a prop, a tree, a target or a vehicle.
@@ -46,6 +47,8 @@ var woods := Woods.new()
 var people: Array[PlayerSoldier] = []
 ## (x, z) -> whether the water is too deep to walk there. Unset: no water.
 var deep: Callable
+## Height of the water, where there is any: bullets and blasts splash there.
+var water := -INF
 ## Flying shells: {"node", "way", "left", "power", "crater", "from"}.
 var _grenades: Array[Dictionary] = []
 var _shells: Array[Dictionary] = []
@@ -134,6 +137,15 @@ func solids_near(at: Vector3, radius: float) -> Array[Solid]:
 
 func is_deep(x: float, z: float) -> bool:
 	return deep.is_valid() and deep.call(x, z)
+
+
+func _is_wet(at: Vector3) -> bool:
+	return at.y < water if water > -INF else is_deep(at.x, at.z)
+
+
+## What happens under the water is seen on its surface.
+func _on_top(at: Vector3) -> Vector3:
+	return Vector3(at.x, maxf(at.y, water), at.z)
 
 
 # --- where one can stand ---
@@ -304,7 +316,7 @@ func bullet(from: Vector3, towards: Vector3, shooter: PlayerSoldier = null, dama
 	var back := (from - at).normalized()
 	match hit["kind"]:
 		"ground":
-			effects.burst("dust", at, Vector3.UP, Color("dfeef2") if is_deep(at.x, at.z) else Effects.EARTH)
+			effects.burst("dust", _on_top(at), Vector3.UP, FOAM if _is_wet(at) else Effects.EARTH)
 		"wall":
 			if not (hit["node"] as VoxelBuilding).has_meta("sturdy"):
 				(hit["node"] as VoxelBuilding).explode(at, VoxelBuilding.BULLET)
@@ -393,8 +405,12 @@ func _process(delta: float) -> void:
 ## [param side]: whose it is; it does not hurt its own people.
 func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, by: PlayerSoldier = null, bite := 130.0) -> void:
 	effects.flash(at + Vector3.UP * 0.5, 6.0)
-	effects.burst("blast", at)
-	effects.burst("smoke", at, Vector3.UP, Color(0.35, 0.32, 0.29, 0.8))
+	if at.y < water:
+		effects.burst("blast", _on_top(at), Vector3.UP, FOAM)
+		effects.burst("smoke", _on_top(at), Vector3.UP, Color(0.90, 0.95, 0.96, 0.8))
+	else:
+		effects.burst("blast", at)
+		effects.burst("smoke", at, Vector3.UP, Color(0.35, 0.32, 0.29, 0.8))
 	Sounds.at(self, "explosion_big", at, -2.0)
 	shaken.emit(at, crater)
 	for building in buildings:
@@ -415,6 +431,8 @@ func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, b
 	var struck_node: Variant = hit.get("node")
 	if struck_node is Tank and (struck_node as Tank).side != side:
 		(struck_node as Tank).hurt(crater)
+	elif struck_node is LandingCraft and side > 0:
+		(struck_node as LandingCraft).hurt(crater)
 	var reach := crater * 2.3
 	for man: PlayerSoldier in people.duplicate():
 		if man.down or man.side == side or side == 0:
@@ -423,6 +441,10 @@ func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, b
 		if far < reach:
 			# whoever stands in a trench is safe from what bursts above
 			var shelter := 0.35 if terrain.change_at(man.position.x, man.position.z) < -0.4 and at.y > man.position.y + 0.5 else 1.0
+			if shelter == 1.0 and not buildings.is_empty():  # concrete stops a blast outside, not one that comes in
+				var roof := roof_over(man.position)
+				if roof and roof.kind in Yard.SLITS and roof_over(Vector3(at.x, man.position.y, at.z)) != roof:
+					shelter = 0.12
 			man.hurt(bite * (1.0 - far / reach * 0.75) * shelter, at, by)
 
 

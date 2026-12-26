@@ -93,25 +93,66 @@ func _init(noise: FastNoiseLite) -> void:
 	_hills.resize(_size * _size)
 	_hills.fill(1.0)
 	_fields.resize(_size * _size)
-	for one: Array in ROADS:
+	for one: Array in roads():
 		for i in range(1, one[0].size()):
 			_draw_line(_roads, one[0][i - 1], one[0][i], one[1])
-	for z in range(-80, 80, 2):
+	for z in range(_road_from(), 80, 2):
 		_draw_line(_roads, Vector2(road(z), z), Vector2(road(z + 2), z + 2), 1.7)
-	for i in range(1, BROOK.size()):
-		_draw_line(_brook, BROOK[i - 1], BROOK[i], 0.0)
+	var stream := brook()
+	for i in range(1, stream.size()):
+		_draw_line(_brook, stream[i - 1], stream[i], 0.0)
 	var flats: Array[Array] = [[HQ, 6.0], [HOSPITAL, 6.0], [FUEL, 8.0], [JUNK, 4.5], [GUN, 4.0], [Vector3(30, 0, 29), 9.0], [Vector3(30, 0, 18), 7.5],
-		[UNLOADING, 4.5], [PUMP + Vector3(0, 0, 1), 6.0], [Vector3(BIG_JUNK.x + 4, 0, 22), 7.0], [FARM + Vector3(6, 0, 0), 5.0]]
-	for house: Array in HOUSES:
+		[UNLOADING, 4.5], [PUMP + Vector3(0, 0, 1), 6.0], [Vector3(BIG_JUNK.x + 4, 0, 22), 7.0]]
+	for house: Array in houses():
 		flats.append([house[1], house[3]])
+	flats.append_array(_more_flats())
 	for flat in flats:
 		_draw_flat(flat[0], flat[1])
-	for field: Array in FIELDS:
+	for field: Array in fields():
 		_draw_field(field)
 
 
 func noise() -> FastNoiseLite:
 	return _noise
+
+
+# --- what other places have instead ---
+
+func baked_file() -> String:
+	return BAKED
+
+
+func houses() -> Array[Array]:
+	return HOUSES
+
+
+func fields() -> Array[Array]:
+	return FIELDS
+
+
+func roads() -> Array[Array]:
+	return ROADS
+
+
+func brook() -> Array[Vector2]:
+	return BROOK
+
+
+func dense_woods() -> Array[Vector3]:
+	return WOODS
+
+
+## Height of the water.
+func water() -> float:
+	return WATER
+
+
+func _road_from() -> int:
+	return -80
+
+
+func _more_flats() -> Array[Array]:
+	return [[FARM + Vector3(6, 0, 0), 5.0]]
 
 
 func _column(at: float) -> int:
@@ -300,7 +341,7 @@ func bake() -> BakedGround:
 ## How likely a tree is here, 0 to 1.
 func woods_at(x: float, z: float) -> float:
 	var out := 0.012
-	for one in WOODS:
+	for one in dense_woods():
 		var far := Vector2(x - one.x, z - one.y).length() / one.z
 		if far < 1.2:
 			out = maxf(out, smoothstep(1.15, 0.8, far + _noise.get_noise_2d(x * 3.0, z * 3.0) * 0.25) * 0.8)
@@ -320,4 +361,4 @@ func is_wild(x: float, z: float, room: float) -> bool:
 		return false
 	if absf(x) < 9.0 and z > -34.0 and z < 0.0:
 		return false  # a free field of fire
-	return HOUSES.all(func(h: Array) -> bool: return Vector2(x - h[1].x, z - h[1].z).length() > float(h[3]) + room)
+	return houses().all(func(h: Array) -> bool: return Vector2(x - h[1].x, z - h[1].z).length() > float(h[3]) + room)
