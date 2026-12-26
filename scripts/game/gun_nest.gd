@@ -56,7 +56,11 @@ func owns(other: Battlefield.Solid) -> bool:
 	return other == solid
 
 
-func roll_to(_at: Vector3, _wanted: float, _ways: PathMap) -> bool:
+func roll_to(_at: Vector3, _wanted: float, _ways: PathMap, _first := Vector3.INF) -> bool:
+	return false
+
+
+func can_move() -> bool:
 	return false
 
 

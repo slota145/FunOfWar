@@ -27,16 +27,16 @@ var job := {}
 ## Key of what he is doing, for the player.
 var mood := "MOOD_IDLE"
 var home := Vector3.ZERO
-## The machine he works with, or null. In charge: he has reached it; at the wheel: he sits in it.
-var machine: Machine
+## The machine or the tank he works with, or null. In charge: he has reached it; at the wheel: he sits in it.
+var machine: Node3D
 var in_charge := false
 var at_wheel := false
 var _to_wheel := true
 var _way := PackedVector3Array()
 ## The plan for which he brings material, from the pile or from farther away.
 var _fetching: Yard.Plan
-## The machine for which he gets a drum.
-var _thirsty: Machine
+## The machine or the tank for which he gets a drum or a piece of scrap.
+var _client: Node3D
 var _rest := 0.0
 var _stuck := 0.0
 ## Seconds for which he squeezes past somebody who stands in the way.
@@ -77,7 +77,7 @@ func give_order(new_order: String) -> void:
 func _start_afresh() -> void:
 	job = {}
 	_fetching = null
-	_thirsty = null
+	_client = null
 	_way.clear()
 	_rest = 0.0
 
@@ -212,7 +212,7 @@ func step(delta: float) -> void:
 		_wait(delta)
 		return
 	mood = "MOOD_" + str(job["do"]).to_upper()
-	if job["do"] == "refuel" and _await_machine(delta):
+	if job["do"] == "refuel" and job["target"] is Machine and _await_machine(delta):
 		return
 	if _at_job():
 		_way.clear()
@@ -239,8 +239,9 @@ func _may(one: Dictionary) -> bool:
 func _choose() -> Dictionary:
 	var cargo := body.cargo
 	var before := _fetching
+	var client := _client
 	_fetching = null
-	_thirsty = null
+	_client = null
 	if not wishes.is_empty() and cargo == "":
 		return _next_wish()
 	if order == "follow":
@@ -249,6 +250,8 @@ func _choose() -> Dictionary:
 	if not ammunition.is_empty():
 		return ammunition
 	if cargo != "":
+		if cargo == "scrap" and is_instance_valid(client) and not _repair().is_empty():
+			return _repair()
 		if order == "build":
 			# first the plan for which he took it
 			var wanting := yard.plans.duplicate()
@@ -261,6 +264,8 @@ func _choose() -> Dictionary:
 					return yard.offer("deliver", plan)
 		if cargo == "fuel" and not _refuel().is_empty():
 			return _refuel()
+		if cargo == "scrap" and order == "build" and not _repair().is_empty():
+			return _repair()
 		if not yard.is_full(cargo):
 			return yard.offer("store", cargo)
 		var here := yard.offer("drop", null)  # no room in the pile
@@ -276,6 +281,9 @@ func _choose() -> Dictionary:
 	var thirsty := _refuel()
 	if not thirsty.is_empty():
 		return thirsty
+	var broken := _repair()
+	if not broken.is_empty():
+		return broken
 	# plans in the order in which the player placed them; where a mate works already, only if nothing else is left
 	for together: bool in [false, true]:
 		for plan in yard.plans:
@@ -296,20 +304,29 @@ func _choose() -> Dictionary:
 
 ## A machine that runs dry: a drum from the pile, or straight from the pump, and off to it.
 func _refuel() -> Dictionary:
-	if yard.big == null:
-		return {}
-	for one in yard.big.machines:
-		if not one.runs_dry() or _mate_at(one) or mates.any(func(m: Helper) -> bool: return m != self and m._thirsty == one):
+	return _serve("refuel", "fuel", yard.engines().filter(func(e: Node3D) -> bool: return e.call("runs_dry")))
+
+
+## A tank that was hit: scrap from the pile, and a hammer.
+func _repair() -> Dictionary:
+	var all: Array[Node3D] = []
+	all.assign(yard.broken())
+	return _serve("repair", "scrap", all)
+
+
+func _serve(do: String, kind: String, all: Array[Node3D]) -> Dictionary:
+	for one in all:
+		if _mate_at(one) or mates.any(func(m: Helper) -> bool: return m != self and m._client == one):
 			continue
-		var work := yard.offer("refuel", one)
+		var work := yard.offer(do, one)
 		if not _may(work):
 			continue
-		if body.cargo == "fuel":
-			_thirsty = null
+		if body.cargo == kind:
+			_client = null
 			return work
 		if body.cargo == "":
-			_thirsty = one
-			return yard.offer("take", "fuel") if int(yard.stock["fuel"]) > _mates_with("take", "fuel") else _source("fuel")
+			_client = one
+			return yard.offer("take", kind) if int(yard.stock[kind]) > _mates_with("take", kind) else _source(kind)
 	return {}
 
 
@@ -391,14 +408,16 @@ func _at_job() -> bool:
 	match job["do"]:
 		"deliver", "build":
 			var far: float = job["target"].far(at)
+			if job["target"].kind in Factory.MAKES:  # everybody to his own side of it, unless there is no way
+				return far < 1.1 and (_tries > 0 or _stuck > 0.7 or Machine.flat_far(at, _spot()) < 0.7)
 			# beside bags and wire, not in the middle of them
 			return far < 1.1 and (far > 0.28 or job["target"].kind == "trench" or job["do"] == "deliver")
 		"store", "take", "arm", "disarm":
 			return yard._pile_far(job["target"], at) < 0.9
 		"pump":
 			return Vector2(at.x - yard.pump_at.x, at.z - yard.pump_at.z).length() < 0.45
-		"refuel":
-			return (job["target"] as Machine).far(at) < 1.0
+		"refuel", "repair":
+			return float(job["target"].far(at)) < 1.0
 		"rummage":
 			return yard.junk_far(at) < 0.75
 	return Vector2(at.x - job["at"].x, at.z - job["at"].z).length() < 0.9
@@ -416,6 +435,10 @@ func _spot() -> Vector3:
 		var side := signf(plan.to_own(body.position).z)
 		if plan.is_large():
 			var along := fposmod(number * 0.38 + 0.2, 1.0) * 2.0 - 1.0
+			if plan.kind in Factory.MAKES:  # all around it
+				var away := [Vector3(along * plan.half.x, 0, -plan.half.z - 0.7), Vector3(plan.half.x + 0.7, 0, along * plan.half.z),
+					Vector3(-plan.half.x - 0.7, 0, along * plan.half.z), Vector3(along * plan.half.x, 0, plan.half.z + 0.6)]
+				return at + (away[number % 4] as Vector3).rotated(Vector3.UP, plan.yaw)
 			if number % 3 == 0:
 				return at + Vector3(along * plan.half.x, 0, (side if side != 0.0 else 1.0) * (plan.half.z + 0.7)).rotated(Vector3.UP, plan.yaw)
 			return at + Vector3((1.0 if number % 3 == 1 else -1.0) * (plan.half.x + 0.7), 0, along * plan.half.z).rotated(Vector3.UP, plan.yaw)
@@ -427,12 +450,12 @@ func _spot() -> Vector3:
 
 # --- at a machine ---
 
-func take_machine(one: Machine) -> void:
+func take_machine(one: Node3D) -> void:
 	_start_afresh()
 	if body.cargo != "":
 		yard.act(body, yard.offer("drop", null), 0.0)
 	machine = one
-	one.driver = self
+	one.set("driver", self)
 	in_charge = false
 	at_wheel = false
 	_to_wheel = true
@@ -443,8 +466,8 @@ func take_machine(one: Machine) -> void:
 func leave_machine() -> void:
 	if at_wheel:
 		_step_out()
-	machine.driver = null
-	machine.stop()
+	machine.set("driver", null)
+	machine.call("stop")
 	machine = null
 	in_charge = false
 	_start_afresh()
@@ -461,10 +484,10 @@ func climb_in() -> void:
 
 func _step_out() -> void:
 	at_wheel = false
-	var rig := machine.leave()
+	var rig: SoldierRig = machine.call("leave")
 	body.add_child(rig)
 	body.show()
-	var at := yard.field.push_out(machine.door(), PlayerSoldier.RADIUS)
+	var at := yard.field.push_out(machine.call("door"), PlayerSoldier.RADIUS)
 	body.position = Vector3(at.x, yard.field.terrain.height_at(at.x, at.z), at.z)
 	if not body in yard.field.people and body.has_meta("counted"):
 		yard.field.people.append(body)
@@ -472,18 +495,18 @@ func _step_out() -> void:
 
 
 func _work_machine(delta: float) -> void:
-	if boss == null or boss.order == "follow" or body.down or machine.crew and not at_wheel:
+	if boss == null or boss.order == "follow" or body.down or machine.get("crew") and not at_wheel:
 		leave_machine()
 		return
 	if at_wheel:
 		body.position = machine.position
-		mood = machine.mood
+		mood = machine.get("mood")
 		return
 	_keep_apart(delta)
 	if not _to_wheel:
 		return  # he loads by hand, see Scrapyard
-	mood = "MOOD_TO_MACHINE"
-	var door := machine.door()
+	mood = "MOOD_TO_TANK" if machine is Tank else "MOOD_TO_MACHINE"
+	var door: Vector3 = machine.call("door")
 	if Machine.flat_far(body.position, door) > 1.0:
 		if not _walk(delta, door):
 			_tries = 0
@@ -496,7 +519,7 @@ func _work_machine(delta: float) -> void:
 		yard.field.people.erase(body)
 	body.remove_child(body.rig)
 	body.hide()
-	machine.board(body.rig)
+	machine.call("board", body.rig)
 	Sounds.at(yard.field, "voice_yes", machine.position, -8.0)
 
 
@@ -524,15 +547,16 @@ func fill_drums(delta: float) -> void:
 	_to_wheel = false
 	var full := body.cargo == "fuel"
 	mood = "MOOD_DRUMS" if full else "MOOD_PUMP"
-	var place := machine.bed() + Vector3(0, 0, 1.75) if full else yard.pump_at
+	var truck: Machine = machine
+	var place := truck.bed() + Vector3(0, 0, 1.75) if full else yard.pump_at
 	var far := Machine.flat_far(body.position, place)
-	if far > 0.45 and not (full and machine.far(body.position) < 0.7):
+	if far > 0.45 and not (full and truck.far(body.position) < 0.7):
 		if not _walk(delta, place):
 			_tries = 0
 		return
 	_way.clear()
 	_nearest = 1000.0
-	yard.act(body, yard.offer("pump" if not full else "refuel" if machine.wants_fuel() else "stow", machine if full else null), delta)
+	yard.act(body, yard.offer("pump" if not full else "refuel" if truck.wants_fuel() else "stow", truck if full else null), delta)
 
 
 # --- walking ---

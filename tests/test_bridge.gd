@@ -151,7 +151,7 @@ func _check_waves() -> void:
 						tank.hurt(50.0)
 		check(met > 4 and _battle.wave == wave + 1, "wave %d came and was beaten (%d at once)" % [wave + 1, met])
 	check(_battle.phase == "quiet" and _battle.enemy_tanks.is_empty(), "after the last tank there is always another wave")
-	check(_battle.yard.loose.size() == 2 * _battle.WRECK_SCRAP, "wrecks are left as scrap (%d)" % _battle.yard.loose.size())
+	check(_battle.yard.loose.size() == 2 * int(_battle.WRECK_SCRAP["medium_tank"]), "wrecks are left as scrap (%d)" % _battle.yard.loose.size())
 	check(_battle.knocked == 8 + 13 + 18 + 1 + 22 + 1, "every enemy is counted (%d)" % _battle.knocked)
 	var before: Dictionary = _battle.wave_data(40)
 	check(before["men"] > 100 and before["tanks"] > 10 and before["within"] <= 45.0, "and they grow without end")

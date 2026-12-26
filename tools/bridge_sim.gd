@@ -4,7 +4,9 @@ extends SceneTree
 ## "forts": with a trench, walls of bags and wire built before the first wave. "base": with two barracks and their people.
 ## "mend": broken bags and wire are whole again after every wave (as with a foreman's hut and time to work).
 ## "arms": with an armoury, ammunition and guns for the helpers. "nests": with two machine gun nests, too.
+## "armour": with a factory that made a medium tank and a heavy gun, and a heavy tank after the fourth wave; they are mended.
 ## "to8": only the first eight waves.
+## "from12": the first wave is the twelfth one.
 ## "machines": with the truck, the bulldozer and the crane at work.
 
 const DT := 1.0 / 30.0
@@ -46,6 +48,15 @@ func _run() -> void:
 	if args.has("nests"):
 		for at: Vector3 in [Vector3(-5.5, 0, 13.5), Vector3(5, 0, 14)]:
 			_finish_house(battle, "nest", at, 0.0)
+	if args.has("armour"):
+		_finish_house(battle, "factory", Vector3(-22, 0, 24), 0.0)
+		for kind: String in ["medium_tank", "make_heavy_gun"]:
+			await _make(battle, kind)
+		var gun: Node3D = battle.guns[-1]
+		for i in 1500:
+			battle._process(DT)
+			if not gun.rolling and not gun.placed:
+				gun.roll_to(battle._on_ground(Vector3(9, 0, 17)), 0.0, battle._ways)
 	if args.has("machines"):
 		var spot := 0
 		for kind: String in ["work_truck", "bulldozer", "crane"]:
@@ -74,11 +85,20 @@ func _run() -> void:
 	for arg in args:
 		if arg.begins_with("to"):
 			last = int(arg.trim_prefix("to"))
+		if arg.begins_with("from"):
+			battle.wave = int(arg.trim_prefix("from")) - 1
+			wave = battle.wave
 	while battle.phase in ["quiet", "assault"] and t < 900.0 and battle.wave < last:
 		if battle.phase == "quiet" and t > began + 8.0:
 			if args.has("mend"):
 				battle.yard.mend()
 				_finish_plans(battle)
+			if args.has("armour"):
+				for one: Node3D in battle.tanks:
+					one.health = one.strength
+					one.fuel = 1.0
+				if battle.wave >= 4 and battle.tanks.all(func(one: Node3D) -> bool: return one.kind != "heavy_tank"):
+					await _make(battle, "heavy_tank")
 			battle.start_wave()
 			began = t
 		var before := Time.get_ticks_usec()
@@ -107,12 +127,21 @@ func _run() -> void:
 	print("  scrap: ", battle.yard.stock["scrap"], "  machines: ", battle.yard.big.machines.map(func(m: Node3D) -> String: return "%s %s %s" % [m.kind, m.mood, m.position.round()]))
 	print("  arms: ", battle.yard.stock, " boxes ", battle.yard.arms.boxes.size(), " short ", battle.squad.filter(func(m: RefCounted) -> bool: return m.body.is_short()).size(),
 			" shots ", battle.guns.map(func(g: Node3D) -> int: return g.shots))
+	print("  tanks: ", battle.tanks.map(func(t: Node3D) -> String: return "%s %.1f/%.1f %s" % [t.kind, t.health, t.strength, t.position.round()]))
 	print("  posts: ", battle.squad.map(func(m: RefCounted) -> Vector3: return m.post.round()))
 	for head: RefCounted in battle.enemies:
 		print("  left: %s way %d stages %s target %s stuck %.1f prey %s bout %d" % [head.body.position, head._way.size(), head.stages, head.target, head._lost, head._sees_prey, head._bout])
 	for one: Node3D in battle.enemy_tanks:
 		print("  tank at %s wrecked %s health %.1f %s" % [one.position, one.wrecked, one.health, battle._tank_minds[one]])
 	quit()
+
+
+static func _make(battle: Control, kind: String) -> void:
+	battle.yard.plant.queue.append(kind)
+	for i in 400:
+		battle._process(DT)
+		_finish_plans(battle)
+	await battle.get_tree().process_frame
 
 
 ## About what a player builds in five minutes, finished at once.

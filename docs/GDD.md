@@ -222,6 +222,36 @@ Decyzje autora: osobny budynek, broń wybierana na karcie oddziału, bez amunicj
   a kto stoi blisko, uzupełnia zapas. Kto ma pusto, strzela ok. 2,6 raza wolniej. Wróg amunicji nie liczy.
 - **Siła** (rozegrane bitwy bez gracza, dwa baraki i umocnienia): bez zbrojowni sztab pada około 6. fali, z pełnym stojakiem co najmniej 12 fal odpartych.
 
+## Fabryka
+
+**Ustalone z autorem:**
+
+- Działa i czołgi powstają w **osobnym, dużym budynku z bramą**, z której wyjeżdża gotowy sprzęt. Fabryka kosztuje dużo złomu.
+- Cztery rzeczy: działo polowe, ciężkie działo (potężny strzał na dużą odległość, wolne ładowanie, raz postawione zostaje),
+  czołg średni i czołg ciężki.
+- Czołg prowadzi **pomocnik**, sam wsiada i broni mostu, ale gracz może przejąć go w każdej chwili.
+- **Paliwo i naprawy:** bez paliwa czołg ledwo pełznie, po fali ludzie naprawiają go za złom, a wrak to już tylko złom.
+
+**Przyjęte na próbę, do oceny przez autora:**
+
+- Wygląd hali jest roboczy, ostateczny powstanie według referencji autora.
+- Fabryka: 24 sztuki złomu, najwyżej jedna. Przed bramą musi być wolna droga; drzewa stamtąd znikają same.
+- Na podłodze powstaje jedna rzecz naraz, do czterech zamówień w kolejce.
+
+| Rzecz | Złom | Najwyżej | Siła |
+| --- | --- | --- | --- |
+| Działo polowe | 12 | 3 (i to przy moście) | jak pierwsze działo |
+| Ciężkie działo | 20 | 2 | sięga 78 m zamiast 46, większy wybuch, ładowanie dwa razy dłuższe |
+| Czołg średni | 20 | 3 | wytrzymuje 5 pocisków czołgu |
+| Czołg ciężki | 36 | 2 | wytrzymuje 11 pocisków, mocniejsza lufa, wolniejszy |
+
+- Obsługa dział: najpierw strzelcy z drużyny, ale czterech zawsze zostaje z karabinami; potem w bitwie pomocnicy.
+- Kierowcą jest pomocnik z baraku (nie brygadzista). Siada na gwizdek, a między falami pracuje jak inni.
+- Bak starcza na niecałe 4 minuty jazdy, beczka daje połowę. Jedna sztuka złomu naprawia ćwierć czołgu, tylko między falami.
+- Z rozbitego czołgu załoga zawsze wyskakuje cała. Wrogie czołgi celują najpierw w nasze.
+- Z tym sprzętem obrona w pojedynczych próbach komputerowych trzyma się o wiele dłużej (fala 21 bez strat w sztabie, a bez niego przegrana
+  w osiemnastej), więc późne fale trzeba będzie wzmocnić.
+
 ## Test wielkich bitew
 
 **Pomysł autora:** test w menu pokazuje coraz większe bitwy, wszystko mierzy i daje wyniki do skopiowania.

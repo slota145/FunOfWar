@@ -115,6 +115,11 @@ func add(kind: String, at: Vector3, yaw: float) -> Machine:
 	return one
 
 
+## Ways with room for something wide.
+func roads() -> PathMap:
+	return _ways
+
+
 ## Metres to the edge of the heap.
 func heap_far(at: Vector3) -> float:
 	var own: Vector3 = at - places["heap"]
@@ -171,14 +176,6 @@ func _find_drivers(helpers: Array[Helper], player: Machine) -> void:
 		if best:
 			best.take_machine(one)
 			changed.emit()
-
-
-## A machine beside this point whose tank has room for a drum, or null.
-func to_refuel(at: Vector3) -> Machine:
-	for one in machines:
-		if one.wants_fuel() and one.far(at) < 1.5:
-			return one
-	return null
 
 
 ## Where somebody with a drum meets a machine: the truck on its rounds comes to the base by itself.

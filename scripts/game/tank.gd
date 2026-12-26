@@ -5,12 +5,26 @@ extends Node3D
 ## Hatch: where the commander stands, from the ground in the middle of the tank.
 const KINDS := {
 	"medium_tank": {"speed": 7.0, "turn": 1.25, "turret": 0.9, "reload": 2.8, "power": VoxelBuilding.SHELL, "crater": 1.15,
-		"hatch": Vector3(0.36, 2.98, 0.24), "half": Vector3(1.45, 1.35, 2.5)},
+		"hatch": Vector3(0.36, 2.98, 0.24), "half": Vector3(1.45, 1.35, 2.5), "strength": 5.5},
 	"heavy_tank": {"speed": 4.6, "turn": 0.85, "turret": 0.6, "reload": 4.2, "power": VoxelBuilding.HEAVY_SHELL, "crater": 1.6,
-		"hatch": Vector3(0.475, 2.9, 0.07), "half": Vector3(1.75, 1.35, 2.9)},
+		"hatch": Vector3(0.475, 2.9, 0.07), "half": Vector3(1.75, 1.35, 2.9), "strength": 12.0},
 }
 ## Shells took its last strength.
 signal destroyed
+## Just before that: whoever sits inside jumps out, if somebody helps him.
+signal bailed
+
+## Seconds of driving, and of standing with a running engine, on a full tank; below DRY somebody should bring a drum.
+const FULL_TANK := 220.0
+const IDLE_TANK := 1200.0
+const DRY := 0.3
+const DRUM := 0.5
+const FUMES := 0.3
+const START_FUEL := 0.6
+## The share of its strength that one piece of scrap gives back.
+const PATCH := 0.25
+## Metres a second out of the factory.
+const LEAVE_PACE := 1.7
 
 const LOWEST := deg_to_rad(-9.0)
 const TOP := deg_to_rad(22.0)
@@ -25,7 +39,22 @@ var crew: SoldierRig
 ## 1: ours, -1: theirs, 0: nobody's. [member health] in craters of the shells that hit it.
 var side := 0
 var health := 1000000.0
+var strength := 1000000.0
 var wrecked := false
+## The player when he fires, for the score.
+var gunner: PlayerSoldier
+## Ours from the factory: it burns fuel, gets repaired, and a helper drives it. See Armour.
+var enlisted := false
+var fuel := 1.0
+var driver: Helper
+## Seconds since the player left it: his seat stays free for a while.
+var left_alone := 100.0
+## Seconds for which it stays where it is, because somebody brings something.
+var waits := 0.0
+## Key of what its driver is doing.
+var mood := "MOOD_TANK"
+## Metres that it still has to go straight ahead to be out of the factory.
+var leaving := 0.0
 var turret_yaw := 0.0
 var barrel_pitch := 0.0
 var _data: Dictionary
@@ -37,6 +66,9 @@ var _crush := 0.0
 var _way := 0.0
 var _engine: AudioStreamPlayer3D
 var _loaded_heard := true
+var _label: Label3D
+var _cough := 0.0
+var _held := 0.0
 var _t := 0.0
 
 
@@ -60,12 +92,115 @@ func place(at: Vector3, yaw: float) -> void:
 	_settle(1.0)
 
 
+## Ours from now on, fresh from the factory.
+func enlist() -> void:
+	enlisted = true
+	side = 1
+	fuel = START_FUEL
+	strength = _data["strength"]
+	health = strength
+	_label = Yard.make_sign(self, Vector3(0, 4.0, 0))
+	_label.font_size = 40
+
+
+## Every frame, whoever drives it: fuel, what is written above it, and the way out of the factory.
+func tend(delta: float, lonely: bool) -> void:
+	if wrecked:
+		_label.hide()
+		return
+	waits -= delta
+	if crew:
+		fuel = maxf(0.0, fuel - delta / (FULL_TANK if absf(speed) > 0.1 else IDLE_TANK))
+	else:
+		left_alone += delta
+	if leaving > 0.0:
+		_leave_hall(delta)
+	_cough -= delta
+	if _cough <= 0.0 and (fuel <= 0.0 and crew or health < strength * 0.5):
+		_cough = randf_range(1.2, 2.4)
+		field.effects.burst("smoke", to_global(Vector3(0.4, 1.9, 1.8)), Vector3.UP, Color(0.16, 0.15, 0.14, 0.8))
+	var words := PackedStringArray()
+	if fuel < DRY:
+		words.append(tr("SIGN_LOW_FUEL").format({"left": ceili(fuel * 100.0)}) if fuel > 0.0 else tr("SIGN_NO_FUEL"))
+	if is_damaged():
+		words.append(tr("SIGN_DAMAGED").format({"left": ceili(health / strength * 100.0)}))
+	if lonely:
+		words.append(tr("SIGN_NO_DRIVER"))
+	_label.text = "\n".join(words)
+	_label.visible = not words.is_empty()
+	_label.modulate = Color("ffb35c") if fuel < DRY or is_damaged() else Color("f7f0d6")
+
+
+## Straight out through the gate; whoever stands in front of it has time to step aside.
+func _leave_hall(delta: float) -> void:
+	var ahead := -basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var nose := position + ahead * (float(_data["half"].z) + 0.8)
+	if waits <= 0.0 and field.people.any(func(m: PlayerSoldier) -> bool: return not m.down and Machine.flat_far(m.position, nose) < 1.3):
+		_held += delta
+		if _held < 3.0:
+			return
+	else:
+		_held = 0.0
+	var by := minf(LEAVE_PACE * delta, leaving)
+	leaving -= by
+	if leaving <= 0.0:
+		leaving = 0.0
+	position += ahead * by
+	rig.roll(by, by)
+	solid.at = position
+	_settle(delta)
+
+
+func is_damaged() -> bool:
+	return enlisted and not wrecked and health < strength * 0.97
+
+
+func patch() -> void:
+	health = minf(strength, health + strength * PATCH)
+
+
+func wants_fuel() -> bool:
+	return enlisted and not wrecked and fuel < 1.0 - DRUM * 0.5
+
+
+func runs_dry() -> bool:
+	return enlisted and not wrecked and fuel < DRY
+
+
+func refuel() -> void:
+	fuel = minf(1.0, fuel + DRUM)
+
+
+func pace() -> float:
+	return 1.0 if fuel > 0.0 else FUMES
+
+
+## Metres from a point to its side.
+func far(at: Vector3) -> float:
+	var p := solid.to_own(at)
+	var half: Vector3 = _data["half"]
+	return Vector2(maxf(absf(p.x) - half.x, 0.0), maxf(absf(p.z) - half.z, 0.0)).length()
+
+
+## Where its driver climbs up.
+func door() -> Vector3:
+	return position + Vector3(-float(_data["half"].x) - 0.55, 0, 0.5).rotated(Vector3.UP, _yaw)
+
+
+func stop() -> void:
+	speed = 0.0
+
+
 ## [param throttle] and [param steer] (to the right) go from -1 to 1, [param aim] is a point in the world.
 func step(delta: float, throttle: float, steer: float, aim: Vector3, trigger: bool) -> void:
 	_t += delta
 	_since += delta
 	_wants_shot = 1.2 if trigger else _wants_shot - delta
-	var top: float = _data["speed"]
+	var top: float = _data["speed"] * pace()
+	if waits > 0.0:
+		throttle = 0.0
 	var wanted := throttle * top * (0.55 if throttle < 0.0 else 1.0)
 	speed = move_toward(speed, wanted, delta * (5.0 if absf(wanted) > absf(speed) else 9.0))
 	var turn := -steer * float(_data["turn"]) * delta
@@ -209,7 +344,7 @@ func _fire() -> void:
 	var barrel := rig.barrel_transform()
 	var way := -barrel.basis.z.normalized()
 	var muzzle := rig.muzzle()
-	field.shell(muzzle, way, _data["power"], _data["crater"], self, side)
+	field.shell(muzzle, way, _data["power"], _data["crater"], self, side, gunner)
 	field.effects.flash(muzzle)
 	field.effects.burst("smoke", muzzle, way)
 	field.shaken.emit(position, 0.8)
@@ -227,6 +362,7 @@ func hurt(amount: float) -> void:
 		return
 	wrecked = true
 	speed = 0.0
+	bailed.emit()
 	var top := hatch()
 	field.effects.burst("blast", top, Vector3.UP, Color("4a4238"))
 	field.effects.burst("smoke", top, Vector3.UP, Color(0.2, 0.19, 0.18, 0.85))
@@ -272,6 +408,8 @@ func board(commander: SoldierRig) -> void:
 func leave() -> SoldierRig:
 	var out := crew
 	crew = null
+	left_alone = 0.0
+	gunner = null
 	if out:
 		remove_child(out)
 		out.transform = Transform3D.IDENTITY

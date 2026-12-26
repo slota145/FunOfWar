@@ -6,7 +6,9 @@ extends PlayScreen
 const CROWD := 50
 ## What a beaten wave gives back to the headquarters, and scrap left by a wrecked tank.
 const HQ_MENDED := 25.0
-const WRECK_SCRAP := 5
+const WRECK_SCRAP := {"medium_tank": 5, "heavy_tank": 9}
+## So many riflemen stay with their rifles; for more guns people are taken from the helpers.
+const RIFLES_LEFT := 4
 const RIFLEMEN := 6
 const HQ := BridgeMap.HQ
 const HOSPITAL := BridgeMap.HOSPITAL
@@ -50,6 +52,9 @@ var _turn := 0
 var _helmets: Array[Node3D] = []
 var _helmet_meshes := {}
 var _tank_minds := {}
+var _armour: Armour
+## Helpers on their way to a gun: helper -> [gun, place].
+var _called := {}
 var _news := ""
 var _news_left := 0.0
 ## The most waves beaten before this battle.
@@ -169,6 +174,24 @@ func _on_armed(nest: GunNest) -> void:
 	_say("NEST_READY", 6.0)
 
 
+func _on_made(thing: Node3D) -> void:
+	super(thing)
+	if thing is Tank:
+		(thing as Tank).destroyed.connect(_say.bind("OUR_TANK_DOWN", 7.0))
+	else:
+		var one: FieldGun = thing
+		one.tanks = enemy_tanks
+		one.ammo = one.full_load()
+	_built_seen = -1
+
+
+func _climb_out() -> void:
+	var one := tank
+	super()
+	if one and not one.wrecked:
+		_armour.left_by_player(one)
+
+
 func _joined(helper: Helper) -> void:
 	helper.body.damage = 34.0
 	_load(helper.body)
@@ -192,9 +215,13 @@ func _fill_yard() -> void:
 	big.ran_dry.connect(_tell.bind("FUEL_EMPTY"))
 	yard.arms = Armoury.new(yard)
 	field.add_child(yard.arms)
+	field.add_child(Factory.new(yard))
 	for solid in field.solids:
 		if solid.strength > 0.0:
 			yard.works.append({"kind": "sandbags", "at": solid.at, "yaw": solid.yaw, "long": solid.half.x * 2.0, "solid": solid})
+	_armour = Armour.new(field, tanks, enemy_tanks, yard.big.roads())
+	_armour.goals = PackedVector3Array([Vector3(0, 1.2, -1.0), Vector3(0, 1.5, RIVER), Vector3(0, 1.5, -26.0)])
+	_armour.keep_off = func(at: Vector3) -> bool: return _in_front_of_guns(at) or _flat_far(at, HQ) < 7.0 or _no_building(at)
 	yard.give("scrap", 16)
 	yard.give("fuel", 3)
 
@@ -338,11 +365,16 @@ func _step_helper(helper: Helper, delta: float) -> void:
 			helper.job = {}
 		return
 	for one in guns:
-		if man in one.crew:  # a nest is served as long as there is a battle
+		if man in one.crew:  # a gun is served as long as there is a battle, and pushed at any time
 			if phase == "assault" and helper.order != "follow":
 				helper.mood = "MOOD_FIGHT"
 				return
-			(one as GunNest).release(one.crew.find(man))
+			if one.rolling:
+				helper.mood = "MOOD_GUN"
+				return
+			one.release(one.crew.find(man))
+	if _called.has(helper) and _go_to_gun(helper, delta):
+		return
 	if phase != "assault" or helper.wants_work():
 		helper.step(delta)
 		return
@@ -359,6 +391,44 @@ func _step_helper(helper: Helper, delta: float) -> void:
 		head.post = beside if _flat_far(beside, man.position) > 2.5 else man.position
 	head.step(delta)
 	head.post = post
+
+
+## On the way to a gun that needs a second pair of hands. False once it does not need them any more.
+func _go_to_gun(helper: Helper, delta: float) -> bool:
+	var one: FieldGun = _called[helper][0]
+	var place: int = _called[helper][1]
+	if one.crew[place] and not one.crew[place].down or not one.wants_crew() or helper.order == "follow" or phase != "assault" and not one.rolling:
+		_called.erase(helper)
+		return false
+	helper.mood = "MOOD_GUN"
+	if _flat_far(helper.body.position, one.spot(place)) < 1.2:
+		_called.erase(helper)
+		one.crew[place] = helper.body
+		_built_seen = -1
+	elif not helper._walk(delta, one.spot(place)):
+		helper._tries = 0
+	return true
+
+
+func _call_helper(at_gun: FieldGun, place: int) -> void:
+	if not at_gun.rolling and phase != "assault" or _spare_helpers() < 2 \
+			or _called.values().any(func(c: Array) -> bool: return c[0] == at_gun and c[1] == place):
+		return
+	var best: Helper = null
+	for helper in helpers:
+		if helper.boss and _may_serve(helper) and (best == null
+				or helper.body.position.distance_to(at_gun.position) < best.body.position.distance_to(at_gun.position)):
+			best = helper
+	if best:
+		if best.body.cargo != "":
+			yard.act(best.body, yard.offer("drop", null), 0.0)
+		best._start_afresh()
+		_called[best] = [at_gun, place]
+
+
+## Whether he is free to serve a gun or to drive a tank.
+func _may_serve(helper: Helper) -> bool:
+	return helper.order != "follow" and helper.machine == null and not helper.body.down and not _called.has(helper) and not _is_crew(helper.body)
 
 
 func _wake(man: PlayerSoldier) -> void:
@@ -439,6 +509,8 @@ func start_wave() -> void:
 		return
 	_set_mode("play")
 	phase = "assault"
+	yard.calm = false
+	_armour.muster()
 	_give_posts()
 	var data := wave_data(wave)
 	_clock = 0.0
@@ -481,7 +553,7 @@ func _arrive_tank() -> void:
 	enemy_tanks.append(one)
 	one.destroyed.connect(func() -> void:
 		knocked += 1
-		if manned:
+		if manned or tank:
 			knocked_by_player += 1
 		_say("TANK_DOWN", 4.0))
 	# down the road through the village and over the bridge
@@ -522,6 +594,9 @@ func _lead_tank(one: Tank, delta: float) -> void:
 func _tank_target(one: Tank) -> Vector3:
 	var from := one.position + Vector3(0, 2.1, 0)
 	var goals := PackedVector3Array()
+	for ours in tanks:
+		if not ours.wrecked and randf() < 0.8:
+			goals.append(ours.position + Vector3(0, 1.3, 0))
 	if randf() < 0.4:  # the gun is not the only thing it can see
 		for one_gun in guns:
 			for man in one_gun.crew:
@@ -542,7 +617,7 @@ func _tank_target(one: Tank) -> Vector3:
 		if from.distance_to(goal) > 34.0:
 			continue
 		var hit := field.cast(from, goal, one)
-		if hit.is_empty() or hit.get("solid") == _hq_solid or (hit["position"] as Vector3).distance_to(goal) < 3.0:
+		if hit.is_empty() or hit.get("solid") == _hq_solid or hit.get("node") is Tank and (hit["node"] as Tank).side > 0 or (hit["position"] as Vector3).distance_to(goal) < 3.0:
 			return goal
 	return Vector3.INF
 
@@ -561,9 +636,12 @@ func _clear_way(one: Tank) -> void:
 func _salvage(wreck: Tank) -> void:
 	field.effects.burst("smoke", wreck.position + Vector3.UP, Vector3.UP, Color(0.45, 0.42, 0.38, 0.8))
 	Sounds.at(field, "wall_collapse", wreck.position, -6.0)
-	for i in WRECK_SCRAP:
-		yard.drop("scrap", wreck.position + Vector3(1.1, 0, 0).rotated(Vector3.UP, TAU * i / WRECK_SCRAP), i * 1.3)
+	var count: int = WRECK_SCRAP[wreck.kind.trim_prefix("enemy_")]
+	for i in count:
+		yard.drop("scrap", wreck.position + Vector3(1.1 + 0.4 * (i % 2), 0, 0).rotated(Vector3.UP, TAU * i / count), i * 1.3)
 	enemy_tanks.erase(wreck)
+	tanks.erase(wreck)
+	_armour.forget(wreck)
 	_tank_minds.erase(wreck)
 	field.solids.erase(wreck.solid)
 	wreck.queue_free()
@@ -608,6 +686,7 @@ func _tick(delta: float) -> void:
 		one.step(delta)
 	for one in guns:
 		_man_the_gun(one)
+	_armour.step(delta, phase == "assault", tank, helpers.filter(func(h: Helper) -> bool: return h.boss != null and _may_serve(h)))
 	_hand_out_ammo(delta)
 	if phase == "assault":
 		_run_assault(delta)
@@ -677,11 +756,12 @@ func _spare_helpers() -> int:
 ## Whoever is nearest takes an empty place at a gun; in a battle the helpers serve the nests, too.
 func _man_the_gun(at_gun: FieldGun) -> void:
 	var place := at_gun.free_place()
-	if place < 0:
+	if place < 0 or not at_gun.wants_crew():
 		return
 	var best: Trooper = null
 	var nearest := 1000.0
-	for one in squad:
+	var rifles := squad.filter(func(t: Trooper) -> bool: return not t.body.down and not _is_crew(t.body))
+	for one: Trooper in rifles if at_gun == gun or at_gun is GunNest or rifles.size() > RIFLES_LEFT else []:
 		var far := one.body.position.distance_to(at_gun.position)
 		if not one.body.down and not _is_crew(one.body) and far < nearest:
 			nearest = far
@@ -696,6 +776,8 @@ func _man_the_gun(at_gun: FieldGun) -> void:
 				nearest = far
 				best = _fighters[i]
 	if best == null:
+		if nest == null:
+			_call_helper(at_gun, place)
 		return
 	best.post = nest.door() if nest else at_gun.spot(place)
 	if _flat_far(best.body.position, best.post) < (1.3 if nest else 0.9):
@@ -723,7 +805,11 @@ func _beat_wave() -> void:
 	hq = minf(HQ_STRENGTH, hq + HQ_MENDED)
 	for one: Tank in enemy_tanks.duplicate():
 		_salvage(one)
+	for one: Tank in tanks.duplicate():
+		if one.wrecked:
+			_salvage(one)
 	phase = "quiet"
+	yard.calm = true
 	var mended := yard.count_of("foreman_hut") > 0 and yard.mend() > 0
 	_say("WAVE_RECORD" if not yard.conjured and _record > 0 and wave == _record + 1 else "WAVE_MENDED" if mended else "WAVE_BEATEN", 8.0)
 
@@ -765,7 +851,7 @@ func _show_state() -> void:
 	var tanks := _tanks_coming + enemy_tanks.filter(func(t: Tank) -> bool: return not t.wrecked).size()
 	var next := wave_data(wave)
 	var quiet := phase == "quiet"
-	hud.battle = {"wave": wave + 1, "hq": hq / HQ_STRENGTH, "health": soldier.health / 100.0,
+	hud.battle = {"wave": wave + 1, "hq": hq / HQ_STRENGTH, "health": tank.health / tank.strength if tank else soldier.health / 100.0,
 		"men": int(next["men"]) if quiet else enemies_left() - tanks, "tanks": int(next["tanks"]) if quiet else tanks}
 	hud.can_start = quiet
 	hud.news = tr("HOSPITAL_WAIT") % ceili(_nap) if soldier.down else tr(_news) if _news_left > 0.0 else ""

@@ -48,7 +48,8 @@ func _check_room_on_the_map() -> void:
 		for x in range(-26, 27, 2):
 			for z in range(9, 36, 2):
 				var at := Vector3(x, 0, z)
-				if _yard.fits(kind, at, 0.0) and spots.all(func(p: Vector3) -> bool: return p.distance_to(at) > 8.0):
+				var turns := [0.0, PI / 2, PI, -PI / 2] if kind == "factory" else [0.0]  # the planner turns it by itself
+				if turns.any(func(yaw: float) -> bool: return _yard.fits(kind, at, yaw)) and spots.all(func(p: Vector3) -> bool: return p.distance_to(at) > 8.0):
 					spots.append(at)
 		check(spots.size() >= 6, "%s: enough places to choose from (%d)" % [kind, spots.size()])
 	check(not _yard.fits("barracks", Vector3(0, 0, 14), 0.0), "not on the road")

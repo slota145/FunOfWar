@@ -9,10 +9,6 @@ const TURN := 0.32
 const TURN_BY_HAND := 0.95
 ## How far the crew can turn it to each side: all around, but slowly.
 const WIDEST := PI
-const REACH := 46.0
-const NEAREST := 9.0
-## Bringing and pushing in a shell; then the gun may fire.
-const LOADED := 3.3
 ## Seconds of rest before the next shell is fetched.
 const BREATH := 4.0
 const BREATH_BY_HAND := 0.8
@@ -26,11 +22,21 @@ const ROLL_TURN := 1.1
 const PUSHING: Array[Vector3] = [Vector3(-0.42, 0, 0.72), Vector3(0.42, 0, 0.72)]
 const KICK := 0.7
 const LOAD := 14
-## Own space, the barrel along -Z: gunner, loader, crates, the breech and the aiming wheel.
-const PLACES: Array[Vector3] = [Vector3(-0.52, 0, 0.65), Vector3(0.62, 0, 0.85)]
-const CRATES := Vector3(1.35, 0, 1.9)
-const BREECH := Vector3(0, 0.88, 0.18)
 const WHEEL := Vector3(-0.265, 0.80, 0.17)
+
+## Other guns have other numbers. How far and how near it shoots; seconds of bringing and pushing in a shell.
+var reach := 46.0
+var nearest := 9.0
+var loaded := 3.3
+## Own space, the barrel along -Z: gunner, loader, crates, the breech, the hinge and the end of the barrel, and its size.
+var places: Array[Vector3] = [Vector3(-0.52, 0, 0.65), Vector3(0.62, 0, 0.85)]
+var crates := Vector3(1.35, 0, 1.9)
+var breech := Vector3(0, 0.88, 0.18)
+var axis := Vector3(0, 0.88, 0)
+var muzzle_z := -2.3
+var half := Vector3(0.95, 0.6, 0.55)
+var power := VoxelBuilding.SHELL
+var crater := 1.1
 
 var field: Battlefield
 var solid: Battlefield.Solid
@@ -82,7 +88,7 @@ func _build() -> void:
 
 func place(at: Vector3, yaw: float) -> void:
 	_yaw = yaw
-	solid = field.add_solid("prop", self, at, yaw, Vector3(0.95, 0.6, 0.55))
+	solid = field.add_solid("prop", self, at, yaw, half)
 	_crates = field.add_solid("prop", SoldierRig.load_model("ammo_crate", field), _crate_place(), yaw + 0.4, Vector3(0.45, 0.2, 0.3))
 
 
@@ -100,18 +106,35 @@ func owns(other: Battlefield.Solid) -> bool:
 
 
 func _crate_place() -> Vector3:
-	var at := position + (CRATES + Vector3(0.35, 0, 0.3)).rotated(Vector3.UP, _yaw)
+	var at := position + (crates + Vector3(0.35, 0, 0.3)).rotated(Vector3.UP, _yaw)
 	return Vector3(at.x, field.terrain.height_at(at.x, at.z), at.z)
 
 
 # --- another place ---
 
-## The crew pushes the gun there. False if there is no way.
-func roll_to(at: Vector3, yaw: float, ways: PathMap) -> bool:
+## Whether it can be pushed to another place.
+func can_move() -> bool:
+	return true
+
+
+## Whether it needs people now.
+func wants_crew() -> bool:
+	return true
+
+
+## Lets one of the two go.
+func release(i: int) -> void:
+	if crew[i] and crew[i] == player:
+		player = null
+	crew[i] = null
+
+
+## The crew pushes the gun there. False if there is no way. [param first]: straight to this point before anything else.
+func roll_to(at: Vector3, yaw: float, ways: PathMap, first := Vector3.INF) -> bool:
 	solid.fallen = true  # it is not in its own way
 	_crates.fallen = true
 	ways.forget()
-	_way = ways.find(position, at)
+	_way = ways.find(position if first == Vector3.INF else first, at)
 	var last := _way[-1] if not _way.is_empty() else position
 	if Vector2(last.x - at.x, last.z - at.z).length() > 1.6:
 		solid.fallen = rolling
@@ -119,6 +142,8 @@ func roll_to(at: Vector3, yaw: float, ways: PathMap) -> bool:
 		_way.clear()
 		return false
 	_way.append(at)
+	if first != Vector3.INF:
+		_way.insert(0, first)
 	_goal_yaw = yaw
 	rolling = true
 	_shell.hide()
@@ -220,7 +245,7 @@ func in_front(at: Vector3) -> bool:
 
 ## Where the gunner steps back to.
 func door() -> Vector3:
-	return to_global(PLACES[0] + Vector3(-0.5, 0, 0.8))
+	return to_global(places[0] + Vector3(-0.5, 0, 0.8))
 
 
 func has_crew() -> bool:
@@ -228,11 +253,11 @@ func has_crew() -> bool:
 
 
 func spot(i: int) -> Vector3:
-	return to_global(PLACES[i])
+	return to_global(places[i])
 
 
 func ready_share() -> float:
-	return clampf(_load / LOADED, 0.0, 1.0)
+	return clampf(_load / loaded, 0.0, 1.0)
 
 
 func step(delta: float) -> void:
@@ -251,12 +276,11 @@ func step(delta: float) -> void:
 	if rolling:
 		if men > 0:
 			_roll(delta, men)
-		_barrel.position = Vector3(0, 0.88, 0)
-		_barrel.rotation.x = _pitch
+		_show_barrel(0.0)
 		return
 	if men > 0:
 		if _since > (BREATH_BY_HAND if player else BREATH) * (PlayerSoldier.HUNGER if ammo == 0 else 1.0):
-			_load = minf(_load + delta * (1.0 if men == 2 else 0.5), LOADED)
+			_load = minf(_load + delta * (1.0 if men == 2 else 0.5), loaded)
 		_look -= delta
 		if player:
 			_aim = aim_by_hand
@@ -264,9 +288,13 @@ func step(delta: float) -> void:
 			_look = 0.5
 			_aim = _find()
 		_turn(delta)
-	_barrel.position = Vector3(0, 0.88, 0.4 * maxf(0.0, 1.0 - _since / KICK) if _since < KICK else 0.0)
-	_barrel.rotation.x = _pitch
+	_show_barrel(0.4 * maxf(0.0, 1.0 - _since / KICK) if _since < KICK else 0.0)
 	_pose_crew()
+
+
+func _show_barrel(recoil: float) -> void:
+	_barrel.position = axis + Vector3(0, 0, recoil)
+	_barrel.rotation.x = _pitch
 
 
 func _turn(delta: float) -> void:
@@ -277,14 +305,14 @@ func _turn(delta: float) -> void:
 	_off = move_toward(_off, wanted, (TURN_BY_HAND if player else TURN) * delta)
 	rotation.y = _yaw + _off
 	solid.yaw = rotation.y
-	_pitch = move_toward(_pitch, clampf(atan2(way.y - 0.88, Vector2(way.x, way.z).length()), -0.18, 0.3), delta * (0.8 if player else 0.3))
-	if _load >= LOADED and (trigger if player else absf(_off - wanted) < 0.012):
+	_pitch = move_toward(_pitch, clampf(atan2(way.y - axis.y, Vector2(way.x, way.z).length()), -0.18, 0.3), delta * (0.8 if player else 0.3))
+	if _load >= loaded and (trigger if player else absf(_off - wanted) < 0.012):
 		_fire()
 
 
 ## Tanks first, then whoever is far enough; only what the shell can really reach.
 func _find() -> Vector3:
-	var from := to_global(Vector3(0, 0.88, -2.0))
+	var from := to_global(axis + Vector3(0, 0, muzzle_z + 0.3))
 	for tank in tanks:
 		if not tank.wrecked and _reaches(from, tank.position + Vector3(0, 1.2, 0), tank):
 			return tank.position + Vector3(0, 1.2, 0)
@@ -307,7 +335,7 @@ func _find() -> Vector3:
 func _reaches(from: Vector3, to: Vector3, node: Node3D) -> bool:
 	var far := from.distance_to(to)
 	var way := to - global_position
-	if far > REACH or far < (NEAREST if node == null else 4.0) or absf(angle_difference(_yaw, atan2(-way.x, -way.z))) > WIDEST:
+	if far > reach or far < (nearest if node == null else 4.0) or absf(angle_difference(_yaw, atan2(-way.x, -way.z))) > WIDEST:
 		return false
 	var hit := field.cast(from, to, self, false, position)
 	return hit.is_empty() or hit.get("node") == node and node != null or (hit["position"] as Vector3).distance_to(to) < 0.8
@@ -315,7 +343,7 @@ func _reaches(from: Vector3, to: Vector3, node: Node3D) -> bool:
 
 ## From the muzzle straight ahead, for the line of fire.
 func muzzle() -> Transform3D:
-	return Transform3D(_barrel.global_basis, _barrel.global_transform * Vector3(0, 0, -2.3))
+	return Transform3D(_barrel.global_basis, _barrel.global_transform * Vector3(0, 0, muzzle_z))
 
 
 func _fire() -> void:
@@ -326,11 +354,15 @@ func _fire() -> void:
 		ammo -= 1
 	var from := muzzle().origin
 	var way := -_barrel.global_basis.z.normalized()
-	field.shell(from, way, VoxelBuilding.SHELL, 1.1, self, side, player)
+	field.shell(from, way, power, crater, self, side, player)
 	field.effects.flash(from)
 	field.effects.burst("smoke", from, way)
 	field.shaken.emit(position, 0.6)
 	Sounds.at(field, "cannon_shot", from, -1.0)
+	_throw_case()
+
+
+func _throw_case() -> void:
 	field.effects.throw_case("shell_case", _barrel.global_transform * Vector3(0, 0, 0.35), rotation.y,
 		global_basis * Vector3(randf_range(-0.8, 0.2), randf_range(1.8, 2.6), randf_range(1.7, 2.6)))
 
@@ -346,30 +378,34 @@ func _stand(i: int, own: Vector3, look: Vector3) -> PlayerSoldier:
 	return man
 
 
+func _pose_gunner() -> void:
+	var gunner := _stand(0, places[0], places[0] + Vector3(0, 0, -9))
+	var wheel := gunner.to_local(to_global(WHEEL))
+	var turning := Vector3(0, cos(_t * 5.0), sin(_t * 5.0)) * 0.07
+	gunner.rig.pose_work(0.42, 0.0, Vector3(-0.10, 0.86, -0.42), wheel + turning + Vector3(0, 0, 0.12 if _since < 0.2 else 0.0))
+
+
 ## The same moves as in the main menu, driven by how far the loading is.
 func _pose_crew() -> void:
 	var loader := 1 if crew[1] else 0
 	_shell.hide()
 	if crew[0]:
-		var gunner := _stand(0, PLACES[0], PLACES[0] + Vector3(0, 0, -9))
-		var wheel := gunner.to_local(to_global(WHEEL))
-		var turning := Vector3(0, cos(_t * 5.0), sin(_t * 5.0)) * 0.07
-		gunner.rig.pose_work(0.42, 0.0, Vector3(-0.10, 0.86, -0.42), wheel + turning + Vector3(0, 0, 0.12 if _since < 0.2 else 0.0))
+		_pose_gunner()
 	if crew[loader] == null:
 		return
-	if loader == 0 and _load >= LOADED:
+	if loader == 0 and _load >= loaded:
 		return
-	var now := _load
+	var now := _load * 3.3 / loaded
 	var to_crates := smoothstep(0.0, 0.7, now) * (1.0 - smoothstep(1.8, 2.4, now))
 	var man := crew[loader]
-	_stand(loader, PLACES[loader], BREECH + Vector3(0, 0, 0.17))
-	var crates := global_basis * (CRATES - PLACES[loader])
-	man.rotation.y = lerp_angle(man.rotation.y, atan2(-crates.x, -crates.z), to_crates)
+	_stand(loader, places[loader], breech + Vector3(0, 0, 0.17))
+	var to_box := global_basis * (crates - places[loader])
+	man.rotation.y = lerp_angle(man.rotation.y, atan2(-to_box.x, -to_box.z), to_crates)
 	var bend := smoothstep(0.6, 1.2, now) * (1.0 - smoothstep(1.3, 1.8, now)) * 0.9
 	var push := smoothstep(2.5, 3.0, now) * (1.0 - smoothstep(3.1, 3.3, now))
 	var ears := maxf(smoothstep(3.1, 3.3, now), 1.0 - smoothstep(0.3, 0.7, _since))
 	var held := to_local(man.to_global(Vector3(0, 1.0 - bend * 0.45, -0.40 - bend * 0.12)))
-	_shell.position = held.lerp(BREECH, push)
+	_shell.position = held.lerp(breech, push)
 	_shell.visible = now > 1.25 and now < 3.0
 	var hands: Array[Vector3] = []
 	for x: float in [-1.0, 1.0]:

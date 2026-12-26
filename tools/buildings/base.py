@@ -552,9 +552,135 @@ def armoury():
     b.save()
 
 
+def factory():
+    """The great hall where guns and tanks are made: brick below, tin above, a wide gate and a floor that has to stay
+    free (x 18..58, z 6..76): things are put together there and leave through the gate."""
+    w, d, eaves = 76, 90, 38
+    b = Build("factory", (w, 74, d), margin=(9, 9), seed=16)
+    b.reach = 48
+    b.cut = eaves - 1
+    front, left, right = (b.side(s) for s in ("front", "left", "right"))
+    middle = w // 2
+
+    def height(x):  # falls 1 in 3
+        return eaves + min(x + 4, w + 3 - x) // 3
+
+    def skin(x, y, z):
+        inside = 0 < x < w - 1 and 0 < z < d - 1
+        if y < 4:
+            return "cobble"
+        if y < 15:
+            return "brick_dark" if (x * 7 + z * 5 + y * 3) % 23 == 0 else "brick"
+        if inside:
+            return "sheet_y"
+        return "rust_y" if ((x + z) // 9 * 3 + y // 11 * 2) % 11 == 0 else "olive_y"
+
+    b.box(0, 0, 0, w - 1, 0, d - 1, "stone_trim")
+    b.box(0, 1, 0, w - 1, eaves + 1, d - 1, skin)
+    b.clear(2, 1, 2, w - 3, eaves + 1, d - 3)
+    b.box(20, 0, 4, 21, 0, d - 14, "iron")  # rails in the floor
+    b.box(w - 22, 0, 4, w - 21, 0, d - 14, "iron")
+    for z in range(-4, d + 4):
+        for x in range(-4, w + 4):
+            seam = z % 15 == 0 or x in (12, w - 13)
+            b.box(x, height(x), z, x, height(x) + 1, z, "rust_x" if (x // 10 * 5 + z // 12 * 3) % 13 == 1 else "tin_dark" if x % 2 or seam else "tin_light")
+        if z in (0, 1, d - 2, d - 1):
+            for x in range(w):
+                b.box(x, eaves, z, x, height(x) - 1, z, "olive_y")
+    # a lantern along the ridge lets the light in and the smoke out
+    x0, x1, base = middle - 9, middle + 8, height(middle) - 2
+    for z0, z1 in ((8, d - 9),):
+        for x in (x0, x1):
+            b.box(x, base, z0, x, base + 9, z1, "olive_z")
+            for z in range(z0 + 4, z1 - 8, 12):
+                b.pane(x, base + 4, z, x, base + 8, z + 8)
+        for z in (z0, z1):
+            b.box(x0, base, z, x1, base + 9, z, "olive_x")
+        for i in range(-2, 20):
+            y = base + 10 + min(i + 2, 19 - i) // 4
+            b.box(x0 + i, y, z0 - 3, x0 + i, y, z1 + 3, "tin_dark" if i % 2 else "tin_light")
+        b.clear(x0 + 1, height(x0) - 1, z0 + 1, x1 - 1, base + 3, z1 - 1)
+    # trusses and the rail of a crane with its hook, above everything that stands on the floor
+    for z in (2, 24, 45, 66, d - 3):
+        b.box(2, eaves - 2, z, w - 3, eaves - 1, z, "iron")
+        for x in (20, w - 21):
+            b.box(x, eaves, z, x, height(x) - 1, z, "iron")
+        for x in (2, w - 3):
+            b.box(x, 1, z, x, eaves - 1, z, "zinc")
+    b.box(middle - 1, eaves - 4, 4, middle, eaves - 3, d - 5, "brass")
+    b.box(middle - 3, eaves - 6, 78, middle + 2, eaves - 5, 82, "red")
+    b.box(middle - 1, 24, 80, middle - 1, eaves - 7, 80, "steel")
+    b.box(middle - 2, 22, 80, middle, 23, 80, "iron")
+    # posts outside
+    for z in (-1, d):
+        for x in (-1, 13, w - 14, w):
+            b.box(x, 0, z, x, eaves - 1, z, "timber_y")
+        b.box(-1, eaves, z, w, eaves + 1, z, "timber_x")
+    for x in (-1, w):
+        for z in (0, 22, 45, 67, d - 1):
+            b.box(x, 0, z, x, eaves - 1, z, "timber_y")
+    # the gate: two leaves on each side, pushed one behind the other
+    b.clear(14, 1, -1, w - 15, 34, 1)
+    b.box(14, 0, -1, w - 15, 0, 1, "iron")
+    b.box(-6, 35, -4, w + 5, 36, -1, "iron")
+    for x0, x1 in ((-1, 13), (w - 14, w)):
+        for k, z in enumerate((-2, -4)):
+            shift = (-4 if x0 < 0 else 4) * k
+            b.box(x0 + shift, 1, z, x1 + shift, 34, z, "moss_x" if k == 0 else "paint_x")
+        a, e = x0 + (-4 if x0 < 0 else 4), x1 + (-4 if x0 < 0 else 4)
+        for y in (2, 17, 33):
+            b.box(a, y, -5, e, y + 1, -5, "timber_x")
+        for i in range(14):
+            for y in (4 + i * 13 // 14, 19 + i * 14 // 14):
+                b.set(a + i, y, -5, "timber_x")
+    for y in range(1, 35):  # yellow and black edges
+        for x in (13, w - 14):
+            b.set(x, y, -1, "brass" if y // 4 % 2 else "iron")
+    # the sign on the gable
+    b.box(middle - 14, eaves + 2, -2, middle + 13, eaves + 11, -1, "pine_x")
+    picture(front, middle - 11, eaves + 3, -3, (
+        "........iiiii.........",
+        ".iiiiiiiiiiii.........",
+        "........iiiiiii.......",
+        "...iiiiiiiiiiiiiiiii..",
+        "..iwwiiwwiiwwiiwwiiwi.",
+        "...iiwwiiwwiiwwiiwwi..",
+    ), {"i": "iron", "w": "steel"})
+    # windows as high as a man, a row on each side
+    for side in (left, right):
+        for u in (6, 28, 50, 72):
+            side.window(u, 17, 12, 14, 2, trim="timber_u")
+    # chimneys at the back
+    for x in (8, w - 19):
+        b.box(x, 0, d, x + 7, 6, d + 6, "cobble")
+        b.box(x + 1, 7, d, x + 6, 58, d + 5, "brick")
+        b.box(x, 59, d - 1, x + 7, 61, d + 6, "brick_dark")
+        b.box(x + 2, 60, d + 1, x + 5, 61, d + 4, "soot")
+    # benches and stores along the back wall, tools above them
+    b.box(4, 7, d - 9, 26, 8, d - 3, "honey")
+    b.box(w - 27, 7, d - 9, w - 5, 8, d - 3, "honey")
+    for x in (5, 25, w - 26, w - 6):
+        for z in (d - 8, d - 4):
+            b.box(x, 1, z, x, 6, z, "dark_y")
+    b.box(8, 9, d - 7, 12, 12, d - 5, "iron")
+    b.box(17, 9, d - 6, 23, 9, d - 5, "steel")
+    b.box(w - 24, 9, d - 7, w - 20, 11, d - 4, "zinc")
+    b.box(w - 14, 9, d - 6, w - 9, 10, d - 5, "red")
+    b.box(30, 1, d - 7, 45, 10, d - 4, "rust_x")  # a stack of armour plates
+    for i, x in enumerate(range(6, 26, 4)):
+        b.box(x, 16 - i % 2, d - 3, x + 1, 21, d - 3, "steel" if i % 2 else "gunstock")
+    # a drum and boxes outside
+    b.barrel(-5, 30, r=3.2, tall=9, water=False)
+    b.barrel(-5, 40, r=3.2, tall=9, water=True)
+    crate(b, w + 1, 0, 26, w + 6, 5, 33, "green", "moss_x")
+    crate(b, w + 1, 0, 36, w + 5, 4, 41)
+    b.save()
+
+
 if __name__ == "__main__":
     barracks()
     workshop()
     foreman_hut()
     storehouse()
     armoury()
+    factory()

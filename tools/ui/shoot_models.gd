@@ -1,12 +1,14 @@
 extends SceneTree
 ## Raw pictures for the interface, with nothing behind them: faces of the helpers, and what can be built.
-## Run: xvfb-run godot --path . -s res://tools/ui/shoot_models.gd -- <folder>, then tools/ui/make_ui.py outline <folder>.
+## Run: xvfb-run godot --path . -s res://tools/ui/shoot_models.gd -- <folder> [things, otherwise all], then
+## tools/ui/make_ui.py outline <folder>.
 
 const FACES := ["engineer", "carrier", "mechanic", "soldier", "machine_gunner", "officer", "cook", "medic"]
 ## What is on the cards of the build panel, and how far it is turned (degrees).
 const THINGS := {"sandbags": 25.0, "wire": 25.0, "gun": -35.0, "barracks": 150.0, "storehouse": 150.0, "workshop": 155.0,
 	"foreman_hut": 150.0, "armoury": 150.0, "nest": 155.0, "make_ammo": 30.0, "make_smg": 90.0, "make_grenades": 25.0,
-	"make_launcher": 90.0, "make_mg": 90.0, "fuel": 20.0, "work_truck": 145.0, "bulldozer": 145.0, "crane": 145.0}
+	"make_launcher": 90.0, "make_mg": 90.0, "fuel": 20.0, "work_truck": 145.0, "bulldozer": 145.0, "crane": 145.0,
+	"factory": 150.0, "make_gun": -35.0, "make_heavy_gun": -40.0, "medium_tank": -35.0, "heavy_tank": -35.0}
 const MADE := {"make_ammo": "ammo_crate", "make_smg": "submachine_gun", "make_grenades": "grenade", "make_launcher": "rocket_launcher",
 	"make_mg": "medium_machine_gun", "fuel": "jerrycan"}
 
@@ -44,7 +46,8 @@ func _run() -> void:
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	var holder := Node3D.new()
 	_view.add_child(holder)
-	for face: String in FACES:
+	var only := OS.get_cmdline_user_args().slice(1)
+	for face: String in FACES if only.is_empty() else []:
 		var rig := SoldierRig.new(face)
 		holder.add_child(rig)
 		rig.pose_stand(0.0)
@@ -53,7 +56,7 @@ func _run() -> void:
 		_camera.look_at_from_position(Vector3(-1.4, 1.95, -3.6), Vector3(0, 1.56, 0))
 		await _save(out.path_join("face_%s.png" % face))
 		rig.queue_free()
-	for thing: String in THINGS:
+	for thing: String in THINGS if only.is_empty() else Dictionary(THINGS).keys().filter(func(t: String) -> bool: return t in only):
 		var node := _make(thing, holder)
 		node.rotation_degrees.y = float(THINGS[thing])
 		await process_frame
@@ -73,7 +76,7 @@ func _make(thing: String, holder: Node3D) -> Node3D:
 			SoldierRig.load_model("sandbags_straight", node)
 		"wire":
 			SoldierRig.load_model("barbed_wire", node)
-		"gun":
+		"gun", "make_gun":
 			SoldierRig.load_model("gun_carriage", node)
 			SoldierRig.load_model("gun_barrel", node).position.y = 0.88
 		"nest":
@@ -82,6 +85,8 @@ func _make(thing: String, holder: Node3D) -> Node3D:
 			SoldierRig.load_model("medium_machine_gun", node).position = Vector3(0, 1.2, -0.28)
 		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "fuel":
 			SoldierRig.load_model(MADE[thing], node)
+		"medium_tank", "heavy_tank", "make_heavy_gun":
+			node.add_child(TankRig.new(thing.trim_prefix("make_")))
 		"work_truck", "bulldozer", "crane":
 			var rig := MachineRig.new(thing)
 			node.add_child(rig)

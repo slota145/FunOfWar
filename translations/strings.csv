@@ -269,3 +269,26 @@ MAP_THEIRS,Zauważony wróg,Enemy in sight
 MAP_FLAG,Twoja chorągiewka,Your flag
 MAP_HOW,"Dotknij mapy, żeby wbić chorągiewkę. Dotknij jej jeszcze raz, żeby ją zabrać.",Touch the map to plant a flag. Touch the flag again to take it away.
 MAP_FAR,%d m,%d m
+PLAN_FACTORY,Fabryka,Factory
+HINT_FACTORY,"Fabryka: tu powstają działa i czołgi. Przed bramą musi być wolne, bo wyjeżdżają o własnych siłach.","Factory: guns and tanks are made here. Keep the way out clear, for they leave through the gate."
+RAISED_FACTORY,Fabryka stoi! Zamów działa i czołgi w „Buduj”.,The factory is up! Order guns and tanks in the build panel.
+CLOSED_FACTORY,Potrzebna fabryka,Needs a factory
+CLOSED_QUEUE,Pełna kolejka,The queue is full
+PLAN_MAKE_GUN,Działo polowe,Field gun
+PLAN_MAKE_HEAVY_GUN,Ciężkie działo,Heavy gun
+PLAN_HEAVY_GUN,Ciężkie działo,Heavy gun
+PLAN_MEDIUM_TANK,Czołg średni,Medium tank
+PLAN_HEAVY_TANK,Czołg ciężki,Heavy tank
+HINT_HEAVY_GUN,"Wybierz mu miejsce z głową: ciężkie działo, raz postawione, już tam zostaje.",Choose its place wisely: once the heavy gun is set up it stays there.
+GUN_READY,"Nowe działo! Obsługa wypycha je przed fabrykę. Miejsce wskażesz w „Buduj”, karta „Działo”.",A new gun! Its crew pushes it out of the factory. Give it a place with the Gun card.
+HEAVY_GUN_READY,"Ciężkie działo gotowe! Wskaż mu miejsce w „Buduj”, karta „Działo”. Tylko raz, więc z głową!",The heavy gun is ready! Give it a place with the Gun card. Only once so choose well!
+TANK_READY,"Czołg wyjeżdża z fabryki! Pomocnik nim pojedzie, ale możesz też wsiąść sam.",A tank leaves the factory! A helper will drive it but you can take it too.
+TANK_NO_DRIVER,"Czołg wyjeżdża z fabryki, ale nie ma kierowcy! Postaw barak albo wsiadaj sam.",A tank leaves the factory but there is no driver! Build barracks or get in yourself.
+OUR_TANK_DOWN,Nasz czołg to już tylko złom! Załoga zdążyła wyskoczyć.,Our tank is scrap now! The crew jumped out in time.
+SIGN_DAMAGED,Do naprawy: sprawny w {left}%,Needs repairs: {left}% left
+USE_REPAIR,Napraw,Repair
+MOOD_REPAIR,Klepie blachy czołgu,Hammers the tank straight
+MOOD_GUN,Obsługuje działo,Serves a gun
+MOOD_TANK,Prowadzi czołg,Drives a tank
+MOOD_TANK_FIGHT,Strzela z czołgu,Fires from a tank
+MOOD_TO_TANK,Biegnie do czołgu,Runs to his tank

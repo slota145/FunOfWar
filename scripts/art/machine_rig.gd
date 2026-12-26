@@ -7,6 +7,10 @@ const PARTS := {
 	"work_truck": [["wheel"], ["hood"], ["cab"], ["bed"]],
 	"bulldozer": [["wheel", "track"], ["engine"], ["seat"], ["blade"]],
 	"crane": [["wheel", "track"], ["turret"], ["gantry"], ["boom"]],
+	# made in the factory
+	"medium_tank": [["wheel"], ["track"], ["turret"], ["barrel"]],
+	"heavy_tank": [["wheel"], ["track"], ["turret"], ["barrel"]],
+	"heavy_gun": [["mount"], ["barrel"], ["tube"]],
 }
 
 var kind := ""

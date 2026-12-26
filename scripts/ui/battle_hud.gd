@@ -14,11 +14,13 @@ const ORDER_ICONS := {"build": "hammer", "gather": "crate", "follow": "boot"}
 const MOOD_ICONS := {"MOOD_IDLE": "sleep", "MOOD_SUPERVISE": "whistle", "MOOD_FOLLOW": "boot", "MOOD_BUILD": "hammer", "MOOD_DELIVER": "crate", "MOOD_STORE": "crate",
 	"MOOD_TAKE": "crate", "MOOD_PICK": "crate", "MOOD_DROP": "crate", "MOOD_RUMMAGE": "scrap", "MOOD_PUMP": "fuel", "MOOD_REFUEL": "fuel", "MOOD_FOR_FUEL": "fuel", "MOOD_DRUMS": "fuel", "MOOD_FULL": "sleep", "MOOD_FIGHT": "rifle",
 	"MOOD_DRIVE": "wheel", "MOOD_LOADED": "wheel", "MOOD_UNLOAD": "wheel", "MOOD_PUSH": "wheel", "MOOD_CRANE": "grab", "MOOD_TO_MACHINE": "wheel", "MOOD_LOAD": "scrap",
-	"MOOD_HOSPITAL": "tent", "MOOD_SUPPLY": "ammo", "MOOD_ARM": "smg", "MOOD_DISARM": "smg"}
+	"MOOD_HOSPITAL": "tent", "MOOD_SUPPLY": "ammo", "MOOD_ARM": "smg", "MOOD_DISARM": "smg",
+	"MOOD_REPAIR": "hammer", "MOOD_GUN": "gun", "MOOD_TANK": "tank", "MOOD_TANK_FIGHT": "tank", "MOOD_TO_TANK": "tank"}
 const GEAR := {"smg": "smg", "launcher": "launcher", "grenades": "grenade"}
 const TABS: Array[Array] = [["wire", ["sandbags", "wire", "trench", "gun", "nest"]],
-	["foreman_hut", ["barracks", "storehouse", "workshop", "foreman_hut", "armoury"]],
-	["truck", ["work_truck", "bulldozer", "crane"]], ["smg", ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg"]]]
+	["foreman_hut", ["barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory"]],
+	["truck", ["work_truck", "bulldozer", "crane"]], ["smg", ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg"]],
+	["tank", ["make_gun", "make_heavy_gun", "medium_tank", "heavy_tank"]]]
 const KEYS := {"sandbags": "1", "wire": "2", "trench": "3", "gun": "4", "barracks": "5", "storehouse": "6", "workshop": "7",
 	"foreman_hut": "8", "work_truck": "9", "bulldozer": "0", "crane": "-", "remove": "X"}
 const BADGE := Vector2(110, 57)

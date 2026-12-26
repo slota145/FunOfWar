@@ -2,6 +2,12 @@
 
 ## Poprawki do 0.1.0
 
+- **Fabryka dział i czołgów!** W wielkiej hali ekipa składa sprzęt część po części: najpierw kadłub, potem koła, gąsienice,
+  wieża i lufa. Gotowy czołg wyjeżdża bramą o własnych siłach, a działo wypycha obsługa. Zajrzyj do środka, dach się odsłoni.
+- **Czołg średni i ciężki:** na gwizdek pomocnik biegnie do czołgu i broni mostu, a po fali wraca do roboty. Możesz go wygonić
+  i pojechać sam. Czołgi palą paliwo, a po bitwie ludzie klepią blachy złomem i młotkiem.
+- **Nowe działa:** drugie, trzecie i czwarte działo polowe oraz ciężkie działo z siedzącym celowniczym. Ładuje się wolno, ale
+  sięga daleko za rzekę. Raz postawione, zostaje na miejscu. Każdemu działu wskazujesz miejsce kartą „Działo”.
 - **Mapa i minimapa!** Mała mapa siedzi pod zapasami, w prawym górnym rogu. Dotknij jej (na komputerze klawisz M), a rozłożysz
   papierową mapę sztabową, ze śladem po czyjejś kawie. Widać na niej naszych, budowle, okopy i maszyny, a z wrogów tylko tych,
   których ktoś z naszych widzi. Dotknięcie mapy wbija chorągiewkę, a strzałka na ekranie prowadzi do celu.

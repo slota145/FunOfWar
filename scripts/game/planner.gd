@@ -121,7 +121,7 @@ func move(at: Vector3) -> void:
 func up() -> void:
 	if _drag == "draw" and _new == null and Yard.is_spot(kind):
 		# a tap is enough: a gun points away from the one who plans, a building has its door towards him
-		var away := _flat(_from - planner_at) * (1.0 if kind == "gun" else -1.0)
+		var away := _flat(_from - planner_at) * (1.0 if kind in Yard.GUNS else -1.0)
 		_stretch(_from + (away.normalized() if away.length() > 0.5 else Vector3.FORWARD) * GUN_ARM)
 	_drag = ""
 	_new = null
@@ -139,8 +139,13 @@ func _settle(ghost: Ghost) -> void:
 	var at := ghost.a
 	var arm := ghost.b - ghost.a
 	var yaw := atan2(-arm.x, -arm.z)
-	for turn: float in [yaw, snappedf(yaw, PI * 0.5)]:
-		for ring in range(0, roundi(SETTLE / 0.5) + 1):
+	var turns := [yaw, snappedf(yaw, PI * 0.5)]
+	var far := SETTLE
+	if ghost.kind == "factory":  # so large that one has to be less particular
+		turns.append_array([turns[1] + PI, turns[1] + PI * 0.5, turns[1] - PI * 0.5])
+		far = SETTLE * 2.0
+	for turn: float in turns:
+		for ring in range(0, roundi(far / 0.5) + 1):
 			for i in 16 if ring else 1:
 				var place := at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * 0.5 * ring
 				if yard.fits(ghost.kind, place, turn):
@@ -283,7 +288,7 @@ func accept() -> int:
 		_check(ghost)
 		if ghost.good:
 			ghosts.erase(ghost)
-			if ghost.kind == "gun":
+			if ghost.kind in Yard.GUNS:
 				var ahead := front(ghost)
 				gun_wanted.emit(ghost.a, atan2(-ahead.x, -ahead.z))
 			else:

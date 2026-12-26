@@ -61,7 +61,8 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Szersze okopy z podestem strzeleckim
 - [x] Mapa sztabowa i minimapa
 - [x] Dziury w modelach załatane, kamera nie wjeżdża pod ziemię
-- [ ] Produkcja dział i pojazdów bojowych
+- [x] Produkcja dział i pojazdów bojowych: fabryka, czołgi z kierowcami, paliwem i naprawami, ciężkie działo
+- [ ] Ostateczny wygląd fabryki (czeka na referencje autora)
 - [ ] Meldunki zwiadu, złom z wraków
 - [ ] Pomocnicy z imionami i charakterem, kuchnia polowa i morale
 

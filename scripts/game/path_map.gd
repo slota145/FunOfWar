@@ -111,7 +111,7 @@ func _refresh() -> void:
 			_release(_trees[i])
 			_trees.remove_at(i)
 	for solid in field.solids:
-		if solid.fallen or for_machines and solid.node is Machine:
+		if solid.fallen or for_machines and (solid.node is Machine or solid.node is Tank):
 			continue
 		there[solid] = true
 		var stands := Vector4(solid.at.x, solid.at.z, solid.yaw, solid.half.x)

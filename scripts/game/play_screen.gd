@@ -83,14 +83,17 @@ func _ready() -> void:
 	yard.place(_on_ground(_place("scrap")), _on_ground(_place("fuel")), _on_ground(_place("pump")),
 		_on_ground(_place("junk")))
 	yard.guns = guns
+	yard.tanks = tanks
 	planner = Planner.new(yard)
 	field.add_child(planner)
 	planner.gun_wanted.connect(_on_gun_wanted)
 	_fill_yard()
 	yard.raised.connect(_on_raised)
 	yard.assembled.connect(_on_assembled)
+	yard.made.connect(_on_made)
 	VoxelBuilding.warm_up(Yard.HOUSES)
 	_ways = PathMap.new(field)
+	yard.ways = _ways
 	for one: Array in [["HELPER_ZENEK", "engineer", _place("scrap") + Vector3(1.5, 0, -2.5)], ["HELPER_MIETEK", "carrier", _place("fuel") + Vector3(0.6, 0, -2.5)]]:
 		var man := PlayerSoldier.new(field, one[1])
 		field.add_child(man)
@@ -259,6 +262,8 @@ func _process(delta: float) -> void:
 		_step_helper(helper, delta)
 	if yard.big:
 		yard.big.step(delta, helpers, machine)
+	if yard.plant:
+		yard.plant.step(delta)
 	if Game.build_at_once:
 		var people := field.people.duplicate()
 		people.append(soldier)
@@ -274,6 +279,8 @@ func _process(delta: float) -> void:
 		# from above one sees more of what lies ahead; the eyes look over the shield
 		at = manned.position - manned.basis.z * (5.5 if camera.view == PlayerCamera.TOP else 0.0)
 		eyes = manned.to_global(Vector3(-0.3, 1.75, 0.35))
+	if tank:
+		soldier.position = tank.position
 	if machine:
 		soldier.position = machine.position
 		at = machine.position
@@ -287,15 +294,17 @@ func _process(delta: float) -> void:
 	_near_machine = null
 	if is_free() and not _boarding and not soldier.down:
 		for one in tanks:
-			if one.position.distance_to(soldier.position) < BOARD_FROM:
+			if not one.wrecked and one.leaving <= 0.0 and one.position.distance_to(soldier.position) < BOARD_FROM + (0.5 if one.kind == "heavy_tank" else 0.0):
 				_near = one
 		if yard.big:
 			for one in yard.big.machines:
 				if one.door().distance_to(soldier.position) < 2.2:
 					_near_machine = one
 		for gun in guns:
-			if not gun.rolling and soldier.cargo == "" and gun.spot(0).distance_to(soldier.position) < 1.9:
+			if not gun.rolling and gun.wants_crew() and soldier.cargo == "" and gun.spot(0).distance_to(soldier.position) < 1.9:
 				_near_gun = gun
+		if _near and _near.enlisted and (soldier.cargo == "fuel" and _near.wants_fuel() or soldier.cargo == "scrap" and _near in yard.broken()):
+			_near = null  # with these hands there is something better to do
 		if _near == null and _near_gun == null:
 			_offer = yard.what(soldier.position, soldier.cargo, soldier)
 			if _near_machine and _offer.get("do", "") != "load":
@@ -431,6 +440,9 @@ func _on_pressed(what: String) -> void:
 				_spent = true
 				_set_mode("play")
 				soldier_drops()
+				if _near.driver:
+					_near.driver.leave_machine()
+				_near.left_alone = 0.0
 				_climb_in(_near)
 			elif manned:
 				_leave_gun()
@@ -466,9 +478,10 @@ func _on_pressed(what: String) -> void:
 			else:
 				_set_mode("choose" if controls.mode == "draw" else "play")
 		"gun":
-			if controls.mode != "play" and guns.any(func(g: FieldGun) -> bool: return not g is GunNest and g.has_crew()):
-				_set_mode("draw", what)
-		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut", "armoury", "nest":
+			var next := _gun_to_move()
+			if controls.mode != "play" and next:
+				_set_mode("draw", "heavy_gun" if next is HeavyGun else "gun")
+		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory", "nest":
 			if controls.mode != "play" and yard.may(what) and (not what in ["nest", "armoury"] or yard.arms and (what == "armoury" or yard.arms.is_open())):
 				_set_mode("draw", what)
 		"work_truck", "bulldozer", "crane":
@@ -479,6 +492,9 @@ func _on_pressed(what: String) -> void:
 		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg":
 			if controls.mode == "choose" and yard.arms and yard.arms.may(what):
 				yard.arms.order(what)
+				Sounds.at(field, "hammer", soldier.position, -8.0)
+		"make_gun", "make_heavy_gun", "medium_tank", "heavy_tank":
+			if controls.mode == "choose" and yard.plant and yard.plant.order(what):
 				Sounds.at(field, "hammer", soldier.position, -8.0)
 		"turn":
 			planner.turn_round()
@@ -531,6 +547,28 @@ func _on_assembled(_machine: Machine) -> void:
 	_ways.forget()
 	var hands := helpers.any(func(h: Helper) -> bool: return h.boss != null and h.boss.order != "follow" and h.machine == null)
 	_tell("MACHINE_READY" if hands else "MACHINE_NO_DRIVER")
+
+
+## A gun or a tank leaves the factory.
+func _on_made(thing: Node3D) -> void:
+	_ways.forget()
+	if thing is Tank:
+		var one: Tank = thing
+		tanks.append(one)
+		one.bailed.connect(_on_bailed.bind(one))
+		var hands := helpers.any(func(h: Helper) -> bool: return h.boss != null and h.boss.order != "follow")
+		_tell("TANK_READY" if hands else "TANK_NO_DRIVER")
+	else:
+		guns.append(thing)
+		_tell("HEAVY_GUN_READY" if thing is HeavyGun else "GUN_READY")
+
+
+## Out of a burning tank, sooty but whole.
+func _on_bailed(one: Tank) -> void:
+	if tank == one:
+		_climb_out()
+	elif one.driver:
+		one.driver.leave_machine()
 
 
 func _bring_people(delta: float) -> void:
@@ -650,8 +688,23 @@ func _crew_changed() -> void:
 	pass
 
 
+## The gun that goes where the player points: one that has no place yet, or else the one nearest to him.
+func _gun_to_move() -> FieldGun:
+	var best: FieldGun = null
+	for one in guns:
+		if not one.can_move() or one == manned:
+			continue
+		if one is HeavyGun:
+			if not one.rolling:
+				return one
+		elif best == null or one.position.distance_to(soldier.position) < best.position.distance_to(soldier.position):
+			best = one
+	return best
+
+
 func _on_gun_wanted(at: Vector3, yaw: float) -> void:
-	var ok := not guns.is_empty() and guns[0].roll_to(_on_ground(at), yaw, helpers[0].ways)
+	var one := _gun_to_move()
+	var ok := one != null and one.roll_to(_on_ground(at), yaw, helpers[0].ways)
 	if ok:
 		_set_mode("play")
 	_gun_ordered(ok)
@@ -741,13 +794,14 @@ func _sit_down(into: Node3D) -> void:
 	soldier.hide()
 	if tank:
 		tank.board(soldier.rig)
+		tank.gunner = soldier
 	else:
 		machine.board(soldier.rig)
 		if not machine is Crane:
 			camera.yaw = machine.yaw
-		if soldier in field.people:  # nobody shoots at a man in a cab
-			soldier.set_meta("counted", true)
-			field.people.erase(soldier)
+	if soldier in field.people:  # nobody shoots at a man in a cab
+		soldier.set_meta("counted", true)
+		field.people.erase(soldier)
 	Sounds.at(field, "crate_drop", into.position, -4.0)
 	Sounds.at(field, "voice_yes", into.position, -6.0)
 
@@ -853,7 +907,9 @@ func _refresh_hud() -> void:
 	_hint.visible = not controls.touch and controls.mode != "choose" or controls.mode == "draw" and (not controls.has_ghosts or _kind_drawn in Yard.HOUSES)
 	var hint := "HINT_CRANE" if grabs else "HINT_CRANE_GO" if crane else "HINT_MACHINE" if machine else "HINT_TANK" if tank else "HINT_GUN" if manned else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
 	if controls.mode != "play":
-		hint = "HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn in ["gun", "nest"] else "HINT_DRAW"
+		hint = "HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn in ["gun", "heavy_gun", "nest"] else "HINT_DRAW"
+	if controls.mode == "draw" and _kind_drawn == "heavy_gun" and not controls.has_ghosts:
+		hint = "HINT_HEAVY_GUN"
 	if controls.mode == "draw" and _kind_drawn in Yard.HOUSES:  # what it is good for
 		var data: Dictionary = Yard.PLANS[_kind_drawn]
 		hint = "%s (%s: %d)" % [tr("HINT_" + _kind_drawn.to_upper()), tr(Yard.NAMES[data["item"]]), data["need"]]
@@ -928,7 +984,9 @@ func _refresh_arms() -> void:
 	hud.made = {}
 	if yard.arms == null:
 		return
-	if manned:
+	if tank and tank.enlisted:
+		hud.hands = {"icon": "fuel", "count": ceili(tank.fuel * 100.0), "short": tank.runs_dry()}
+	elif manned:
 		hud.hands = {"icon": "gun" if not manned is GunNest else "mg", "count": manned.ammo, "short": manned.ammo * 4 < manned.full_load()}
 	elif is_free():
 		var count := int(soldier.ammo.get(soldier.gun, 0))
@@ -938,6 +996,9 @@ func _refresh_arms() -> void:
 			hud.rack[kind] = yard.arms.spare(kind)
 		for kind in Armoury.MAKES:
 			hud.made[kind] = [int(yard.stock[Armoury.made_of(kind)]), yard.arms.count_of(kind)]
+	if yard.plant and yard.plant.house:
+		for kind in Factory.MAKES:
+			hud.made[kind] = [yard.plant.existing(kind), yard.plant.count_of(kind)]
 
 
 ## What cannot be built now, and why.
@@ -957,7 +1018,18 @@ func _closed_kinds() -> Dictionary:
 			out[kind] = "CLOSED_ENOUGH"
 		elif kind != "nest" and not yard.arms.may(kind):
 			out[kind] = "CLOSED_FULL"
-	if not guns.any(func(g: FieldGun) -> bool: return not g is GunNest and g.has_crew()):
+	if yard.plant == null:
+		out["factory"] = "CLOSED_HERE"
+	for kind in Factory.MAKES:
+		if yard.plant == null:
+			out[kind] = "CLOSED_HERE"
+		elif not yard.plant.is_open():
+			out[kind] = "CLOSED_FACTORY"
+		elif yard.plant.is_enough(kind):
+			out[kind] = "CLOSED_ENOUGH"
+		elif not yard.plant.may(kind):
+			out[kind] = "CLOSED_QUEUE"
+	if _gun_to_move() == null:
 		out["gun"] = "CLOSED_GUN"
 	for kind in Yard.MACHINES:
 		if not kind in yard.on_offer():
