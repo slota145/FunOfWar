@@ -59,6 +59,7 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Ciężarówka wozi także paliwo
 - [x] Okopy z deskami
 - [x] Szersze okopy z podestem strzeleckim
+- [x] Mapa sztabowa i minimapa
 - [x] Dziury w modelach załatane, kamera nie wjeżdża pod ziemię
 - [ ] Produkcja dział i pojazdów bojowych
 - [ ] Meldunki zwiadu, złom z wraków

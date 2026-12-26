@@ -68,6 +68,8 @@ Mapa mostu: `bridge_map.gd` (kształt, drogi, miejsca, budynki; po zmianie uruch
 `scripts/world/`: `woods.gd` (drzewa, płoty i skały jako jedna całość), `meadow.gd` (trawa i zboże), `horizon.gd` (wzgórza w oddali). Niebo: `tools/sky/make_sky.py`.
 Paliwo: `fuel_depot.gd` (skład i pompa), bak i beczki na pace w `machine.gd`, kurs po paliwo w `scrapyard.gd`. Deski w okopach: `scripts/world/trench_lining.gd`. Budynki wioski: `tools/buildings/village.py`.
 Maszyny do złomu: `scrapyard.gd` (wielkie złomowisko i praca maszyn), `machine.gd` (jazda), `crane.gd` (szczypce), `scripts/art/machine_rig.gd` (montaż z części).
+Mapa i minimapa: `lookout.gd` (znaczki, zauważeni wrogowie, chorągiewka), `scripts/ui/map_view.gd` (rysowanie). Papier w `assets/maps/*_paper.jpg`
+robi `tools/maps/make_maps.sh`: uruchom po każdej zmianie okolicy. Zdjęcia: `tools/staff_map_shot.gd`.
 Wspólne dla poligonu i bitwy (gracz, kamera, zaplecze, pauza): `play_screen.gd`. Obrona mostu: `bridge_battle.gd` (mapa, fale, sztab, lazaret),
 `trooper.gd` (głowa żołnierza obu stron), `field_gun.gd` (działo z obsługą). Po zmianie siły broni lub fal rozegraj bitwy: `tools/bridge_sim.gd`.
 Broń: `armoury.gd` (zamówienia, stojak, skrzynie na linii), `gun_nest.gd` (cekaem, odmiana działa), `PlayerSoldier.GUNS` (siła broni).

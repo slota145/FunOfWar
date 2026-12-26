@@ -7,6 +7,8 @@ extends Control
 
 ## For the game: "give:<squad or all>:<order>", "move:<helper>:<squad>", a kind to build, "remove", "cancel", "ready".
 signal pressed(what: String)
+## A place on the large map was touched: metres, and how near counts as the same place.
+signal map_touched(at: Vector2, near: float)
 
 const ORDER_ICONS := {"build": "hammer", "gather": "crate", "follow": "boot"}
 const MOOD_ICONS := {"MOOD_IDLE": "sleep", "MOOD_SUPERVISE": "whistle", "MOOD_FOLLOW": "boot", "MOOD_BUILD": "hammer", "MOOD_DELIVER": "crate", "MOOD_STORE": "crate",
@@ -22,6 +24,10 @@ const KEYS := {"sandbags": "1", "wire": "2", "trench": "3", "gun": "4", "barrack
 const BADGE := Vector2(110, 57)
 const BADGES := 6
 const PEOPLE := 12
+## The small map: points along its side, and metres from its middle to its edge.
+const SMALL := 118.0
+const SMALL_SHOWS := 34.0
+const LEGEND: Array[Array] = [["me", "MAP_YOU"], ["man", "MAP_OURS"], ["foe", "MAP_THEIRS"], ["flag", "MAP_FLAG"]]
 
 ## {"name", "face", "order", "count": with the foreman, "people": [{"name", "face", "mood", "number": in Yard's list of helpers}]};
 ## the first one of the people is the foreman himself.
@@ -53,6 +59,11 @@ const ALL := 1000
 ## The helper chosen on the card (his number), or -1.
 var chosen := -1
 var tab := 0
+## The maps; without a paper there are none.
+var small_map := MapView.new()
+var large_map := MapView.new()
+## Where the last press was.
+var pressed_at := Vector2.ZERO
 var _held := ""
 var _page := 0
 var _strip_page := 0
@@ -65,7 +76,20 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	large_map.large = true
+	for map: MapView in [small_map, large_map]:
+		map.hide()
+		add_child(map)
 	resized.connect(_lay_out)
+
+
+## New signs for the map that is on the screen.
+func show_signs(signs: Array[Dictionary], middle: Vector2) -> void:
+	small_map.middle = middle
+	for map: MapView in [small_map, large_map]:
+		if map.visible:
+			map.signs = signs
+			map.queue_redraw()
 
 
 ## Draws again only if something changed.
@@ -78,7 +102,7 @@ func refresh() -> void:
 		if not people.any(func(p: Dictionary) -> bool: return p["number"] == chosen):
 			chosen = -1
 	var now := hash([squads.map(func(s: Dictionary) -> Array: return [s["name"], s["face"], s["order"], s["count"]]), people, stock, room, closed, free, hands, rack, made,
-		can_remove, battle, can_start, news, mode, keys, insets, card, chosen, tab, _held, _page, _strip_page, size, TranslationServer.get_locale()])
+		can_remove, battle, can_start, news, mode, keys, small_map.paper != null, insets, card, chosen, tab, _held, _page, _strip_page, size, TranslationServer.get_locale()])
 	if now != _seen:
 		_seen = now
 		_lay_out()
@@ -111,7 +135,7 @@ func hold(what: String) -> void:
 
 ## A card is open, so a mouse is needed.
 func wants_mouse() -> bool:
-	return card >= 0
+	return card >= 0 or mode == "map"
 
 
 func close_card() -> void:
@@ -144,6 +168,8 @@ func press(what: String) -> void:
 			_page += 1
 		"strip":
 			_strip_page += 1
+		"map_paper":
+			map_touched.emit(large_map.on_ground(pressed_at - large_map.position), 26.0 / large_map.zoom)
 		_:
 			pressed.emit(what)
 	refresh()
@@ -157,6 +183,14 @@ func _add(what: String, rect: Rect2, paint: Callable) -> void:
 
 func _lay_out() -> void:
 	_parts.clear()
+	small_map.visible = small_map.paper != null and mode in ["play", "choose"]
+	large_map.visible = large_map.paper != null and mode == "map"
+	if large_map.visible:
+		_add_large_map()
+		queue_redraw()
+		return
+	if small_map.visible:
+		_add_small_map()
 	_add_piles()
 	if not battle.is_empty():
 		_add_battle()
@@ -359,6 +393,60 @@ func _add_piles() -> void:
 		UiKit.plate(get_canvas_item(), r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 9, false)
 		UiKit.put(self, hands["icon"], r.position + Vector2(27, 17), 46)
 		UiKit.write(self, str(hands["count"]), r.position + Vector2(83, 18), 20, 60, Color("ff7a5c") if hands["short"] else UiKit.CREAM))
+
+
+## Under the piles, whether or not a third one is there.
+func _add_small_map() -> void:
+	var frame := Rect2(size.x - insets.z - 234, insets.y + 157, SMALL, SMALL)
+	small_map.position = frame.position + Vector2(5, 5)
+	small_map.size = frame.size - Vector2(10, 10)
+	small_map.zoom = small_map.size.x * 0.5 / SMALL_SHOWS
+	small_map.queue_redraw()
+	_add("map", frame, func(r: Rect2, down: bool) -> void:
+		UiKit.plate(get_canvas_item(), r, UiKit.GOLD if down else UiKit.DEEP, UiKit.CREAM.darkened(0.12), 9, false)
+		if keys:
+			UiKit.write(self, "M", r.position + Vector2(-13, 14), 20, 0, UiKit.GOLD))
+
+
+func _add_large_map() -> void:
+	var side := minf(size.y - insets.y - insets.w - 24.0, size.x - insets.x - insets.z - 240.0)
+	var frame := Rect2((size.x - side) * 0.5, insets.y + (size.y - insets.y - insets.w - side) * 0.5, side, side)
+	large_map.position = frame.position + Vector2(12, 12)
+	large_map.size = frame.size - Vector2(24, 24)
+	large_map.middle = Vector2.ZERO
+	large_map.zoom = large_map.size.x * 0.5 / large_map.reach
+	large_map.queue_redraw()
+	_add("cancel", Rect2(Vector2.ZERO, size), func(r: Rect2, _down: bool) -> void:
+		draw_rect(r, Color(0.08, 0.08, 0.05, 0.55)))
+	_add("map_paper", frame, func(r: Rect2, _down: bool) -> void:
+		UiKit.plate(get_canvas_item(), r, UiKit.OLIVE, Color.TRANSPARENT, 12, true, 3.0))
+	var room := frame.position.x - insets.x - 28.0
+	if room >= 190.0:
+		var wide := minf(room, 270.0)
+		_add("", Rect2(frame.position.x - 14 - wide, frame.position.y, wide, 252), _draw_legend)
+	_add("cancel", Rect2(frame.end.x - 26, frame.position.y - 8, 56, 56), func(r: Rect2, down: bool) -> void:
+		UiKit.round_button(self, r.get_center(), 28, "gold", "cancel", down))
+
+
+func _draw_legend(r: Rect2, _down: bool) -> void:
+	UiKit.plate(get_canvas_item(), r, UiKit.DEEP, UiKit.CREAM.darkened(0.12), 10, true)
+	UiKit.write(self, tr("MAP_TITLE"), r.position + Vector2(r.size.x * 0.5, 24), 22, r.size.x - 50, UiKit.GOLD)
+	for i in LEGEND.size():
+		var at := r.position + Vector2(30, 60 + i * 33)
+		match LEGEND[i][0]:
+			"me":
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -11), at + Vector2(8, 9), at + Vector2(0, 5), at + Vector2(-8, 9)]), UiKit.GOLD)
+			"man":
+				draw_circle(at - Vector2(7, 0), 6.0, Lookout.OURS, true, -1.0, true)
+				draw_circle(at + Vector2(8, 0), 6.0, UiKit.squad_color(1).lightened(0.5), true, -1.0, true)
+			"foe":
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(9, 0), at + Vector2(0, 9), at + Vector2(-9, 0)]), Lookout.THEIRS)
+			"flag":
+				MapView.draw_flag(self, at + Vector2(-5, 11), 22.0)
+		UiKit.write(self, tr(LEGEND[i][1]), at + Vector2(24, 0), 17, r.size.x - 64, UiKit.CREAM, -1, 0)
+	var lines := _wrapped(tr("MAP_HOW"), 14, r.size.x - 30.0)
+	for i in lines.size():
+		UiKit.write(self, lines[i], r.position + Vector2(15, 192 + i * 18), 14, r.size.x - 26, UiKit.CREAM.darkened(0.12), -1, 0)
 
 
 ## The middle of what lies at the top: a card pushes it aside on a narrow screen.

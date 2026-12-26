@@ -2,6 +2,9 @@
 
 ## Poprawki do 0.1.0
 
+- **Mapa i minimapa!** Mała mapa siedzi pod zapasami, w prawym górnym rogu. Dotknij jej (na komputerze klawisz M), a rozłożysz
+  papierową mapę sztabową, ze śladem po czyjejś kawie. Widać na niej naszych, budowle, okopy i maszyny, a z wrogów tylko tych,
+  których ktoś z naszych widzi. Dotknięcie mapy wbija chorągiewkę, a strzałka na ekranie prowadzi do celu.
 - **Szersze okopy z podestem dla strzelców!** Od strony wroga biegnie stopień, z którego strzela się nad nasypem. Dno rowu
   dalej chowa całego człowieka. Nasyp jest niższy, a nadmiar ziemi ląduje z tyłu. Drużyna sama staje na podeście i oparta
   o nasyp strzela celniej.

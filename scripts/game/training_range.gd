@@ -35,6 +35,10 @@ func _fill_yard() -> void:
 	yard.give("fuel", 3)
 
 
+func _paper() -> Texture2D:
+	return load("res://assets/maps/training_range_paper.jpg")
+
+
 func _height(x: float, z: float) -> float:
 	var h := _noise.get_noise_2d(x, z) * 1.3 + 0.35
 	var edge := maxf(absf(x), absf(z))

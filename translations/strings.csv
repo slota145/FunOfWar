@@ -262,3 +262,10 @@ USE_TAKE_AMMO,Weź skrzynię amunicji,Take a crate of ammunition
 MOOD_ARM,Idzie po broń,Fetches a gun
 MOOD_DISARM,Oddaje broń,Brings the gun back
 MOOD_SUPPLY,Niesie amunicję,Carries ammunition
+MAP_TITLE,Mapa sztabowa,Staff map
+MAP_YOU,Ty,You
+MAP_OURS,Nasi i pomocnicy,Our men and helpers
+MAP_THEIRS,Zauważony wróg,Enemy in sight
+MAP_FLAG,Twoja chorągiewka,Your flag
+MAP_HOW,"Dotknij mapy, żeby wbić chorągiewkę. Dotknij jej jeszcze raz, żeby ją zabrać.",Touch the map to plant a flag. Touch the flag again to take it away.
+MAP_FAR,%d m,%d m

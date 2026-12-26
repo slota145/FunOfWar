@@ -69,6 +69,11 @@ var gun_sight := Vector2.INF
 ## The line of fire on the screen: from the muzzle to what would be hit (or INF).
 var line_from := Vector2.INF
 var line_to := Vector2.INF
+## The flag that the player put on the map: where it is on the screen (INF: none), which way to go if it is not in view
+## (else ZERO), and how far it is in metres.
+var flag_at := Vector2.INF
+var flag_way := Vector2.ZERO
+var flag_far := 0.0
 ## Insets of the screen (notches): left, top, right, bottom.
 var insets := Vector4.ZERO
 
@@ -107,7 +112,7 @@ func _process(delta: float) -> void:
 		aim_at = get_viewport().get_mouse_position() if from_above else Vector2.INF
 	var catch := Input.MOUSE_MODE_VISIBLE
 	if not touch and not get_tree().paused:
-		var points := mode == "choose" or hud != null and hud.wants_mouse()
+		var points := mode in ["choose", "map"] or hud != null and hud.wants_mouse()
 		catch = Input.MOUSE_MODE_VISIBLE if points else Input.MOUSE_MODE_HIDDEN if from_above else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != catch:
 		Input.mouse_mode = catch
@@ -212,8 +217,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("crane")
 			KEY_N:
 				pressed.emit("to_0")
-			KEY_M:
+			KEY_COMMA:
 				pressed.emit("to_1")
+			KEY_M:
+				pressed.emit("map" if mode != "map" else "cancel")
 			KEY_X:
 				pressed.emit("remove")
 			KEY_R:
@@ -244,6 +251,7 @@ func _on_panel(down: bool, at: Vector2) -> bool:
 	var what := hud.hit(at)
 	if what == "none":
 		return false
+	hud.pressed_at = at
 	hud.hold(what)
 	hud.press(what)
 	return true
@@ -344,6 +352,9 @@ func _place(button: Array) -> Vector2:
 func _draw() -> void:
 	if touch:
 		_draw_touch()
+	if mode == "map":
+		return
+	_draw_flag()
 	_draw_line_of_fire()
 	if gun_sight != Vector2.INF:
 		draw_arc(gun_sight, 9.0, 0, TAU, 20, Color(UiKit.CREAM, 0.9), 3.0, true)
@@ -365,8 +376,22 @@ func _draw_line_of_fire() -> void:
 	draw_circle(line_to, 5.0, Color(color, 0.95), true, -1.0, true)
 
 
+## Shows the way to the flag from the map.
+func _draw_flag() -> void:
+	if flag_at == Vector2.INF:
+		return
+	if flag_way != Vector2.ZERO:
+		var side := flag_way.orthogonal()
+		for grow: float in [4.0, 0.0]:
+			draw_colored_polygon(PackedVector2Array([flag_at + flag_way * (54.0 + grow * 1.8), flag_at + side * (10.0 + grow) + flag_way * (26.0 - grow * 0.6),
+				flag_at - side * (10.0 + grow) + flag_way * (26.0 - grow * 0.6)]), UiKit.DARK if grow > 0.0 else UiKit.GOLD)
+	MapView.draw_flag(self, flag_at + Vector2(-6, 13), 27.0)
+	UiKit.write(self, tr("MAP_FAR") % roundi(flag_far), flag_at + Vector2(0, 28), 17)
+
+
 func _draw_touch() -> void:
-	_draw_stick()
+	if mode != "map":
+		_draw_stick()
 	for button in BUTTONS:
 		if not _shown(button[0]):
 			continue

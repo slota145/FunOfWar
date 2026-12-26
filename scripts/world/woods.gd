@@ -101,6 +101,10 @@ func has(solid: Battlefield.Solid) -> bool:
 	return _drawn.has(solid)
 
 
+func model_of(solid: Battlefield.Solid) -> String:
+	return _drawn[solid][2]
+
+
 ## Takes one out of its group and gives it a node of its own, to fall over.
 func release(solid: Battlefield.Solid) -> void:
 	if not _drawn.has(solid):

@@ -57,6 +57,7 @@ var _lorry: Lorry
 ## Barracks and huts whose people are still on their way.
 var _awaited: Array[VoxelBuilding] = []
 var _options: Screen
+var lookout: Lookout
 
 @onready var _hint: Label = %Hint
 @onready var _prompt: Label = %Prompt
@@ -108,6 +109,11 @@ func _ready() -> void:
 	move_child(hud, controls.get_index() + 1)
 	controls.hud = hud
 	hud.pressed.connect(_on_pressed)
+	lookout = Lookout.new(self)
+	hud.map_touched.connect(lookout.put_flag)
+	for map: MapView in [hud.small_map, hud.large_map]:
+		map.paper = _paper()
+		map.reach = field.terrain.reach()
 	controls.pressed.connect(_on_pressed)
 	controls.drawn.connect(_on_drawn)
 	%Resume.pressed.connect(_set_paused.bind(false))
@@ -155,6 +161,21 @@ func _place(_what: String) -> Vector3:
 	return Vector3.ZERO
 
 
+## The paper map of the place (tools/maps), or null.
+func _paper() -> Texture2D:
+	return null
+
+
+## Enemies who are here, and their tanks.
+func foes() -> Array[Node3D]:
+	return []
+
+
+## What has a sign on the map: {"at", "icon", "name": key}.
+func landmarks() -> Array[Dictionary]:
+	return []
+
+
 ## Digging that was done before the game.
 func _prepare_ground() -> void:
 	pass
@@ -194,6 +215,14 @@ func _tick(_delta: float) -> void:
 
 
 # --- helping the place ---
+
+## Where the player is, also in a vehicle, and which way he looks.
+func whereabouts() -> Vector3:
+	return tank.position if tank else machine.position if machine else soldier.position
+
+
+func heading() -> Vector3:
+	return _facing if camera.view == PlayerCamera.TOP else -camera.basis.z
 
 func _on_ground(at: Vector3) -> Vector3:
 	return Vector3(at.x, field.terrain.height_at(at.x, at.z), at.z)
@@ -238,6 +267,7 @@ func _process(delta: float) -> void:
 		yard.conjure(people)
 	_bring_people(delta)
 	_tick(delta)
+	lookout.step(delta)
 	var at := tank.position if tank else soldier.position
 	var eyes := tank.hatch() + Vector3(0, 0.62, 0) if tank else soldier.to_global(Vector3(0, 1.53, -0.10))
 	if manned:
@@ -391,6 +421,8 @@ func _on_pressed(what: String) -> void:
 	if ":" in what:
 		_on_squad_pressed(what.split(":"))
 		return
+	if controls.mode == "map" and what != "map" and what != "cancel" and what != "menu" and what != "view":
+		return  # both hands hold the map
 	match what:
 		"use":
 			if tank or machine:
@@ -421,6 +453,9 @@ func _on_pressed(what: String) -> void:
 					to = -manned.basis.z
 				camera.yaw = atan2(-to.x, -to.z)
 				camera.pitch = -0.12
+		"map":
+			if hud.large_map.paper and controls.mode != "map":
+				_set_mode("map")
 		"build":
 			if is_free() and not _boarding:
 				_set_mode("choose")
@@ -812,6 +847,7 @@ func _refresh_hud() -> void:
 		if not camera.is_position_behind(spot):
 			controls.gun_sight = camera.unproject_position(spot)
 	_show_line_of_fire()
+	_show_flag()
 	_prompt.visible = (_near != null or _near_machine != null or _near_gun != null or not _offer.is_empty()) and not controls.touch and controls.mode == "play"
 	_prompt.text = tr("PROMPT_HOLD" if _offer.get("hold", false) else "PROMPT_USE") % tr(controls.use_text)
 	_hint.visible = not controls.touch and controls.mode != "choose" or controls.mode == "draw" and (not controls.has_ghosts or _kind_drawn in Yard.HOUSES)
@@ -825,6 +861,7 @@ func _refresh_hud() -> void:
 			hint = tr("HINT_BAD_HOUSE")
 		if not controls.touch:
 			hint += "\n" + tr("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_HOUSE")
+	_hint.visible = _hint.visible and controls.mode != "map"
 	_hint.text = tr(hint)
 	_refresh_panels()
 	_frames.text = tr("FRAMES") % Engine.get_frames_per_second()
@@ -851,6 +888,29 @@ func _refresh_panels() -> void:
 	hud.free = Game.build_at_once
 	hud.closed = _closed_kinds() if controls.mode == "choose" else {}
 	hud.refresh()
+	var here := whereabouts()
+	hud.show_signs(lookout.signs, Vector2(here.x, here.z))
+
+
+## The flag from the map: over its place, or at the edge of the view with an arrow.
+func _show_flag() -> void:
+	controls.flag_at = Vector2.INF
+	if lookout.flag == Vector3.INF:
+		return
+	var here := whereabouts()
+	controls.flag_far = here.distance_to(lookout.flag)
+	var place := lookout.flag + Vector3(0, 1.5, 0)
+	var middle := controls.size * 0.5
+	if not camera.is_position_behind(place):
+		var on_screen := camera.unproject_position(place)
+		if Rect2(middle - controls.size * Vector2(0.33, 0.36), controls.size * Vector2(0.66, 0.72)).has_point(on_screen):
+			controls.flag_at = on_screen
+			controls.flag_way = Vector2.ZERO
+			return
+	var to := place - here
+	var ahead := Vector2(0, -1) if camera.view == PlayerCamera.TOP else Vector2(-camera.basis.z.x, -camera.basis.z.z).normalized()
+	controls.flag_way = Vector2(to.x, to.z).normalized().rotated(-PI / 2 - ahead.angle())
+	controls.flag_at = middle + controls.flag_way * controls.size * Vector2(0.22, 0.27)
 
 
 func _gear_of(one: Helper) -> Dictionary:

@@ -90,6 +90,27 @@ func _baked() -> BakedGround:
 	return load(BridgeMap.BAKED) if ResourceLoader.exists(BridgeMap.BAKED) else null
 
 
+func _paper() -> Texture2D:
+	return load("res://assets/maps/bridge_paper.jpg")
+
+
+func foes() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for one in enemies:
+		if is_instance_valid(one.body) and not one.body.down:
+			out.append(one.body)
+	for one in enemy_tanks:
+		if not one.wrecked:
+			out.append(one)
+	return out
+
+
+func landmarks() -> Array[Dictionary]:
+	return [{"at": BridgeMap.BIG_JUNK, "icon": "scrap", "name": "SIGN_BIG_JUNK"}, {"at": BridgeMap.PUMP, "icon": "fuel", "name": "SIGN_FUEL"},
+		{"at": BridgeMap.JUNK, "icon": "scrap", "name": "SIGN_JUNK"}, {"at": HOSPITAL, "icon": "sleep", "name": "SIGN_HOSPITAL"},
+		{"at": HQ, "icon": "tent", "name": "SIGN_HQ"}]
+
+
 func _chunks() -> int:
 	return BridgeMap.CHUNKS
 

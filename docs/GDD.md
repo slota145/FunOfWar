@@ -135,6 +135,10 @@ Ustalone z autorem:
   z kościołem, strumień, pola, sady, lasy, gospodarstwo i wzgórza w oddali. Wróg nadciąga przez wioskę.
 - „Graj” to **nieskończona obrona**: fale bez końca z przerwami na budowanie (trzy pierwsze to dawna krótka bitwa).
 - Osobna mapa pod „Graj”; poligon zostaje i ma własny przycisk.
+- **Mapa sztabowa i minimapa** (wybory autora): mała minimapa w prawym górnym rogu pod stosami, a po dotknięciu duża papierowa mapa.
+  Wrogów widać tylko wtedy, gdy ktoś z naszych ich widzi. Dotknięcie dużej mapy wbija chorągiewkę, do której prowadzi strzałka.
+  Na próbę: nasi widzą na 45 m, a kropka gaśnie po 4 s; gra się nie zatrzymuje, gdy mapa jest otwarta. Rozkazy z mapy: ewentualnie
+  razem z kontratakiem.
 
 - Gracz może **sam stanąć przy dziale** i **przestawić je**: ustawia ducha, a obsługa pcha działo na miejsce.
 - Worki nie mogą zasłaniać działu lufy.
