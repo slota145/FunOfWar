@@ -2,6 +2,9 @@
 
 ## Poprawki do 0.1.0
 
+- **Szersze okopy z podestem dla strzelców!** Od strony wroga biegnie stopień, z którego strzela się nad nasypem. Dno rowu
+  dalej chowa całego człowieka. Nasyp jest niższy, a nadmiar ziemi ląduje z tyłu. Drużyna sama staje na podeście i oparta
+  o nasyp strzela celniej.
 - **Okopy z deskami!** Gdy rów jest dość głęboki, ludzie chwytają za młotki: ściany dostają deski i słupki, a dno kratkę
   pod buty. Wybuch wyrywa dziurę w szalunku, a po fali brygadziści ją łatają.
 - **Ciężarówka wozi też paliwo.** Gdy w bazie robi się pusto, kierowca zatrzymuje się przy składzie, pompuje beczki,

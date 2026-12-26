@@ -54,7 +54,7 @@ func _run() -> void:
 	# who is knocked out by what, and where
 	var falls := {}
 	var watch := func(man: Node3D, by: Node3D) -> void:
-		var trench: bool = battle.field.terrain.change_at(man.position.x, man.position.z) < -0.7
+		var trench: bool = battle.field.terrain.change_at(man.position.x, man.position.z) < -0.4
 		var behind: bool = battle.field.solids.any(func(s: RefCounted) -> bool: return s.strength > 0.0 and s.at.distance_to(man.position) < 1.4)
 		var key := "wave %d %s in %s by %s" % [battle.wave + 1, "ours" if man.side > 0 else "theirs", "trench" if trench else ("bags" if behind else "open"),
 			"blast" if by == null else "bullet"]
@@ -118,8 +118,8 @@ func _run() -> void:
 ## About what a player builds in five minutes, finished at once.
 static func fortify(battle: Control) -> void:
 	var yard: Node3D = battle.yard
-	yard.add_line("trench", Vector3(-9, 0, 9.5), Vector3(-3, 0, 10.5), -1.0)
-	yard.add_line("trench", Vector3(6, 0, 11.5), Vector3(11, 0, 10), -1.0)
+	yard.add_line("trench", Vector3(-9, 0, 9.5), Vector3(-3, 0, 10.5), 1.0)
+	yard.add_line("trench", Vector3(6, 0, 11.5), Vector3(11, 0, 10), 1.0)
 	yard.add_line("sandbags", Vector3(-9.6, 0, 7.0), Vector3(-6.8, 0, 7.0), 1.0)
 	yard.add_line("wire", Vector3(-3, 0, 3.6), Vector3(3, 0, 3.6), 1.0)
 	_finish_plans(battle)
@@ -134,11 +134,10 @@ static func _finish_plans(battle: Control) -> void:
 	var yard: Node3D = battle.yard
 	for plan: RefCounted in yard.plans.duplicate():
 		if plan.kind == "trench":
-			for p: Vector3 in yard._trench_points(plan):
-				while battle.field.terrain.dig(p, 0.42, 4) > 0:
-					pass
-			for i in 5:
-				battle.field.terrain.pile(plan.at + Vector3((i - 2) * 0.5, 0, -1.1).rotated(Vector3.UP, plan.yaw), 0.4, 12)
+			yard._tidy(plan)
+			plan.strokes = yard.BOARDS
+			yard._show(plan)
+			continue
 		plan.got = int(plan.data()["need"])
 		plan.strokes = plan.got * int(plan.data()["strokes"])
 		yard._show(plan)

@@ -410,7 +410,7 @@ func explode(at: Vector3, power: Vector2, crater: float, hit := {}, side := 0, b
 		var far := man.position.distance_to(at)
 		if far < reach:
 			# whoever stands in a trench is safe from what bursts above
-			var shelter := 0.35 if terrain.change_at(man.position.x, man.position.z) < -0.6 and at.y > man.position.y + 0.5 else 1.0
+			var shelter := 0.35 if terrain.change_at(man.position.x, man.position.z) < -0.4 and at.y > man.position.y + 0.5 else 1.0
 			man.hurt(bite * (1.0 - far / reach * 0.75) * shelter, at, by)
 
 

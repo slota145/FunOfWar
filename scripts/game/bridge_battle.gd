@@ -265,8 +265,9 @@ func _cover() -> Array[Vector3]:
 		var long := (line["b"] as Vector3).distance_to(line["a"])
 		var count := maxi(1, floori(long / 1.35))
 		for i in count:
-			var at: Vector3 = (line["a"] as Vector3).lerp(line["b"], (i + 0.5) / count)
-			if field.terrain.change_at(at.x, at.z) < -0.7:
+			var at: Vector3 = (line["a"] as Vector3).lerp(line["b"], (i + 0.5) / count) \
+					+ (line["front"] as Vector3) * -Yard.STEP_ROW  # on the step
+			if field.terrain.change_at(at.x, at.z) < -0.4:
 				found.append({"at": at, "worth": 2.0})
 	for solid in field.solids:
 		if solid.strength <= 0.0 or solid.has_meta("nest"):

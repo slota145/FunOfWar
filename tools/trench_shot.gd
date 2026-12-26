@@ -42,6 +42,14 @@ func _run() -> void:
 	_range.camera.yaw = 1.15
 	_range.camera.pitch = -0.25
 	await _shot("2_behind", 0.8)
+	soldier.position = _range._on_ground(Vector3(-6.2, 0, 2.4 if _range._trench(-6.2) < 3.1 else 3.15))
+	_range.camera.yaw = 0.0
+	_range.camera.pitch = -0.1
+	await _shot("8_step", 0.8)
+	_range.camera.view = 2
+	_range.camera.pitch = -0.05
+	await _shot("9_step_eyes", 0.5)
+	soldier.position = _range._on_ground(Vector3(-13.0, 0, 5.4))
 	_range.camera.view = 2
 	_range.camera.yaw = 1.9
 	_range.camera.pitch = -0.2

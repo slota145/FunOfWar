@@ -231,7 +231,7 @@ func _check_zigzag() -> void:
 			deep = maxf(deep, -_field.terrain.change_at(p.x, p.z))
 	check(shallow >= 0.99 and deep <= 1.01, "one even trench with open joints (%.2f to %.2f m)" % [shallow, deep])
 	var line: Dictionary = _yard.lines[-2]
-	var bank: Vector3 = (line["a"] + line["b"]) * 0.5 + line["front"] * 1.1
+	var bank: Vector3 = (line["a"] + line["b"]) * 0.5 + line["front"] * 1.4
 	check(_field.terrain.change_at(bank.x, bank.z) > 0.2, "the soil lies in front of it")
 	_yard.add_line("wire", Vector3(-20, 0, 10), Vector3(-14, 0, 10), 1.0)
 	check(_yard.plans.size() == 3, "wire of three pieces")
@@ -266,6 +266,7 @@ func _check_helper_builds() -> void:
 	check(_lazy < 2.0, "and does not idle meanwhile (%.1f s)" % _lazy)
 	check(_field.solids.size() == solids + 2, "sandbags and wire stand on the field")
 	check(_field.terrain.change_at(trench.at.x, trench.at.z) < -0.9, "the trench is a metre deep")
+	_check_step(trench)
 	_check_boards(trench)
 	check(_yard.stock["fuel"] == 3 and _yard.stock["scrap"] == 0, "made of what was in the piles %s" % str(_yard.stock))
 	# and with empty piles he gets the material himself
@@ -274,6 +275,17 @@ func _check_helper_builds() -> void:
 	_yard.add_plan("sandbags", Vector3(-9, 0, 9.0), 0.0)
 	t = await _work(600.0, func() -> bool: return _yard.plans.is_empty())
 	check(_yard.plans.is_empty(), "with empty piles he gets the material himself (%.0f s, %s)" % [t, _helper.mood])
+
+
+## From the step one shoots over the bank, down at whatever comes near; on the floor one is hidden.
+func _check_step(trench: RefCounted) -> void:
+	var front := Vector3.FORWARD.rotated(Vector3.UP, trench.yaw)
+	var step: Vector3 = _range._on_ground(trench.at + front * 0.6)
+	check(absf(_field.terrain.change_at(step.x, step.z) + 0.5) < 0.01, "a step half a metre deep runs along its front")
+	var goal: Vector3 = _range._on_ground(trench.at + front * 6.0) + Vector3.UP * 0.1
+	check(_field.cast(step + Vector3.UP * 1.27, goal).is_empty(), "from the step one can hit the ground six metres ahead")
+	var floor_: Vector3 = _range._on_ground(trench.at + Vector3(0, 0, 0.15).rotated(Vector3.UP, trench.yaw))
+	check(not _field.cast(floor_ + Vector3.UP * 1.0, goal).is_empty(), "on the floor one is behind the soil")
 
 
 ## Boards appear along a trench, leave room where another one joins, break in a blast and are mended.

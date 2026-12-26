@@ -49,12 +49,9 @@ func _height(x: float, z: float) -> float:
 func _dig_trench() -> void:
 	for i in 54:
 		var x := -8.9 + i * 0.25
-		for k in 9:
-			var off := -1.25 + k * 0.25 - 0.1
-			if absf(off) < 0.6:
-				field.terrain.shift(x, _trench(x) + off, -4)
-			elif off < -0.6:
-				field.terrain.shift(x, _trench(x) + off, 2)
+		for k in 12:
+			var off := -1.6 + k * 0.25
+			field.terrain.shift(x, _trench(x) + off, Yard.BANK if off < -1.0 or off > 0.7 else -Yard.STEP_DEPTH if off < -0.3 else -Yard.TRENCH_DEPTH)
 
 
 static func _trench(x: float) -> float:
@@ -62,7 +59,7 @@ static func _trench(x: float) -> float:
 
 
 func _kind(x: float, z: float) -> int:
-	if x > -10.0 and x < 5.5 and absf(z - _trench(x) + 0.3) < 1.3:
+	if x > -10.0 and x < 5.5 and absf(z - _trench(x) + 0.25) < 1.6:
 		return Terrain.SOIL
 	if Vector2(x - PUMP.x, z - PUMP.z - 1.0).length() < 3.2 + _noise.get_noise_2d(x * 9.0, z * 9.0) * 0.8:
 		return Terrain.ROAD

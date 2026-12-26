@@ -58,6 +58,7 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Mapa 4 razy większa: wioska, gospodarstwo, lasy, pola, nowa woda, trawa i niebo
 - [x] Ciężarówka wozi także paliwo
 - [x] Okopy z deskami
+- [x] Szersze okopy z podestem strzeleckim
 - [x] Dziury w modelach załatane, kamera nie wjeżdża pod ziemię
 - [ ] Produkcja dział i pojazdów bojowych
 - [ ] Meldunki zwiadu, złom z wraków

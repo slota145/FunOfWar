@@ -99,6 +99,8 @@ drzewa zostają jako osłona. Zenek ma kolegę do pomocy, żeby robota szła szy
 
 - dwa surowce: złom (5 szarpnięć za kawałek, złomowisko się nie kończy) i paliwo (opis niżej);
 - każde ok. 2 m muru z worków to 2 kawałki złomu, każde ok. 2 m zasieków to 2 kawałki złomu, okop to sama praca;
+- **okopy są szerokie i mają podest strzelecki** (pomysł autora) od strony wroga, tak żeby strzelec wystawał ponad nasyp. Na próbę: rów
+  szeroki na ok. 1,7 m, dno 1 m pod ziemią, podest 0,5 m, nasyp 0,25 m z przodu i z tyłu; oparci o nasyp strzelają o 30% celniej;
 - **okopy mają deski** (ustalone z autorem): na próbę bez kosztu, trzy uderzenia młotka na odcinek po wykopaniu. Deski są ozdobą
   i niczego nie zasłaniają. Wybuch je wyrywa, a naprawia je kanciapa po fali;
 - kolega ma na imię Mietek, robotą dzielą się sami, a rozkazy każdy dostaje osobno (wygląd Mietka zostaje, decyzja autora);

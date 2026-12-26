@@ -149,10 +149,10 @@ func level(at: Vector3, half: Vector3, yaw: float, y: float) -> void:
 
 
 ## Throws up to [param count] voxels of soil on a heap, the lowest columns first.
-## Holes stay open.
-func pile(at: Vector3, radius: float, count: int) -> void:
+## Holes stay open, and nothing grows higher than [param most] above the original ground.
+func pile(at: Vector3, radius: float, count: int, most := HIGHEST - 1) -> void:
 	var free: Array = _disc(at, radius)
-	free = free.filter(func(i: int) -> bool: return _tops[i] >= _first[i] and _tops[i] - _first[i] < HIGHEST - 1)
+	free = free.filter(func(i: int) -> bool: return _tops[i] >= _first[i] and _tops[i] - _first[i] < most)
 	free.sort_custom(func(a: int, b: int) -> bool: return _tops[a] < _tops[b])
 	for i: int in free.slice(0, count):
 		_change(i, 1, SOIL)

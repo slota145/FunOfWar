@@ -26,7 +26,7 @@ const PLANS := {
 	"wire": {"name": "PLAN_WIRE", "item": "scrap", "need": 2, "strokes": 5, "toil": "hammer", "model": "barbed_wire",
 		"solid": "wire", "half": Vector3(1.0, 0.5, 0.35)},
 	"trench": {"name": "PLAN_TRENCH", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "",
-		"solid": "", "half": Vector3(1.3, 0.5, 0.6)},
+		"solid": "", "half": Vector3(1.3, 0.5, 0.85)},
 	# not built but pushed there by its crew
 	"gun": {"name": "PLAN_GUN", "item": "", "need": 0, "strokes": 0, "toil": "", "model": "gun_carriage", "solid": "", "half": Vector3(1.0, 0.6, 1.5)},
 	# "most": how many of them there may be
@@ -75,7 +75,15 @@ const RUIN := 0.55
 const GUN_SLOPE := 0.55
 ## Blasts, measured by their craters, that a piece of a wall of bags can take.
 const BAGS_STRENGTH := 2.2
-const TRENCH_DEPTH := 4  # voxels
+## A trench: its floor, and towards the enemy a step to shoot from, over a bank that is low enough for it. Voxels, metres.
+const TRENCH_DEPTH := 4
+const STEP_DEPTH := 2
+const BANK := 1
+const BITE := 0.42
+const FLOOR_ROWS: Array[float] = [0.05, 0.3]
+const STEP_ROW := -0.6
+const BANK_AT := -1.4
+const BACK_AT := 1.1
 ## Blows of the hammer that board a piece of a trench once it is deep enough, and their share of the whole work.
 const BOARDS := 3
 const BOARDING := 0.2
@@ -544,11 +552,12 @@ static func make_ghost(kind: String) -> Node3D:
 			_ghost_arrow(holder, 2.6)
 	else:
 		var half: Vector3 = PLANS[kind]["half"]
-		_ghost_box(body, Vector3(half.x * 2.0, 0.24, half.z * 2.0), Vector3(0, 0.08, 0))
-		var bank := _ghost_box(holder, Vector3(half.x * 2.0, 0.4, 0.55), Vector3(0, 0.25, -1.1))
+		_ghost_box(body, Vector3(half.x * 2.0, 0.24, 1.05), Vector3(0, 0.08, 0.18))
+		_ghost_box(body, Vector3(half.x * 2.0, 0.40, 0.65), Vector3(0, 0.16, -0.68))  # the step
+		var bank := _ghost_box(holder, Vector3(half.x * 2.0, 0.3, 0.6), Vector3(0, 0.2, BANK_AT))
 		bank.name = "Bank"
 		bank.material_override = ghost_look(Color(0.62, 0.42, 0.22, 0.7))
-		_ghost_arrow(holder, 0.9)
+		_ghost_arrow(holder, 1.2)
 	for mesh: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
@@ -610,19 +619,35 @@ func share(plan: Plan) -> float:
 ## How much of a trench is dug.
 func _dug(plan: Plan) -> float:
 	var deep := 0.0
-	var points := _trench_points(plan)
-	for p in points:
-		deep += clampf(-field.terrain.change_at(p.x, p.z) / (TRENCH_DEPTH * Terrain.VOXEL), 0.0, 1.0)
-	return deep / points.size()
+	var all := 0.0
+	for spot in _trench_spots(plan):
+		deep += clampf(-field.terrain.change_at(spot.x, spot.z), 0.0, spot.w * Terrain.VOXEL)
+		all += spot.w * Terrain.VOXEL
+	return deep / all
 
 
-static func _trench_points(plan: Plan) -> PackedVector3Array:
-	var out := PackedVector3Array()
+## Where to dig, and how deep (w, in voxels).
+static func _trench_spots(plan: Plan) -> Array[Vector4]:
+	var out: Array[Vector4] = []
 	var steps := maxi(1, ceili(plan.half.x * 2.0 / 0.45))
 	for i in steps + 1:
-		for z: float in [-0.3, 0.3]:
-			out.append(plan.at + Vector3(lerpf(-plan.half.x, plan.half.x, float(i) / steps), 0, z).rotated(Vector3.UP, plan.yaw))
+		for z: float in FLOOR_ROWS + [STEP_ROW]:
+			var at := plan.at + Vector3(lerpf(-plan.half.x, plan.half.x, float(i) / steps), 0, z).rotated(Vector3.UP, plan.yaw)
+			out.append(Vector4(at.x, at.y, at.z, STEP_DEPTH if z == STEP_ROW else TRENCH_DEPTH))
 	return out
+
+
+static func _at(spot: Vector4) -> Vector3:
+	return Vector3(spot.x, spot.y, spot.z)
+
+
+## The soil lands in front as a low bank; what is too much for it goes behind.
+func _throw_out(plan: Plan, spot: Vector4, dug: int) -> void:
+	for z: float in [BANK_AT, BACK_AT]:
+		var rim := plan.at + Vector3(plan.to_own(_at(spot)).x, 0, z).rotated(Vector3.UP, plan.yaw)
+		if _free_of_trenches(rim, plan.line):
+			@warning_ignore("integer_division")
+			field.terrain.pile(rim, 0.4, dug / 2 if z == BANK_AT else dug / 4, BANK)
 
 
 func _show(plan: Plan) -> void:
@@ -676,12 +701,8 @@ func conjure(people: Array[PlayerSoldier]) -> void:
 	conjured = true
 	var plan := plans[0]
 	if plan.kind == "trench":
-		for p in _trench_points(plan):
-			var dug := field.terrain.dig(p, 0.42, TRENCH_DEPTH)
-			var rim := plan.at + Vector3(plan.to_own(p).x, 0, -1.1).rotated(Vector3.UP, plan.yaw)
-			if _free_of_trenches(rim, plan.line):
-				@warning_ignore("integer_division")
-				field.terrain.pile(rim, 0.4, dug / 2)
+		for spot in _trench_spots(plan):
+			_throw_out(plan, spot, field.terrain.dig(_at(spot), BITE, int(spot.w)))
 		_finish(plan)
 		changed.emit()
 		return
@@ -739,9 +760,12 @@ func _finish(plan: Plan) -> void:
 
 ## The odd columns left between the bites of the shovel.
 func _tidy(plan: Plan) -> void:
-	for p in _trench_points(plan):
-		while field.terrain.dig(p, 0.42, TRENCH_DEPTH) > 0:
-			pass
+	for spot in _trench_spots(plan):
+		while true:
+			var dug := field.terrain.dig(_at(spot), BITE, int(spot.w))
+			if dug == 0:
+				break
+			_throw_out(plan, spot, dug)
 
 
 func _place_nest(plan: Plan) -> void:
@@ -981,7 +1005,7 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 		return not valid(offer("build", plan), "")
 	if _dug(plan) >= 0.999:  # deep enough: now the boards
 		var wall := plan.at + Vector3(lerpf(-plan.half.x, plan.half.x, (plan.strokes + 0.5) / BOARDS), 0,
-				0.6 if plan.strokes % 2 else -0.6).rotated(Vector3.UP, plan.yaw)
+				0.8 if plan.strokes % 2 else -1.1).rotated(Vector3.UP, plan.yaw)
 		if man.toil(delta, "hammer", wall):
 			if plan.strokes == 0:
 				_tidy(plan)
@@ -992,21 +1016,19 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 		return not plan in plans
 	# the shallowest place first
 	var at := Vector3.ZERO
+	var here := Vector4.ZERO
 	var least := 100.0
-	for p in _trench_points(plan):
-		var deep := -field.terrain.change_at(p.x, p.z) + p.distance_to(man.position) * 0.01
+	for spot in _trench_spots(plan):
+		var deep := -field.terrain.change_at(spot.x, spot.z) / (spot.w * Terrain.VOXEL) + _at(spot).distance_to(man.position) * 0.01
 		if deep < least:
 			least = deep
-			at = p
+			here = spot
+			at = _at(spot)
 	if man.toil(delta, toil, at):
-		var dug := field.terrain.dig(at, 0.42, TRENCH_DEPTH)
+		_throw_out(plan, here, field.terrain.dig(at, BITE, int(here.w)))
 		Sounds.at(field, ["dig_a", "dig_b"][randi() % 2], at, -5.0)
 		var front := Vector3(0, 0, -1).rotated(Vector3.UP, plan.yaw)
 		field.effects.burst("dirt", man.position + Vector3.UP, front + Vector3.UP)
-		var rim := plan.at + Vector3(plan.to_own(at).x, 0, -1.1).rotated(Vector3.UP, plan.yaw)
-		if _free_of_trenches(rim, plan.line):
-			@warning_ignore("integer_division")
-			field.terrain.pile(rim, 0.4, dug / 2)
 		_show(plan)
 	return not plan in plans
 
@@ -1016,6 +1038,6 @@ func _free_of_trenches(at: Vector3, own: Dictionary) -> bool:
 	at.y = 0.0
 	for line in lines:
 		if line["kind"] == "trench" and not is_same(line, own) \
-				and Geometry3D.get_closest_point_to_segment(at, line["a"], line["b"]).distance_to(at) < 1.0:
+				and Geometry3D.get_closest_point_to_segment(at, line["a"], line["b"]).distance_to(at) < 1.3:
 			return false
 	return true

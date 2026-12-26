@@ -59,7 +59,7 @@ func _run() -> void:
 		next.got = next.data()["need"]
 		next.strokes = next.got * next.data()["strokes"]
 		yard._show(next)
-	yard.add_line("trench", Vector3(5, 0, 8), Vector3(11, 0, 9), -1.0)
+	yard.add_line("trench", Vector3(5, 0, 8), Vector3(11, 0, 9), 1.0)
 	yard.add_line("sandbags", Vector3(-9.6, 0, 6.0), Vector3(-1.8, 0, 6.0), 1.0)
 	await _shot("5_base", 12.0)
 	_look(Vector3(-26, 6, 27), Vector3(-15, 0.5, 15))

@@ -76,7 +76,7 @@ func _check_cover() -> void:
 	_play(10.0)
 	var inside := 0
 	for one: RefCounted in _battle.squad:
-		if _battle.field.terrain.change_at(one.body.position.x, one.body.position.z) < -0.7:
+		if _battle.field.terrain.change_at(one.body.position.x, one.body.position.z) < -0.4:
 			inside += 1
 	check(before != _battle.squad.map(func(m: RefCounted) -> Vector3: return m.post) and inside >= 1, "men take the new trenches (%d)" % inside)
 	var crowded := false

@@ -8,6 +8,8 @@ const SEES := 27.0
 ## Metres by which shots stray for each metre of the way.
 const STRAY_OURS := 0.042
 const STRAY_THEIRS := 0.0448
+## Ours in a trench rest the rifle on its bank and stray less.
+const RESTED := 0.7
 ## Room that people keep between each other.
 const APART := 0.7
 const LAUNCHER_SEES := 32.0
@@ -207,6 +209,8 @@ func _shoot_at(delta: float, at: Vector3) -> void:
 			_bout -= 1
 			_pause = body.reload() + randf_range(0.3, 1.8)
 		var wide := body.position.distance_to(at) * (STRAY_OURS if body.side > 0 else STRAY_THEIRS) * float(PlayerSoldier.GUNS[body.gun]["stray"])
+		if body.side > 0 and field.terrain.change_at(body.position.x, body.position.z) < -0.4:
+			wide *= RESTED
 		_stray = Vector3(randfn(0.0, wide), randfn(0.0, wide * 0.6), randfn(0.0, wide))
 
 

@@ -13,6 +13,10 @@ const PAST := 0.38
 const WALL := 0.4
 const FARTHEST := 0.85
 const NEAREST := 0.24
+## The wall behind the step for the riflemen: where to look for it, and how high the step is at most.
+const BEHIND_STEP := 0.62
+const STEP_HIGH := 0.75
+const STEP := -2.0
 const SEEN := 75.0
 const WOOD: Array[Color] = [Color("7a5636"), Color("70502f"), Color("80603c"), Color("664828")]
 const SOIL := Color("7f5630")
@@ -117,16 +121,22 @@ func _build(one: Stretch) -> void:
 		past[end] = field.terrain.height_at(p.x, p.z) > field.terrain.height_at(here.x, here.z) + WALL
 	# the walls, measured section by section
 	var parts: Array[Dictionary] = []
-	var line := {-1.0: FARTHEST, 1.0: FARTHEST}
+	var line := {-1.0: FARTHEST, 1.0: FARTHEST, STEP: 1.5}
 	for i in ready:
 		if one.broken.has(i):
 			continue
 		var a := -one.half + i * long - (PAST if i == 0 and past[-1.0] else 0.0)
 		var b := -one.half + (i + 1) * long + (PAST if i == count - 1 and past[1.0] else 0.0)
-		var middle := one.spot((a + b) * 0.5, 0.0)
+		var middle := one.spot((a + b) * 0.5, 0.15)
 		var floor_ := field.terrain.height_at(middle.x, middle.z)
 		parts.append({"i": i, "a": a, "b": b, "floor": floor_, "side": 0.0})
-		for side: float in [-1.0, 1.0]:
+		var on_step := one.spot((a + b) * 0.5, -BEHIND_STEP)
+		var step := field.terrain.height_at(on_step.x, on_step.z)
+		var has_step := step > floor_ + 0.3 and step < floor_ + STEP_HIGH
+		if has_step:
+			parts.append({"i": i, "a": a, "b": b, "floor": step, "side": 0.0, "step": true})
+		for side: float in [-1.0, 1.0, STEP] if has_step else [-1.0, 1.0]:
+			var foot := step if side == STEP else floor_
 			# a longer first or last section goes round a corner: each half of it for itself
 			var cuts: Array[float] = [a, b]
 			if b - a > long * 1.2:
@@ -136,19 +146,19 @@ func _build(one: Stretch) -> void:
 				var tops: Array[float] = []
 				for share: float in [0.12, 0.5, 0.88]:
 					var x := lerpf(cuts[k], cuts[k + 1], share)
-					var edge := _edge(one, x, side, false, 0.12, floor_)
+					var edge := _edge(one, x, signf(side), false, BEHIND_STEP if side == STEP else 0.12, foot)
 					if edge < INF:
 						edges.append(edge)
-						var rim := one.spot(x, (edge + 0.1) * side)
+						var rim := one.spot(x, (edge + 0.1) * signf(side))
 						tops.append(field.terrain.height_at(rim.x, rim.z))
 				if edges.size() < 2:
 					continue
 				line[side] = minf(line[side], edges.min())
-				parts.append({"i": i + k * 7, "a": cuts[k], "b": cuts[k + 1], "floor": floor_, "side": side, "top": minf(tops.min(), floor_ + 1.3), "deep": edges.max()})
+				parts.append({"i": i + k * 7, "a": cuts[k], "b": cuts[k + 1], "floor": foot, "side": side, "top": minf(tops.min(), floor_ + 1.3), "deep": edges.max()})
 	if parts.is_empty():
 		return
 	for side: float in line:
-		line[side] = clampf(line[side] - 0.03, NEAREST, 0.6)
+		line[side] = clampf(line[side] - 0.03, NEAREST, 0.6 if side == -1.0 else 1.3)
 	var s := LowPoly.new()
 	var base := one.at.y
 	for part in parts:
@@ -158,6 +168,12 @@ func _build(one: Stretch) -> void:
 		var number: int = part["i"]
 		var side: float = part["side"]
 		if side == 0.0:
+			if part.has("step"):
+				# two long boards to stand on
+				for k in 2:
+					var deep: float = (line[STEP] - line[-1.0]) * 0.5
+					s.box(Vector3(middle, low + 0.012, -line[-1.0] - deep * (k + 0.5)), Vector3(size, 0.035, deep - 0.03), WOOD[(number / 3 + k * 2) % 4])
+				continue
 			for k in 2:
 				var wide: float = line[-1.0] + line[1.0]
 				s.box(Vector3(lerpf(part["a"], part["b"], 0.27 + 0.48 * k), low + 0.012, (line[1.0] - line[-1.0]) * 0.5),
@@ -165,10 +181,13 @@ func _build(one: Stretch) -> void:
 			continue
 		var z: float = line[side]
 		var high := float(part["top"]) - base + 0.05
-		var row := (high - low) / ROWS
-		for r in ROWS:
+		var rows := clampi(roundi((high - low) / 0.26), 1, ROWS)
+		var row := (high - low) / rows
+		var number_of_side := 1 if side > 0.0 else 0
+		side = signf(side)
+		for r in rows:
 			@warning_ignore("integer_division")
-			var tone := WOOD[((number + r * 2) / 3 + r + (1 if side > 0.0 else 0)) % 4]  # a board is three sections long
+			var tone := WOOD[((number + r * 2) / 3 + r + number_of_side) % 4]  # a board is three sections long
 			var lean := 0.005 * (r % 3)
 			s.box(Vector3(middle, low + row * (r + 0.5), side * (z + THICK * 0.5 - lean)), Vector3(size, row - 0.022, THICK), tone)
 		# dark behind the gaps between the boards, and soil in the notches behind them
@@ -176,14 +195,14 @@ func _build(one: Stretch) -> void:
 		if float(part["deep"]) > z + 0.08:
 			var back := float(part["deep"]) + 0.06
 			s.box(Vector3(middle, high - 0.13, side * (z + back + THICK) * 0.5), Vector3(size, 0.06, back - z), SOIL)
-		if number % 2 == 0:
+		if number % 2 == 0 and high - low > 0.6 or part["side"] == STEP and number % 2 == 0:
 			s.box(Vector3(part["a"] + 0.05, (low + high) * 0.5 + 0.03, side * (z - 0.03)), Vector3(0.085, high - low + 0.10, 0.07), WOOD[3])
 	# the walls at closed ends
 	for end: float in past:
 		var i := 0 if end < 0.0 else count - 1
 		if not past[end] or i >= ready or one.broken.has(i):
 			continue
-		var here := one.spot(end * (one.half - 0.05), 0.0)
+		var here := one.spot(end * (one.half - 0.05), 0.2)
 		var floor_ := field.terrain.height_at(here.x, here.z)
 		var edge := _edge(one, end * (one.half - 0.2), 0.0, true, 0.0, floor_)
 		if edge == INF:
@@ -196,6 +215,12 @@ func _build(one: Stretch) -> void:
 		var wide: float = line[-1.0] + line[1.0]
 		for r in ROWS:
 			s.box(Vector3(x, low + row * (r + 0.5), (line[1.0] - line[-1.0]) * 0.5), Vector3(THICK, row - 0.022, wide), WOOD[(r * 3 + i) % 4])
+		var step_at := one.spot(end * (one.half - 0.05), -BEHIND_STEP)
+		var step := field.terrain.height_at(step_at.x, step_at.z)
+		if step > floor_ + 0.3 and step < floor_ + STEP_HIGH and step - base < high - 0.1:
+			var tall := high - (step - base)
+			for r in 2:
+				s.box(Vector3(x, step - base + tall * (r + 0.5) / 2.0, -(line[-1.0] + line[STEP]) * 0.5), Vector3(THICK, tall / 2.0 - 0.022, line[STEP] - line[-1.0]), WOOD[(r + i) % 4])
 	one.node = s.attach(self, one.at)
 	one.node.rotation.y = one.yaw
 	one.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
