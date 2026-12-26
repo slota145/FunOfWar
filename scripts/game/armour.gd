@@ -8,6 +8,11 @@ const SEES := 46.0
 ## Room that a tank needs around the middle of its place, and between two of them.
 const ROOM := 3.0
 const APART := 6.5
+## So far behind a pit the driver stops steering and is guided in.
+const DOCK := 2.4
+const SHUFFLE := 2.2
+## Pits farther from the bridge are left to the player.
+const PIT_FAR := 45.0
 
 var field: Battlefield
 var tanks: Array[Tank]
@@ -15,6 +20,8 @@ var enemy_tanks: Array[Tank]
 var ways: PathMap
 ## (point) -> whether no tank may stand there.
 var keep_off: Callable
+## Pits: the best places there are.
+var dugouts: Dugout
 ## What they look at from their places.
 var goals := PackedVector3Array()
 var _minds := {}
@@ -66,14 +73,38 @@ func left_by_player(one: Tank) -> void:
 	var mind := _mind(one)
 	mind["post"] = one.position
 	mind["way"] = PackedVector3Array()
+	mind["parked"] = true
 
 
-## Before a wave: whoever stands somewhere in the rear looks for a better place.
+## Before a wave: whoever stands somewhere in the rear looks for a better place, and so does everybody whom a free pit
+## would suit; but where the player parked a tank near the front, it stays.
 func muster() -> void:
 	for one in tanks:
 		var mind := _mind(one)
-		if one.position.z > 25.0:
+		if one.position.z > 25.0 or not mind.get("parked", false) and _pit_at(one.position).is_empty() and _free_pit(one) != Vector3.INF:
 			mind["post"] = Vector3.INF
+			mind["parked"] = false
+
+
+func _pit_at(at: Vector3) -> Dictionary:
+	if dugouts and at != Vector3.INF:
+		for pit in dugouts.pits:
+			if pit["kind"] == "pit_tank" and Machine.flat_far(pit["at"], at) < 1.2:
+				return pit
+	return {}
+
+
+## The middle of the pit nearest to the bridge that no other tank has, or INF.
+func _free_pit(one: Tank) -> Vector3:
+	var best := Vector3.INF
+	for pit in dugouts.pits if dugouts else []:
+		var at: Vector3 = pit["at"]
+		if pit["kind"] != "pit_tank" or at.length() > PIT_FAR or best != Vector3.INF and at.length() > best.length():
+			continue
+		if tanks.all(func(t: Tank) -> bool: return t == one or Machine.flat_far(t.position, at) > 3.5 and Machine.flat_far(_mind(t)["post"], at) > 1.0) \
+				and not _way_to(one, at).is_empty():
+			best = at
+	return best
 
 
 func _is_home(one: Tank) -> bool:
@@ -94,7 +125,9 @@ func _find_driver(one: Tank, free: Array[Helper]) -> void:
 
 ## The best free place near the bridge with a view of it.
 func _choose_post(one: Tank) -> Vector3:
-	var best := Vector3.INF
+	var best := _free_pit(one)
+	if best != Vector3.INF:
+		return best
 	var most := 0.0
 	for x in range(-15, 16, 3):
 		for z in range(10, 23, 3):
@@ -130,6 +163,15 @@ func _is_free(at: Vector3, one: Tank) -> bool:
 
 
 func _way_to(one: Tank, at: Vector3) -> PackedVector3Array:
+	var pit := _pit_at(at)
+	if not pit.is_empty():  # in from behind
+		for far: float in [3.0, 1.2, -0.5]:
+			var behind := at + Vector3(0, 0, float(pit["half"].z) + far).rotated(Vector3.UP, pit["yaw"])
+			var there := ways.find(one.position, behind)
+			if not there.is_empty() and Machine.flat_far(there[-1], behind) < 1.6:
+				there.append(behind)
+				there.append(at)
+				return there
 	var way := ways.find(one.position, at)
 	return way if not way.is_empty() and Machine.flat_far(way[-1], at) < 1.6 or Machine.flat_far(one.position, at) < 2.0 else PackedVector3Array()
 
@@ -154,6 +196,13 @@ func _lead(one: Tank, delta: float, fighting: bool) -> void:
 		way.remove_at(0)
 	mind["way"] = way
 	mind["back"] = float(mind["back"]) - delta
+	var den := _pit_at(mind["post"])
+	if not den.is_empty() and Machine.flat_far(one.position, den["at"]) < float(den["half"].z) + DOCK:
+		mind["way"] = PackedVector3Array()
+		one.mood = "MOOD_TANK_FIGHT" if aim != Vector3.INF else "MOOD_TANK"
+		var front := Vector3.FORWARD.rotated(Vector3.UP, den["yaw"])
+		one.creep_to(delta, den["at"], den["yaw"], aim if aim != Vector3.INF else one.position + front * 14.0 + Vector3.UP, aim != Vector3.INF)
+		return
 	var ahead := -one.basis.z
 	if float(mind["back"]) > 0.0:
 		throttle = -0.5
@@ -164,13 +213,22 @@ func _lead(one: Tank, delta: float, fighting: bool) -> void:
 		steer = clampf(-off * 2.0, -1.0, 1.0)
 		throttle = clampf(1.2 - absf(off), 0.0, 1.0) * (0.35 if aim != Vector3.INF else 0.75)
 		var nose := one.position + ahead * 3.9
-		if throttle > 0.0 and field.people.any(func(m: PlayerSoldier) -> bool: return m.side > 0 and not m.down and Machine.flat_far(m.position, nose) < 1.6):
+		var in_front := field.people.filter(func(m: PlayerSoldier) -> bool: return m.side > 0 and not m.down and Machine.flat_far(m.position, nose) < 1.6)
+		if throttle > 0.0 and not in_front.is_empty():
 			throttle = 0.0
 			mind["stuck"] = float(mind["stuck"]) + delta * 0.4
-		elif absf(one.speed) < 0.1 and throttle > 0.1:
+			if float(mind["stuck"]) > 0.3:  # "mind your backs!": they shuffle aside
+				for man: PlayerSoldier in in_front:
+					var beside := -1.0 if one.basis.x.dot(man.position - one.position) < 0.0 else 1.0
+					var next := man.position + one.basis.x * beside * SHUFFLE * delta
+					if not field.blocked(next.x, next.z, man.position.y) and not field.is_deep(next.x, next.z):
+						man.position.x = next.x
+						man.position.z = next.z
+		elif absf(one.speed) < 0.1 and (throttle > 0.1 or absf(steer) > 0.3 and absf(angle_difference(float(mind.get("yaw", 100.0)), one.rotation.y)) < 0.0005):
 			mind["stuck"] = float(mind["stuck"]) + delta
 		else:
 			mind["stuck"] = 0.0
+		mind["yaw"] = one.rotation.y
 		if float(mind["stuck"]) > 1.8:
 			mind["stuck"] = 0.0
 			mind["back"] = 1.1

@@ -481,15 +481,15 @@ func _on_pressed(what: String) -> void:
 			var next := _gun_to_move()
 			if controls.mode != "play" and next:
 				_set_mode("draw", "heavy_gun" if next is HeavyGun else "gun")
-		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory", "nest":
-			if controls.mode != "play" and yard.may(what) and (not what in ["nest", "armoury"] or yard.arms and (what == "armoury" or yard.arms.is_open())):
+		"sandbags", "wire", "trench", "barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory", "nest", "mortar", "pit_mg", "pit_mortar", "pit_gun", "pit_tank":
+			if controls.mode != "play" and yard.may(what) and (not what in ["nest", "mortar", "armoury"] or yard.arms and (what == "armoury" or yard.arms.is_open())):
 				_set_mode("draw", what)
 		"work_truck", "bulldozer", "crane":
 			if controls.mode == "choose" and what in yard.on_offer():
 				_tell("MACHINE_ORDERED" if yard.order(what) else "MACHINE_NO_PLACE")
 				_set_mode("play")
 				Sounds.at(field, "voice_yes", helpers[0].body.position, -6.0)
-		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg":
+		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "make_mortar":
 			if controls.mode == "choose" and yard.arms and yard.arms.may(what):
 				yard.arms.order(what)
 				Sounds.at(field, "hammer", soldier.position, -8.0)
@@ -907,7 +907,7 @@ func _refresh_hud() -> void:
 	_hint.visible = not controls.touch and controls.mode != "choose" or controls.mode == "draw" and (not controls.has_ghosts or _kind_drawn in Yard.HOUSES)
 	var hint := "HINT_CRANE" if grabs else "HINT_CRANE_GO" if crane else "HINT_MACHINE" if machine else "HINT_TANK" if tank else "HINT_GUN" if manned else ("HINT_SHOVEL" if soldier.tool == "shovel" else "HINT_RIFLE")
 	if controls.mode != "play":
-		hint = "HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if _kind_drawn in ["gun", "heavy_gun", "nest"] else "HINT_DRAW"
+		hint = "HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_GUN" if Yard.is_spot(_kind_drawn) and not _kind_drawn in Yard.HOUSES else "HINT_DRAW"
 	if controls.mode == "draw" and _kind_drawn == "heavy_gun" and not controls.has_ghosts:
 		hint = "HINT_HEAVY_GUN"
 	if controls.mode == "draw" and _kind_drawn in Yard.HOUSES:  # what it is good for
@@ -987,7 +987,7 @@ func _refresh_arms() -> void:
 	if tank and tank.enlisted:
 		hud.hands = {"icon": "fuel", "count": ceili(tank.fuel * 100.0), "short": tank.runs_dry()}
 	elif manned:
-		hud.hands = {"icon": "gun" if not manned is GunNest else "mg", "count": manned.ammo, "short": manned.ammo * 4 < manned.full_load()}
+		hud.hands = {"icon": "mg" if manned is GunNest else "mortar" if manned is Mortar else "gun", "count": manned.ammo, "short": manned.ammo * 4 < manned.full_load()}
 	elif is_free():
 		var count := int(soldier.ammo.get(soldier.gun, 0))
 		hud.hands = {"icon": soldier.gun, "count": count, "short": count * 4 < int(PlayerSoldier.GUNS[soldier.gun]["load"])}
@@ -1009,14 +1009,14 @@ func _closed_kinds() -> Dictionary:
 			out[kind] = "CLOSED_ENOUGH"
 	if yard.arms == null:
 		out["armoury"] = "CLOSED_HERE"
-	for kind: String in ["nest"] + Array(Armoury.MAKES):
+	for kind: String in Yard.CARRIED + Armoury.MAKES:
 		if yard.arms == null:
 			out[kind] = "CLOSED_HERE"
 		elif not yard.arms.is_open():
 			out[kind] = "CLOSED_ARMOURY"
-		elif kind == "nest" and not yard.may(kind):
+		elif kind in Yard.CARRIED and not yard.may(kind):
 			out[kind] = "CLOSED_ENOUGH"
-		elif kind != "nest" and not yard.arms.may(kind):
+		elif not kind in Yard.CARRIED and not yard.arms.may(kind):
 			out[kind] = "CLOSED_FULL"
 	if yard.plant == null:
 		out["factory"] = "CLOSED_HERE"
@@ -1051,6 +1051,10 @@ func _show_line_of_fire() -> void:
 		return
 	var from: Vector3
 	var way: Vector3
+	if manned is Mortar:
+		controls.line_from = camera.unproject_position(manned.muzzle().origin)
+		controls.line_to = camera.unproject_position((manned as Mortar).landing(_aim))
+		return
 	if tank or manned:
 		var barrel := manned.muzzle() if manned else tank.rig.barrel_transform()
 		from = barrel.origin

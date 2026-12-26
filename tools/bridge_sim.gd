@@ -4,6 +4,7 @@ extends SceneTree
 ## "forts": with a trench, walls of bags and wire built before the first wave. "base": with two barracks and their people.
 ## "mend": broken bags and wire are whole again after every wave (as with a foreman's hut and time to work).
 ## "arms": with an armoury, ammunition and guns for the helpers. "nests": with two machine gun nests, too.
+## "mortars": with two of them in pits.
 ## "armour": with a factory that made a medium tank and a heavy gun, and a heavy tank after the fourth wave; they are mended.
 ## "to8": only the first eight waves.
 ## "from12": the first wave is the twelfth one.
@@ -48,6 +49,10 @@ func _run() -> void:
 	if args.has("nests"):
 		for at: Vector3 in [Vector3(-5.5, 0, 13.5), Vector3(5, 0, 14)]:
 			_finish_house(battle, "nest", at, 0.0)
+	if args.has("mortars"):
+		for at: Vector3 in [Vector3(12, 0, 22), Vector3(-7, 0, 22)]:
+			_finish_house(battle, "pit_mortar", at, 0.0)
+			_finish_house(battle, "mortar", at, 0.0)
 	if args.has("armour"):
 		_finish_house(battle, "factory", Vector3(-22, 0, 24), 0.0)
 		for kind: String in ["medium_tank", "make_heavy_gun"]:
@@ -162,7 +167,7 @@ static func _finish_house(battle: Control, kind: String, at: Vector3, yaw: float
 static func _finish_plans(battle: Control) -> void:
 	var yard: Node3D = battle.yard
 	for plan: RefCounted in yard.plans.duplicate():
-		if plan.kind == "trench":
+		if Yard.is_dug(plan.kind):
 			yard._tidy(plan)
 			plan.strokes = yard.BOARDS
 			yard._show(plan)

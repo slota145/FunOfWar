@@ -120,7 +120,7 @@ func count_of(kind: String) -> int:
 func existing(kind: String) -> int:
 	match kind:
 		"make_gun":
-			return yard.guns.filter(func(g: FieldGun) -> bool: return not g is GunNest and not g is HeavyGun).size() - 1
+			return yard.guns.filter(func(g: FieldGun) -> bool: return not g.is_light() and not g is HeavyGun).size() - 1
 		"make_heavy_gun":
 			return yard.guns.filter(func(g: FieldGun) -> bool: return g is HeavyGun).size()
 	return yard.tanks.filter(func(t: Tank) -> bool: return t.kind == kind and not t.wrecked).size()

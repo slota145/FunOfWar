@@ -103,6 +103,10 @@ func _collect() -> void:
 		var planned := yard.plans.any(func(p: Yard.Plan) -> bool: return is_same(p.line, line))
 		signs.append({"kind": "line", "at": _flat(line["a"]), "to": _flat(line["b"]), "wide": 1.8 if line["kind"] == "trench" else 0.9,
 			"dashed": line["kind"] == "wire", "color": Color(FORT_COLORS.get(line["kind"], Color.BLACK), 0.4 if planned else 1.0)})
+	for pit in yard.dugouts.pits:
+		var arm := Vector3(0, 0, float(pit["half"].z) - 0.6).rotated(Vector3.UP, pit["yaw"])
+		signs.append({"kind": "line", "at": _flat(pit["at"] + arm), "to": _flat(pit["at"] - arm), "wide": float(pit["half"].x) * 1.8,
+			"dashed": false, "color": FORT_COLORS["trench"]})
 	var houses := _place.field.buildings
 	if not houses.is_empty():
 		_house_turn = (_house_turn + 1) % houses.size()
@@ -120,7 +124,7 @@ func _collect() -> void:
 	for spot in _place.landmarks():
 		_icon(spot["at"], spot["icon"], spot["name"], 1.0, true)
 	for one in _place.guns:
-		_icon(one.position, "mg" if one is GunNest else "gun", "", 0.9, false)
+		_icon(one.position, "mg" if one is GunNest else "mortar" if one is Mortar else "gun", "", 0.9, false)
 	for one in _place.tanks:
 		if not one.wrecked:
 			_icon(one.position, "tank", "", 1.0, false)

@@ -79,7 +79,7 @@ func _check_order() -> void:
 	check(_yard.on_offer() == ["work_truck", "bulldozer"], "a workshop offers the truck and the bulldozer; the crane has nothing to load yet")
 	_battle._refresh_hud()
 	_battle.controls.mode = "choose"
-	_battle.hud.tab = 2
+	_battle.hud.tab = 3
 	_battle._refresh_hud()
 	check(_battle.hud.shows("work_truck") and not _battle.hud.shows("crane"), "the buttons say the same")
 	_battle.controls.mode = "play"

@@ -8,7 +8,8 @@ const FACES := ["engineer", "carrier", "mechanic", "soldier", "machine_gunner", 
 const THINGS := {"sandbags": 25.0, "wire": 25.0, "gun": -35.0, "barracks": 150.0, "storehouse": 150.0, "workshop": 155.0,
 	"foreman_hut": 150.0, "armoury": 150.0, "nest": 155.0, "make_ammo": 30.0, "make_smg": 90.0, "make_grenades": 25.0,
 	"make_launcher": 90.0, "make_mg": 90.0, "fuel": 20.0, "work_truck": 145.0, "bulldozer": 145.0, "crane": 145.0,
-	"factory": 150.0, "make_gun": -35.0, "make_heavy_gun": -40.0, "medium_tank": -35.0, "heavy_tank": -35.0}
+	"factory": 150.0, "make_gun": -35.0, "make_heavy_gun": -40.0, "medium_tank": -35.0, "heavy_tank": -35.0,
+	"mortar": 145.0, "make_mortar": 145.0, "pit_mg": 145.0, "pit_mortar": 145.0, "pit_gun": 145.0, "pit_tank": 145.0}
 const MADE := {"make_ammo": "ammo_crate", "make_smg": "submachine_gun", "make_grenades": "grenade", "make_launcher": "rocket_launcher",
 	"make_mg": "medium_machine_gun", "fuel": "jerrycan"}
 
@@ -83,6 +84,10 @@ func _make(thing: String, holder: Node3D) -> Node3D:
 			SoldierRig.load_model("sandbags_nest", node)
 			SoldierRig.load_model("medium_machine_gun_tripod", node).position = Vector3(0, 0.68, -0.28)
 			SoldierRig.load_model("medium_machine_gun", node).position = Vector3(0, 1.2, -0.28)
+		"mortar", "make_mortar":
+			_mortar(node)
+		"pit_mg", "pit_mortar", "pit_gun", "pit_tank":
+			_pit(thing, node)
 		"make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "fuel":
 			SoldierRig.load_model(MADE[thing], node)
 		"medium_tank", "heavy_tank", "make_heavy_gun":
@@ -94,6 +99,44 @@ func _make(thing: String, holder: Node3D) -> Node3D:
 		_:
 			node.add_child(VoxelBuilding.create(thing))
 	return node
+
+
+func _mortar(node: Node3D) -> void:
+	SoldierRig.load_model("mortar_stand", node)
+	var tube := SoldierRig.load_model("mortar_tube", node)
+	tube.position = Mortar.BALL
+	tube.rotation.x = 1.0
+
+
+## A block of ground with the hole in it, and what belongs there.
+func _pit(thing: String, node: Node3D) -> void:
+	var half: Vector3 = Yard.PLANS[thing]["half"]
+	var deep := int(Dugout.PITS[thing]["deep"]) * Terrain.VOXEL
+	var s := LowPoly.new()
+	var soil := Color("8a5f38")
+	var grass := Color("7f9440")
+	var wide := 0.9
+	s.box(Vector3(0, -deep - 0.15, 0), Vector3(half.x * 2.0 + wide * 2.0, 0.3, half.z * 2.0 + wide), soil.darkened(0.15))
+	for x: float in [-1.0, 1.0]:
+		s.box(Vector3(x * (half.x + wide * 0.5), -deep * 0.5, 0), Vector3(wide, deep, half.z * 2.0 + wide), soil)
+		s.box(Vector3(x * (half.x + wide * 0.5), 0.05, 0), Vector3(wide, 0.1, half.z * 2.0 + wide), grass)
+		s.box(Vector3(x * (half.x + 0.04), -deep * 0.5 + 0.05, 0), Vector3(0.1, deep + 0.12, half.z * 2.0), Color("80603c"))
+	s.box(Vector3(0, -deep * 0.5, -half.z - wide * 0.25), Vector3(half.x * 2.0, deep, wide * 0.5), soil)
+	s.box(Vector3(0, 0.05, -half.z - wide * 0.25), Vector3(half.x * 2.0, 0.1, wide * 0.5), grass)
+	s.box(Vector3(0, -deep * 0.5 + 0.05, -half.z - 0.02), Vector3(half.x * 2.0, deep + 0.12, 0.1), Color("7a5636"))
+	s.attach(node)
+	var inside := Node3D.new()
+	node.add_child(inside)
+	inside.position.y = -deep
+	if thing == "pit_mortar":
+		_mortar(inside)
+		inside.scale = Vector3.ONE * 2.4
+	elif thing == "pit_tank":
+		inside.add_child(TankRig.new("medium_tank"))
+	else:
+		_make("nest" if thing == "pit_mg" else "gun", inside)
+		if thing == "pit_gun":
+			inside.scale = Vector3.ONE * 1.6
 
 
 func _bounds(node: Node3D) -> AABB:

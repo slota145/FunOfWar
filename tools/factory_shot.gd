@@ -51,7 +51,7 @@ func _run() -> void:
 
 func _making(plant: Node3D, hall: Vector3) -> void:
 	_battle._on_pressed("build")
-	_battle.hud.press("tab:4")
+	_battle.hud.press("tab:5")
 	await _shot("1_orders", 1.0)
 	_battle._on_pressed("medium_tank")
 	_battle._on_pressed("make_heavy_gun")

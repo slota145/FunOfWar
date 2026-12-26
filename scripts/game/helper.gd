@@ -410,6 +410,8 @@ func _at_job() -> bool:
 			var far: float = job["target"].far(at)
 			if job["target"].kind in Factory.MAKES:  # everybody to his own side of it, unless there is no way
 				return far < 1.1 and (_tries > 0 or _stuck > 0.7 or Machine.flat_far(at, _spot()) < 0.7)
+			if Dugout.is_pit(job["target"].kind):  # one digs around his own feet
+				return Machine.flat_far(at, _spot()) < 1.3
 			# beside bags and wire, not in the middle of them
 			return far < 1.1 and (far > 0.28 or job["target"].kind == "trench" or job["do"] == "deliver")
 		"store", "take", "arm", "disarm":
@@ -432,6 +434,11 @@ func _spot() -> Vector3:
 		return at + Vector3(0.9, 0, 0).rotated(Vector3.UP, number * 2.4)
 	if job["do"] in ["build", "deliver"]:
 		var plan: Yard.Plan = job["target"]
+		if Dugout.is_pit(plan.kind):
+			var next := yard.next_spot(plan, body.position)
+			if next == Vector4.INF:  # only the boards are missing
+				return at + Vector3((plan.half.x - 0.7) * (1.0 if number % 2 else -1.0), 0, (fposmod(number * 0.38, 1.0) - 0.5) * plan.half.z).rotated(Vector3.UP, plan.yaw)
+			return Yard._at(next)
 		var side := signf(plan.to_own(body.position).z)
 		if plan.is_large():
 			var along := fposmod(number * 0.38 + 0.2, 1.0) * 2.0 - 1.0

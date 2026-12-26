@@ -167,11 +167,12 @@ func _load(man: PlayerSoldier) -> void:
 	man.ammo = {"rifle": PlayerSoldier.GUNS["rifle"]["load"]}
 
 
-func _on_armed(nest: GunNest) -> void:
-	nest.ammo = nest.full_load()
-	nest.lost.connect(func(_one: GunNest) -> void: _built_seen = -1)
+func _on_armed(one: FieldGun) -> void:
+	one.ammo = one.full_load()
+	if one is GunNest:
+		(one as GunNest).lost.connect(func(_nest: GunNest) -> void: _built_seen = -1)
 	_built_seen = -1
-	_say("NEST_READY", 6.0)
+	_say("NEST_READY" if one is GunNest else "MORTAR_READY", 6.0)
 
 
 func _on_made(thing: Node3D) -> void:
@@ -221,6 +222,7 @@ func _fill_yard() -> void:
 			yard.works.append({"kind": "sandbags", "at": solid.at, "yaw": solid.yaw, "long": solid.half.x * 2.0, "solid": solid})
 	_armour = Armour.new(field, tanks, enemy_tanks, yard.big.roads())
 	_armour.goals = PackedVector3Array([Vector3(0, 1.2, -1.0), Vector3(0, 1.5, RIVER), Vector3(0, 1.5, -26.0)])
+	_armour.dugouts = yard.dugouts
 	_armour.keep_off = func(at: Vector3) -> bool: return _in_front_of_guns(at) or _flat_far(at, HQ) < 7.0 or _no_building(at)
 	yard.give("scrap", 16)
 	yard.give("fuel", 3)
@@ -761,12 +763,12 @@ func _man_the_gun(at_gun: FieldGun) -> void:
 	var best: Trooper = null
 	var nearest := 1000.0
 	var rifles := squad.filter(func(t: Trooper) -> bool: return not t.body.down and not _is_crew(t.body))
-	for one: Trooper in rifles if at_gun == gun or at_gun is GunNest or rifles.size() > RIFLES_LEFT else []:
+	for one: Trooper in rifles if at_gun == gun or at_gun.is_light() or rifles.size() > RIFLES_LEFT else []:
 		var far := one.body.position.distance_to(at_gun.position)
 		if not one.body.down and not _is_crew(one.body) and far < nearest:
 			nearest = far
 			best = one
-	var nest := at_gun as GunNest
+	var nest: FieldGun = at_gun if at_gun.is_light() else null
 	if nest and phase == "assault" and _spare_helpers() > 1:  # somebody has to carry the ammunition
 		for i in _fighters.size():
 			var helper := helpers[i]

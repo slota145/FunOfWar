@@ -17,9 +17,10 @@ const MOOD_ICONS := {"MOOD_IDLE": "sleep", "MOOD_SUPERVISE": "whistle", "MOOD_FO
 	"MOOD_HOSPITAL": "tent", "MOOD_SUPPLY": "ammo", "MOOD_ARM": "smg", "MOOD_DISARM": "smg",
 	"MOOD_REPAIR": "hammer", "MOOD_GUN": "gun", "MOOD_TANK": "tank", "MOOD_TANK_FIGHT": "tank", "MOOD_TO_TANK": "tank"}
 const GEAR := {"smg": "smg", "launcher": "launcher", "grenades": "grenade"}
-const TABS: Array[Array] = [["wire", ["sandbags", "wire", "trench", "gun", "nest"]],
+const TABS: Array[Array] = [["wire", ["sandbags", "wire", "trench", "gun", "nest", "mortar"]],
+	["shovel", ["pit_mg", "pit_mortar", "pit_gun", "pit_tank"]],
 	["foreman_hut", ["barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory"]],
-	["truck", ["work_truck", "bulldozer", "crane"]], ["smg", ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg"]],
+	["truck", ["work_truck", "bulldozer", "crane"]], ["smg", ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "make_mortar"]],
 	["tank", ["make_gun", "make_heavy_gun", "medium_tank", "heavy_tank"]]]
 const KEYS := {"sandbags": "1", "wire": "2", "trench": "3", "gun": "4", "barracks": "5", "storehouse": "6", "workshop": "7",
 	"foreman_hut": "8", "work_truck": "9", "bulldozer": "0", "crane": "-", "remove": "X"}
@@ -579,7 +580,7 @@ func _draw_kind(r: Rect2, down: bool, kind: String) -> void:
 		var words := tr("COST_LINE") % need if line else str(need)
 		UiKit.put(self, item, low.position + Vector2(low.size.x * 0.5 - (54 if line else 24), 17), 32)
 		UiKit.write(self, words, low.get_center() + Vector2(20, 1), 22, low.size.x - 70, UiKit.CREAM if free or int(stock[item]) >= need else Color("ff7a5c"))
-	elif kind == "trench":
+	elif Yard.is_dug(kind):
 		UiKit.put(self, "shovel", low.get_center(), 30)
 	elif kind == "gun":
 		UiKit.put(self, "people", low.get_center(), 28)

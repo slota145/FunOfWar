@@ -335,9 +335,17 @@ func shell(from: Vector3, way: Vector3, power: Vector2, crater: float, from_node
 
 ## A hand grenade in a high arc; it goes off where it lands, or at the wall in its way.
 func throw(from: Vector3, to: Vector3, side: int, by: PlayerSoldier) -> void:
-	var node := SoldierRig.load_model("grenade", self)
+	var far := from.distance_to(to)
+	lob("grenade", from, to, side, by, 0.55 + far * 0.05, 0.8 + far * 0.17, VoxelBuilding.GRENADE, 0.95, 180.0)
+
+
+## Anything that flies in an arc, [param high] metres above the straight line in its middle.
+func lob(model: String, from: Vector3, to: Vector3, side: int, by: PlayerSoldier, time: float, high: float, power: Vector2, crater: float,
+		bite := 130.0) -> void:
+	var node := SoldierRig.load_model(model, self)
 	node.position = from
-	_grenades.append({"node": node, "from": from, "to": to, "t": 0.0, "time": 0.55 + from.distance_to(to) * 0.05, "side": side, "by": by})
+	_grenades.append({"node": node, "from": from, "to": to, "t": 0.0, "time": time, "high": high, "power": power, "crater": crater, "bite": bite,
+		"spins": model == "grenade", "side": side, "by": by})
 
 
 func _move_grenades(delta: float) -> void:
@@ -347,12 +355,16 @@ func _move_grenades(delta: float) -> void:
 		var time: float = one["time"]
 		var k := minf(float(one["t"]) / time, 1.0)
 		var from: Vector3 = one["from"]
-		var next := from.lerp(one["to"], k) + Vector3.UP * (4.0 * k * (1.0 - k) * (0.8 + from.distance_to(one["to"]) * 0.17))
-		var hit := cast(node.position, next) if k > 0.12 and k < 1.0 else {}
+		var next := from.lerp(one["to"], k) + Vector3.UP * (4.0 * k * (1.0 - k) * float(one["high"]))
+		var hit := cast(node.position, next) if k > (0.12 if one["spins"] else 0.5) and k < 1.0 else {}
+		if one["spins"]:
+			node.rotation = Vector3(float(one["t"]) * 9.0, 0.6, 0)
+		elif next.distance_squared_to(node.position) > 0.0001:
+			var way := (next - node.position).normalized()
+			node.basis = Basis.looking_at(way, Vector3.RIGHT if absf(way.y) > 0.98 else Vector3.UP)
 		node.position = next
-		node.rotation = Vector3(float(one["t"]) * 9.0, 0.6, 0)
 		if k >= 1.0 or not hit.is_empty():
-			explode(hit.get("position", one["to"]), VoxelBuilding.GRENADE, 0.95, hit, one["side"], one["by"], 180.0)
+			explode(hit.get("position", one["to"]), one["power"], one["crater"], hit, one["side"], one["by"], one["bite"])
 			node.queue_free()
 			_grenades.erase(one)
 

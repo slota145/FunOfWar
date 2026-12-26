@@ -8,13 +8,13 @@ signal changed
 signal raised(house: VoxelBuilding)
 ## A machine is put together.
 signal assembled(machine: Machine)
-## A machine gun stands behind its bags.
-signal armed(nest: GunNest)
+## A machine gun stands behind its bags, or a mortar on its plate.
+signal armed(gun: FieldGun)
 ## A gun or a tank leaves the factory.
 signal made(thing: Node3D)
 
 const KINDS: Array[String] = ["scrap", "fuel"]
-const NAMES := {"scrap": "ITEM_SCRAP", "fuel": "ITEM_FUEL", "ammo": "ITEM_AMMO", "mg": "ITEM_MG"}
+const NAMES := {"scrap": "ITEM_SCRAP", "fuel": "ITEM_FUEL", "ammo": "ITEM_AMMO", "mg": "ITEM_MG", "mortar": "ITEM_MORTAR"}
 ## Pulls that free one piece of scrap from the heap (which never ends), strokes of the pump that
 ## fill a drum, and glugs that empty it into a machine.
 const PULLS := 5
@@ -31,6 +31,11 @@ const PLANS := {
 		"solid": "wire", "half": Vector3(1.0, 0.5, 0.35)},
 	"trench": {"name": "PLAN_TRENCH", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "",
 		"solid": "", "half": Vector3(1.3, 0.5, 0.85)},
+	# pits for big things, see Dugout
+	"pit_mg": {"name": "PLAN_PIT_MG", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "", "solid": "", "half": Vector3(1.6, 0.5, 1.6)},
+	"pit_mortar": {"name": "PLAN_PIT_MORTAR", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "", "solid": "", "half": Vector3(1.4, 0.5, 1.6)},
+	"pit_gun": {"name": "PLAN_PIT_GUN", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "", "solid": "", "half": Vector3(2.3, 0.5, 2.5)},
+	"pit_tank": {"name": "PLAN_PIT_TANK", "item": "", "need": 0, "strokes": 0, "toil": "dig", "model": "", "solid": "", "half": Vector3(2.1, 0.5, 3.7)},
 	# not built but pushed there by its crew
 	"gun": {"name": "PLAN_GUN", "item": "", "need": 0, "strokes": 0, "toil": "", "model": "gun_carriage", "solid": "", "half": Vector3(1.0, 0.6, 1.5)},
 	# "most": how many of them there may be
@@ -67,18 +72,24 @@ const PLANS := {
 	# a machine gun behind bags: somebody carries the gun there from the armoury
 	"nest": {"name": "PLAN_NEST", "item": "mg", "need": 1, "strokes": 10, "toil": "pat", "model": "sandbags_nest", "solid": "",
 		"half": Vector3(1.3, 0.5, 1.2), "most": 3},
+	# carried there from the armoury, too
+	"mortar": {"name": "PLAN_MORTAR", "item": "mortar", "need": 1, "strokes": 6, "toil": "hammer", "model": "mortar_stand", "solid": "",
+		"half": Vector3(0.75, 0.4, 0.8), "most": 3},
 	# made at the benches of the armoury, see Armoury.order()
 	"make_ammo": {"name": "PLAN_MAKE_AMMO", "item": "scrap", "need": 2, "strokes": 3, "toil": "hammer", "model": "", "solid": "", "half": BENCH},
 	"make_smg": {"name": "PLAN_MAKE_SMG", "item": "scrap", "need": 4, "strokes": 3, "toil": "hammer", "model": "", "solid": "", "half": BENCH},
 	"make_grenades": {"name": "PLAN_MAKE_GRENADES", "item": "scrap", "need": 2, "strokes": 3, "toil": "hammer", "model": "", "solid": "", "half": BENCH},
 	"make_launcher": {"name": "PLAN_MAKE_LAUNCHER", "item": "scrap", "need": 6, "strokes": 3, "toil": "hammer", "model": "", "solid": "", "half": BENCH},
 	"make_mg": {"name": "PLAN_MAKE_MG", "item": "scrap", "need": 8, "strokes": 3, "toil": "hammer", "model": "", "solid": "", "half": BENCH},
+	"make_mortar": {"name": "PLAN_MAKE_MORTAR", "item": "scrap", "need": 8, "strokes": 3, "toil": "hammer", "model": "", "solid": "", "half": BENCH},
 }
 const BENCH := Vector3(0.6, 0.5, 0.35)
 const MACHINES: Array[String] = ["work_truck", "bulldozer", "crane"]
 const HOUSES: Array[String] = ["barracks", "storehouse", "workshop", "foreman_hut", "armoury", "factory"]
 ## Guns that are pushed to their places.
 const GUNS: Array[String] = ["gun", "heavy_gun"]
+## Guns that somebody carries to their places.
+const CARRIED: Array[String] = ["nest", "mortar"]
 ## How much of each kind there is room for, and how much more with every storehouse.
 const ROOM := 20
 const STOREHOUSE_ROOM := 20
@@ -149,11 +160,11 @@ class Plan:
 
 	## Whether there is work that needs no more material.
 	func can_work() -> bool:
-		return kind == "trench" or strokes < got * int(data()["strokes"])
+		return Yard.is_dug(kind) or strokes < got * int(data()["strokes"])
 
 
 var field: Battlefield
-var stock := {"scrap": 0, "fuel": 0, "ammo": 0, "smg": 0, "grenades": 0, "launcher": 0, "mg": 0}
+var stock := {"scrap": 0, "fuel": 0, "ammo": 0, "smg": 0, "grenades": 0, "launcher": 0, "mg": 0, "mortar": 0}
 var plans: Array[Plan] = []
 ## Fortifications as they were drawn, planned or finished: {"kind", "a", "b", "front": direction}.
 var lines: Array[Dictionary] = []
@@ -196,6 +207,8 @@ var works: Array[Dictionary] = []
 var _planned: StandardMaterial3D
 ## Boards in the trenches.
 var lining: TrenchLining
+## Pits and what they are for.
+var dugouts: Dugout
 var _piles := {}
 var _signs := {}
 
@@ -204,6 +217,8 @@ func _init(on: Battlefield) -> void:
 	field = on
 	lining = TrenchLining.new(on)
 	add_child(lining)
+	dugouts = Dugout.new(on)
+	add_child(dugouts)
 
 
 ## Piles for scrap and for fuel, the pump of the depot and the scrapyard.
@@ -239,6 +254,10 @@ func place(scrap: Vector3, fuel: Vector3, pump: Vector3, junk: Vector3) -> void:
 static func make_item(kind: String) -> Node3D:
 	if kind == "scrap":
 		return _make_scrap()
+	if kind == "mortar":
+		var tube := Node3D.new()
+		SoldierRig.load_model("mortar_tube", tube).transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0.42, 0.1, 0))
+		return tube
 	if kind in ["ammo", "mg"]:
 		var holder := Node3D.new()
 		var model := SoldierRig.load_model("ammo_crate" if kind == "ammo" else "medium_machine_gun", holder)
@@ -368,8 +387,8 @@ func count_of(kind: String) -> int:
 
 ## Whether one more of this kind may be planned.
 func may(kind: String) -> bool:
-	if kind == "nest":
-		return guns.filter(func(g: FieldGun) -> bool: return g is GunNest).size() \
+	if kind in CARRIED:
+		return guns.filter(func(g: FieldGun) -> bool: return g is GunNest if kind == "nest" else g is Mortar).size() \
 				+ plans.filter(func(p: Plan) -> bool: return p.kind == kind).size() < int(PLANS[kind]["most"])
 	return not PLANS[kind].has("most") or houses.filter(func(h: VoxelBuilding) -> bool: return h.kind == kind).size() \
 			+ plans.filter(func(p: Plan) -> bool: return p.kind == kind).size() < int(PLANS[kind]["most"])
@@ -377,7 +396,12 @@ func may(kind: String) -> bool:
 
 ## Things that stand in one place instead of making a line: the gun and buildings.
 static func is_spot(kind: String) -> bool:
-	return kind in GUNS or kind == "nest" or kind in HOUSES
+	return kind in GUNS or kind in CARRIED or kind in HOUSES or Dugout.is_pit(kind)
+
+
+## Holes in the ground, which cost only sweat.
+static func is_dug(kind: String) -> bool:
+	return kind == "trench" or Dugout.is_pit(kind)
 
 
 ## Plans again what the enemy has torn down, as far as it still fits; returns how many pieces.
@@ -394,6 +418,7 @@ func mend() -> int:
 			add_plan(work["kind"], work["at"], work["yaw"], work["long"])
 			count += 1
 	lining.mend()
+	dugouts.mend()
 	return count
 
 
@@ -441,7 +466,7 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 	if absf(at.x) > edge or absf(at.z) > edge or at.distance_to(depot_at) < FuelDepot.ROOM or at.distance_to(junk_at) < 3.8:
 		return false
 	var house := kind in HOUSES or kind in MACHINES
-	if (kind in HOUSES or kind == "nest") and not may(kind) or guns.any(func(g: FieldGun) -> bool: return house and g.position.distance_to(at) < 5.0):
+	if (kind in HOUSES or kind in CARRIED) and not may(kind) or guns.any(func(g: FieldGun) -> bool: return house and g.position.distance_to(at) < 5.0):
 		return false
 	if kind == "factory" and (plant == null or not plant.has_way_out(at, yaw)):
 		return false
@@ -456,6 +481,8 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 		for z: float in [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0] if house else [-1.0, 0.0, 1.0]:
 			var p := at + Vector3(x * reach, 0, z * half.z).rotated(Vector3.UP, yaw)
 			var ground := field.terrain.height_at(p.x, p.z)
+			if dugouts.in_the_way(kind, p) or Dugout.is_pit(kind) and field.terrain.change_at(p.x, p.z) < -0.6:
+				return false
 			if field.blocked(p.x, p.z, ground) or field.is_deep(p.x, p.z):
 				return false
 			if plant and plant.in_the_way(p):
@@ -556,7 +583,7 @@ func add_plan(kind: String, at: Vector3, yaw: float, long := 0.0) -> Plan:
 	plan.label = make_sign(plan.node, Vector3(0, 3.4 if plan.is_large() else 1.5, 0))
 	plans.append(plan)
 	_show(plan)
-	if kind == "nest" and arms:
+	if kind in CARRIED and arms:
 		arms.order_for_nests()
 	return plan
 
@@ -612,6 +639,11 @@ static func make_ghost(kind: String) -> Node3D:
 			_ghost_arrow(holder, 2.6)
 		elif kind == "heavy_gun":
 			_ghost_arrow(holder, 4.2)
+		elif kind == "mortar":
+			SoldierRig.load_model("mortar_tube", body).transform = Transform3D(Basis(Vector3.RIGHT, 1.0), Mortar.BALL)
+			_ghost_arrow(holder, 1.6)
+	elif Dugout.is_pit(kind):
+		_ghost_pit(holder, body, kind)
 	else:
 		var half: Vector3 = PLANS[kind]["half"]
 		_ghost_box(body, Vector3(half.x * 2.0, 0.24, 1.05), Vector3(0, 0.08, 0.18))
@@ -623,6 +655,18 @@ static func make_ghost(kind: String) -> Node3D:
 	for mesh: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return holder
+
+
+## The floor of a pit with the soil around it; it is open at the back.
+static func _ghost_pit(holder: Node3D, body: Node3D, kind: String) -> void:
+	var half: Vector3 = PLANS[kind]["half"]
+	_ghost_box(body, Vector3(half.x * 2.0, 0.2, half.z * 2.0), Vector3(0, 0.1, 0))
+	var soil := ghost_look(Color(0.62, 0.42, 0.22, 0.7))
+	for x: float in [-1.0, 1.0]:
+		_ghost_box(holder, Vector3(0.6, 0.4, half.z * 2.0), Vector3(x * (half.x + 0.4), 0.2, 0)).material_override = soil
+	if int(Dugout.PITS[kind]["front"]) > 0:
+		_ghost_box(holder, Vector3(half.x * 2.0 + 1.4, 0.3, 0.6), Vector3(0, 0.15, -half.z - 0.4)).material_override = soil
+	_ghost_arrow(holder, half.z + 1.0)
 
 
 ## A golden arrow towards the enemy that begins so many metres from the middle.
@@ -673,16 +717,16 @@ static func fit_ghost(ghost: Node3D, kind: String, long: float, look: StandardMa
 
 
 func share(plan: Plan) -> float:
-	if plan.kind != "trench":
+	if not is_dug(plan.kind):
 		return float(plan.strokes) / (int(plan.data()["need"]) * int(plan.data()["strokes"]))
 	return _dug(plan) * (1.0 - BOARDING) + BOARDING * plan.strokes / BOARDS
 
 
-## How much of a trench is dug.
+## How much of a trench or a pit is dug.
 func _dug(plan: Plan) -> float:
 	var deep := 0.0
 	var all := 0.0
-	for spot in _trench_spots(plan):
+	for spot in _spots(plan):
 		deep += clampf(-field.terrain.change_at(spot.x, spot.z), 0.0, spot.w * Terrain.VOXEL)
 		all += spot.w * Terrain.VOXEL
 	return deep / all
@@ -699,12 +743,41 @@ static func _trench_spots(plan: Plan) -> Array[Vector4]:
 	return out
 
 
+static func _spots(plan: Plan) -> Array[Vector4]:
+	return Dugout.spots(plan.kind, plan.at, plan.yaw, plan.half) if Dugout.is_pit(plan.kind) else _trench_spots(plan)
+
+
+static func _bite(plan: Plan) -> float:
+	return Dugout.BITE if Dugout.is_pit(plan.kind) else BITE
+
+
+## The place that somebody who stands here should dig next: not far from him, and not yet deep. INF if it is done.
+func next_spot(plan: Plan, from: Vector3) -> Vector4:
+	var best := Vector4.INF
+	var least := 1000.0
+	for spot in _spots(plan):
+		var deep := -field.terrain.change_at(spot.x, spot.z) / (spot.w * Terrain.VOXEL)
+		if deep >= 0.999:
+			continue
+		deep += Machine.flat_far(_at(spot), from) * (0.4 if Dugout.is_pit(plan.kind) else 0.01)
+		if deep < least:
+			least = deep
+			best = spot
+	return best
+
+
 static func _at(spot: Vector4) -> Vector3:
 	return Vector3(spot.x, spot.y, spot.z)
 
 
 ## The soil lands in front as a low bank; what is too much for it goes behind.
 func _throw_out(plan: Plan, spot: Vector4, dug: int) -> void:
+	if Dugout.is_pit(plan.kind):
+		for rim in Dugout.rims(plan.kind, plan.at, plan.yaw, plan.half, _at(spot)):
+			if _free_of_trenches(rim["at"], plan.line):
+				@warning_ignore("integer_division")
+				field.terrain.pile(rim["at"], 0.6, maxi(1, dug / 3), rim["most"])
+		return
 	for z: float in [BANK_AT, BACK_AT]:
 		var rim := plan.at + Vector3(plan.to_own(_at(spot)).x, 0, z).rotated(Vector3.UP, plan.yaw)
 		if _free_of_trenches(rim, plan.line):
@@ -731,6 +804,8 @@ func _show(plan: Plan) -> void:
 			plan.ghost.hide()
 			plan.solid = field.add_solid("site", Node3D.new(), plan.at, plan.yaw, plan.half - Vector3(0.1, 0, 0.1))
 		plan.frame.call("mount", done)
+	if Dugout.is_pit(plan.kind) and done > 0.02:
+		plan.ghost.hide()  # the hole speaks for itself
 	if plan.model:
 		# it grows out of the ground row by row
 		plan.model.visible = plan.strokes > 0
@@ -762,9 +837,9 @@ func conjure(people: Array[PlayerSoldier]) -> void:
 		return
 	conjured = true
 	var plan := plans[0]
-	if plan.kind == "trench":
-		for spot in _trench_spots(plan):
-			_throw_out(plan, spot, field.terrain.dig(_at(spot), BITE, int(spot.w)))
+	if is_dug(plan.kind):
+		for spot in _spots(plan):
+			_throw_out(plan, spot, field.terrain.dig(_at(spot), _bite(plan), int(spot.w)))
 		_finish(plan)
 		changed.emit()
 		return
@@ -789,8 +864,17 @@ func _finish(plan: Plan) -> void:
 	if plan.kind == "trench":
 		_tidy(plan)
 		lining.board(plan.at, plan.yaw, plan.half.x)
+	if Dugout.is_pit(plan.kind):
+		_tidy(plan)
+		dugouts.square(plan.kind, plan.at, plan.yaw, plan.half)
+		dugouts.add(plan.kind, plan.at, plan.yaw, plan.half)
 	if plan.kind == "nest":
 		_place_nest(plan)
+	elif plan.kind == "mortar":
+		var mortar := Mortar.new(field)
+		mortar.place(plan.at, plan.yaw)
+		guns.append(mortar)
+		armed.emit(mortar)
 	elif plan.model:
 		var node := plan.model
 		plan.node.remove_child(node)
@@ -827,9 +911,9 @@ func _finish(plan: Plan) -> void:
 
 ## The odd columns left between the bites of the shovel.
 func _tidy(plan: Plan) -> void:
-	for spot in _trench_spots(plan):
-		while true:
-			var dug := field.terrain.dig(_at(spot), BITE, int(spot.w))
+	for spot in _spots(plan):
+		for i in Terrain.DEEPEST + Terrain.HIGHEST:
+			var dug := field.terrain.dig(_at(spot), _bite(plan), int(spot.w))
 			if dug == 0:
 				break
 			_throw_out(plan, spot, dug)
@@ -909,7 +993,7 @@ func what(at: Vector3, cargo: String, man: PlayerSoldier = null) -> Dictionary:
 	if arms and man and arms.is_open():
 		if _pile_far("smg", at) < 0.9 and arms.gift_for(man) != "":
 			return offer("arm", arms.gift_for(man))
-		for kind: String in ["ammo", "mg"]:
+		for kind: String in ["ammo", "mg", "mortar"]:
 			if arms.spare(kind) > 0 and _pile_far(kind, at) < 0.9:
 				return offer("take", kind)
 	if junk_far(at) < 1.3:
@@ -1083,7 +1167,7 @@ func act(man: PlayerSoldier, job: Dictionary, delta: float) -> bool:
 
 func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 	var toil: String = plan.data()["toil"]
-	if plan.kind != "trench":
+	if not is_dug(plan.kind):
 		var side := plan.to_own(man.position)
 		var deep := plan.half.z - 0.2 if plan.is_large() else 0.0
 		var spot := plan.at + Vector3(clampf(side.x, 0.2 - plan.half.x, plan.half.x - 0.2), 0, clampf(side.z, -deep, deep)).rotated(Vector3.UP, plan.yaw)
@@ -1095,26 +1179,23 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 	if _dug(plan) >= 0.999:  # deep enough: now the boards
 		var wall := plan.at + Vector3(lerpf(-plan.half.x, plan.half.x, (plan.strokes + 0.5) / BOARDS), 0,
 				0.8 if plan.strokes % 2 else -1.1).rotated(Vector3.UP, plan.yaw)
+		if Dugout.is_pit(plan.kind):  # they stand in it: the nearest wall
+			var own := plan.to_own(man.position)
+			wall = plan.at + Vector3(plan.half.x * (1.0 if own.x > 0.0 else -1.0), 0, clampf(own.z, -plan.half.z, plan.half.z)).rotated(Vector3.UP, plan.yaw)
 		if man.toil(delta, "hammer", wall):
 			if plan.strokes == 0:
 				_tidy(plan)
 			plan.strokes += 1
-			lining.board(plan.at, plan.yaw, plan.half.x, minf(0.999, float(plan.strokes) / BOARDS))
+			if plan.kind == "trench":
+				lining.board(plan.at, plan.yaw, plan.half.x, minf(0.999, float(plan.strokes) / BOARDS))
 			Sounds.at(field, "hammer", wall, -7.0)
 			_show(plan)
 		return not plan in plans
 	# the shallowest place first
-	var at := Vector3.ZERO
-	var here := Vector4.ZERO
-	var least := 100.0
-	for spot in _trench_spots(plan):
-		var deep := -field.terrain.change_at(spot.x, spot.z) / (spot.w * Terrain.VOXEL) + _at(spot).distance_to(man.position) * 0.01
-		if deep < least:
-			least = deep
-			here = spot
-			at = _at(spot)
+	var here := next_spot(plan, man.position)
+	var at := _at(here)
 	if man.toil(delta, toil, at):
-		_throw_out(plan, here, field.terrain.dig(at, BITE, int(here.w)))
+		_throw_out(plan, here, field.terrain.dig(at, _bite(plan), int(here.w)))
 		Sounds.at(field, ["dig_a", "dig_b"][randi() % 2], at, -5.0)
 		var front := Vector3(0, 0, -1).rotated(Vector3.UP, plan.yaw)
 		field.effects.burst("dirt", man.position + Vector3.UP, front + Vector3.UP)
@@ -1125,6 +1206,9 @@ func _build(man: PlayerSoldier, plan: Plan, delta: float) -> bool:
 ## Whether soil may land here without filling another trench.
 func _free_of_trenches(at: Vector3, own: Dictionary) -> bool:
 	at.y = 0.0
+	if dugouts.pits.any(func(pit: Dictionary) -> bool: return Dugout.far(pit, at) < 0.3) \
+			or plans.any(func(p: Plan) -> bool: return Dugout.is_pit(p.kind) and p.far(at) < 0.3):
+		return false
 	for line in lines:
 		if line["kind"] == "trench" and not is_same(line, own) \
 				and Geometry3D.get_closest_point_to_segment(at, line["a"], line["b"]).distance_to(at) < 1.3:

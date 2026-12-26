@@ -72,11 +72,12 @@ Mapa i minimapa: `lookout.gd` (znaczki, zauważeni wrogowie, chorągiewka), `scr
 robi `tools/maps/make_maps.sh`: uruchom po każdej zmianie okolicy. Zdjęcia: `tools/staff_map_shot.gd`.
 Wspólne dla poligonu i bitwy (gracz, kamera, zaplecze, pauza): `play_screen.gd`. Obrona mostu: `bridge_battle.gd` (mapa, fale, sztab, lazaret),
 `trooper.gd` (głowa żołnierza obu stron), `field_gun.gd` (działo z obsługą). Po zmianie siły broni lub fal rozegraj bitwy: `tools/bridge_sim.gd`.
+Okopy na sprzęt: `scripts/world/dugout.gd` (kształty, kopanie, deski, co do nich pasuje), moździerz: `mortar.gd` (odmiana działa, pociski łukiem: `Battlefield.lob`).
 Broń: `armoury.gd` (zamówienia, stojak, skrzynie na linii), `gun_nest.gd` (cekaem, odmiana działa), `PlayerSoldier.GUNS` (siła broni).
 Fabryka: `factory.gd` (kolejka, montaż w hali, wyjazd bramą), `armour.gd` (nasze czołgi: kierowcy, miejsca, celowanie), `heavy_gun.gd` (ciężkie działo, odmiana działa),
 paliwo i naprawy czołgu w `tank.gd`. Nową rzecz z fabryki dopisz w `Yard.PLANS`, `Factory.MAKES`, `BattleHud.TABS` i `tools/ui/shoot_models.gd`.
 Dziury w modelach (ściany widoczne od środka) szuka `tools/holes_check.gd`; uruchom po zmianie modeli.
-Zdjęcia: `tools/factory_shot.gd`, `tools/trench_shot.gd`, `tools/fuel_shot.gd`, `tools/armoury_shot.gd`, `tools/range_shot.gd`, `tools/yard_shot.gd`, `tools/bridge_shot.gd`, `tools/base_shot.gd`, `tools/machines_shot.gd`, `tools/map_shot.gd` (cała okolica). Test wielkich bitew: `scripts/game/battle_test.gd`
+Zdjęcia: `tools/dugouts_shot.gd`, `tools/factory_shot.gd`, `tools/trench_shot.gd`, `tools/fuel_shot.gd`, `tools/armoury_shot.gd`, `tools/range_shot.gd`, `tools/yard_shot.gd`, `tools/bridge_shot.gd`, `tools/base_shot.gd`, `tools/machines_shot.gd`, `tools/map_shot.gd` (cała okolica). Test wielkich bitew: `scripts/game/battle_test.gd`
 (raport od autora czytaj według wiersza `columns`), zdjęcia: `tools/battle_shot.gd`. Zdjęcie całego arsenału: `tools/models_shot.gd` (polecenie na początku pliku).
 
 ## Aktualizacje gry

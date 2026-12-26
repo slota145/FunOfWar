@@ -2,6 +2,11 @@
 
 ## Poprawki do 0.1.0
 
+- **Okopy na działa, cekaemy, moździerze i czołgi!** Nowa zakładka z łopatą w „Buduj”. Ludzie kopią dół z podjazdem
+  i obijają go deskami, a sprzęt ustawiony w pobliżu sam wskakuje na środek. Czołg wjeżdża tyłem okopu i wystaje mu tylko wieża.
+- **Moździerz!** Zamów go w zbrojowni i postaw kartą „Moździerz”. Rzuca bomby wysokim łukiem ponad domami i głowami naszych,
+  więc świetnie strzela z głębokiego dołu. Tylko nie w kogoś, kto stoi tuż obok.
+- **Czołgi mądrzej jeżdżą:** nie blokują się przy skręcaniu, a nasi ludzie schodzą im z drogi.
 - **Fabryka dział i czołgów!** W wielkiej hali ekipa składa sprzęt część po części: najpierw kadłub, potem koła, gąsienice,
   wieża i lufa. Gotowy czołg wyjeżdża bramą o własnych siłach, a działo wypycha obsługa. Zajrzyj do środka, dach się odsłoni.
 - **Czołg średni i ciężki:** na gwizdek pomocnik biegnie do czołgu i broni mostu, a po fali wraca do roboty. Możesz go wygonić

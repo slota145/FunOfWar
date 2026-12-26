@@ -159,7 +159,18 @@ Na próbę (do oceny w grze):
 ## Obrona plaży
 
 **Życzenie autora:** dodatkowy tryb obok obrony mostu. Szykujemy obronę plaży przed gigantyczną inwazją, a gra liczy,
-jak długo wytrzymamy. Szczegóły są do ustalenia.
+jak długo wytrzymamy.
+
+**Ustalone z autorem:**
+
+- Po kliknięciu „gotowi” trwa **jeden ciągły szturm**: barki płyną bez przerwy i coraz gęściej. Przygotowania są bez limitu czasu.
+- Przegrywamy, gdy padnie **sztab** za wydmami, i wtedy zatrzymuje się zegar.
+- Zaczynamy **od zera**, jak przy moście.
+- **Barki z piechotą i z czołgami.** Działa i czołgi mogą zatopić barkę, zanim dopłynie.
+- **Betonowe bunkry**, które można stawiać i na klifach, i na płaskim terenie.
+- Ostrzału z okrętów w pierwszej wersji nie ma (autor go nie wybrał).
+
+Wygląd plaży, barek i bunkrów czeka na referencje autora.
 
 ## Rozbudowa zaplecza
 
@@ -226,6 +237,19 @@ Decyzje autora: osobny budynek, broń wybierana na karcie oddziału, bez amunicj
 - **Amunicja:** wszyscy zaczynają z pełnymi ładownicami. Pomocnicy z rozkazem „buduj” albo „zbieraj” zanoszą skrzynie tam, gdzie ich brakuje,
   a kto stoi blisko, uzupełnia zapas. Kto ma pusto, strzela ok. 2,6 raza wolniej. Wróg amunicji nie liczy.
 - **Siła** (rozegrane bitwy bez gracza, dwa baraki i umocnienia): bez zbrojowni sztab pada około 6. fali, z pełnym stojakiem co najmniej 12 fal odpartych.
+
+## Okopy na sprzęt i moździerz
+
+**Ustalone z autorem:** oprócz okopów dla piechoty można kopać okopy innych kształtów: na działa, moździerze, cekaemy i czołgi.
+
+**Przyjęte na próbę, do oceny przez autora:**
+
+- Okop nic nie kosztuje, tylko pracę: na cekaem około pół minuty dla dwóch ludzi, na czołg niecałe dwie.
+- Na cekaem i działo ma pół metra głębokości, na moździerz i czołg metr. Z tyłu jest podjazd, ściany mają deski.
+- Okop na działo mieści też ciężkie działo. Sprzęt ustawiany bliżej niż 2,4 m wskakuje do okopu.
+- Czołg z kierowcą sam zajmuje wolny okop w promieniu 45 m od mostu, chyba że gracz zaparkował go gdzie indziej.
+- **Moździerz:** 8 złomu w zbrojowni, najwyżej trzy. Rzuca na 12–60 m, nie musi widzieć celu i nie strzela, gdy nasi stoją
+  bliżej niż 5 m od niego.
 
 ## Fabryka
 

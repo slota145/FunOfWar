@@ -92,6 +92,10 @@ func place(at: Vector3, yaw: float) -> void:
 	_settle(1.0)
 
 
+const CREEP := 1.5
+const CREEP_TURN := 0.6
+
+
 ## Ours from now on, fresh from the factory.
 func enlist() -> void:
 	enlisted = true
@@ -151,6 +155,22 @@ func _leave_hall(delta: float) -> void:
 	rig.roll(by, by)
 	solid.at = position
 	_settle(delta)
+
+
+## Carefully into a narrow pit, guided by hand signals: there is no room for steering. True when it stands there.
+func creep_to(delta: float, at: Vector3, yaw: float, aim: Vector3, trigger: bool) -> bool:
+	var by := Vector3(at.x - position.x, 0, at.z - position.z)
+	var turn := clampf(angle_difference(_yaw, yaw), -CREEP_TURN * delta, CREEP_TURN * delta)
+	var there := by.length() < 0.05 and absf(turn) < 0.001
+	if waits <= 0.0 and not there:
+		var move := by.limit_length(CREEP * pace() * delta)
+		position += move
+		_yaw += turn
+		var ahead := move.dot(Vector3.FORWARD.rotated(Vector3.UP, _yaw))
+		rig.roll(ahead - turn * float(_data["half"].x), ahead + turn * float(_data["half"].x))
+	speed = 0.0
+	step(delta, 0.0, 0.0, aim, trigger)
+	return there
 
 
 func is_damaged() -> bool:

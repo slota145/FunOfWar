@@ -20,7 +20,7 @@ from scipy import ndimage
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/ui"
 SIZE = 160
-ICONS = {"card_make_ammo": "ammo", "card_make_smg": "smg", "card_make_grenades": "grenade", "card_make_launcher": "launcher", "card_make_mg": "mg",
+ICONS = {"card_make_ammo": "ammo", "card_make_smg": "smg", "card_make_grenades": "grenade", "card_make_launcher": "launcher", "card_make_mg": "mg", "card_make_mortar": "mortar",
          "card_fuel": "fuel"}
 DARK = np.array([38, 38, 28], float)
 CREAM_TOP, CREAM_LOW = (250, 240, 212), (222, 200, 152)

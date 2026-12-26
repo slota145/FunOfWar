@@ -117,6 +117,11 @@ func can_move() -> bool:
 	return true
 
 
+## A small one that is carried to its place: riflemen and helpers serve it like a machine gun.
+func is_light() -> bool:
+	return false
+
+
 ## Whether it needs people now.
 func wants_crew() -> bool:
 	return true

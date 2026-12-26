@@ -121,7 +121,7 @@ func move(at: Vector3) -> void:
 func up() -> void:
 	if _drag == "draw" and _new == null and Yard.is_spot(kind):
 		# a tap is enough: a gun points away from the one who plans, a building has its door towards him
-		var away := _flat(_from - planner_at) * (1.0 if kind in Yard.GUNS else -1.0)
+		var away := _flat(_from - planner_at) * (-1.0 if kind in Yard.HOUSES else 1.0)
 		_stretch(_from + (away.normalized() if away.length() > 0.5 else Vector3.FORWARD) * GUN_ARM)
 	_drag = ""
 	_new = null
@@ -183,6 +183,7 @@ func _stretch(at: Vector3) -> void:
 	if Yard.is_spot(kind):
 		target = chosen.a + way.normalized() * GUN_ARM
 	chosen.b = target
+	_into_pit(chosen)
 	chosen.side = _front_side(chosen)
 	_show(chosen)
 
@@ -197,7 +198,17 @@ func _shift(by: Vector3) -> void:
 			break
 	chosen.a = _was[0] + by
 	chosen.b = _was[1] + by
+	_into_pit(chosen)
 	_show(chosen)
+
+
+## A gun near a pit that was dug for it jumps into it and looks the same way.
+func _into_pit(ghost: Ghost) -> void:
+	var pit := yard.dugouts.pit_for(ghost.kind, ghost.a) if Yard.is_spot(ghost.kind) else {}
+	if pit.is_empty():
+		return
+	ghost.a = _flat(pit["at"])
+	ghost.b = ghost.a + Vector3.FORWARD.rotated(Vector3.UP, pit["yaw"]) * GUN_ARM
 
 
 ## The place on another line of the same kind where an end would join: {"at", "line"} or {}.

@@ -62,7 +62,8 @@ Kolejność etapów od M1 to propozycja, którą autor może zmienić.
 - [x] Mapa sztabowa i minimapa
 - [x] Dziury w modelach załatane, kamera nie wjeżdża pod ziemię
 - [x] Produkcja dział i pojazdów bojowych: fabryka, czołgi z kierowcami, paliwem i naprawami, ciężkie działo
-- [ ] Obrona plaży: przygotowania, wielka inwazja z morza i licznik, jak długo wytrzymamy (życzenie autora)
+- [x] Okopy na działa, cekaemy, moździerze i czołgi oraz moździerz (życzenie autora)
+- [ ] Obrona plaży: ciągły szturm z morza, barki z piechotą i czołgami, bunkry i licznik, jak długo wytrzymamy (życzenie autora)
 - [ ] Meldunki zwiadu, złom z wraków
 - [ ] Pomocnicy z imionami i charakterem, kuchnia polowa i morale
 

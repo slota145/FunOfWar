@@ -64,6 +64,10 @@ func can_move() -> bool:
 	return false
 
 
+func is_light() -> bool:
+	return true
+
+
 func spot(i: int) -> Vector3:
 	return position + NEST_PLACES[i].rotated(Vector3.UP, rotation.y)
 

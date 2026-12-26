@@ -292,3 +292,11 @@ MOOD_GUN,Obsługuje działo,Serves a gun
 MOOD_TANK,Prowadzi czołg,Drives a tank
 MOOD_TANK_FIGHT,Strzela z czołgu,Fires from a tank
 MOOD_TO_TANK,Biegnie do czołgu,Runs to his tank
+PLAN_PIT_MG,Okop na cekaem,Machine gun pit
+PLAN_PIT_MORTAR,Okop na moździerz,Mortar pit
+PLAN_PIT_GUN,Okop na działo,Gun pit
+PLAN_PIT_TANK,Okop na czołg,Tank pit
+PLAN_MORTAR,Moździerz,Mortar
+PLAN_MAKE_MORTAR,Moździerz,Mortar
+ITEM_MORTAR,Moździerz,Mortar
+MORTAR_READY,Moździerz stoi! Załoga zaraz przyjdzie.,The mortar is in place! Its crew is on the way.

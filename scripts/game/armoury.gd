@@ -4,12 +4,12 @@ extends Node3D
 ## yard, so people treat it like any other building work), and the open crates on the line from which pouches are filled.
 
 ## What the rack keeps, and what can be made.
-const WARES: Array[String] = ["ammo", "smg", "grenades", "launcher", "mg"]
+const WARES: Array[String] = ["ammo", "smg", "grenades", "launcher", "mg", "mortar"]
 ## What a man can wear.
 const GEAR: Array[String] = ["smg", "launcher", "grenades"]
 const USES := {"smg": "USE_ARM_SMG", "launcher": "USE_ARM_LAUNCHER", "grenades": "USE_ARM_GRENADES"}
-const MAKES: Array[String] = ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg"]
-const MODELS := {"ammo": "ammo_crate", "smg": "submachine_gun", "grenades": "grenade", "launcher": "rocket_launcher", "mg": "medium_machine_gun"}
+const MAKES: Array[String] = ["make_ammo", "make_smg", "make_grenades", "make_launcher", "make_mg", "make_mortar"]
+const MODELS := {"ammo": "ammo_crate", "smg": "submachine_gun", "grenades": "grenade", "launcher": "rocket_launcher", "mg": "medium_machine_gun", "mortar": "mortar_tube"}
 const ROOM := 12
 const QUEUE := 8
 ## Crates that come out of one order.
@@ -79,9 +79,9 @@ func open(at: VoxelBuilding) -> void:
 		var things := {}
 		for kind in WARES:
 			var thing := SoldierRig.load_model(MODELS[kind], self)
-			thing.position = Vector3(place.x, BENCH_TOP + 0.06 + (0.12 if kind == "mg" else 0.0), place.z)
+			thing.position = Vector3(place.x, BENCH_TOP + 0.06 + (0.12 if kind == "mg" else 0.05 if kind == "mortar" else 0.0), place.z)
 			if kind != "ammo":
-				thing.rotation = Vector3(0, PI / 2, 0 if kind in ["mg", "grenades"] else PI / 2)
+				thing.rotation = Vector3(0, PI / 2, 0 if kind in ["mg", "mortar", "grenades"] else PI / 2)
 			thing.hide()
 			things[kind] = thing
 		_on_bench.append(things)
@@ -114,6 +114,8 @@ func _make_rack() -> Node3D:
 		_hang(holder, "launcher", "rocket_launcher", Vector3(-0.05 + i * 0.22, 0.84, -0.06), Vector3(PI / 2 - 0.10, 0, 0))
 	for i in 2:
 		_hang(holder, "mg", "medium_machine_gun", Vector3(0.45, 1.05 - i * 0.42, -0.10), Vector3(0, PI / 2, 0))
+	for i in 2:
+		_hang(holder, "mortar", "mortar_tube", Vector3(0.94 + i * 0.16, 0.06, -0.12), Vector3(PI / 2 - 0.12, 0, 0))
 	for i in 5:
 		_hang(holder, "grenades", "grenade", Vector3(0.22 + i * 0.13, 0.25, -0.16), Vector3(0, i * 0.7, 0))
 	return holder
@@ -190,11 +192,13 @@ func finish(plan: Yard.Plan) -> void:
 	yard.give(kind, CRATES if kind == "ammo" else 1)
 
 
-## A nest needs a machine gun: it is ordered along with it.
+## A nest needs a machine gun, and the place for a mortar a mortar: it is ordered along with it.
 func order_for_nests() -> void:
-	var needed := yard.plans.filter(func(p: Yard.Plan) -> bool: return p.kind == "nest" and p.lacks() > 0).size()
-	if needed > int(yard.stock["mg"]) + count_of("make_mg"):
-		order("make_mg")
+	for kind in Yard.CARRIED:
+		var item: String = Yard.PLANS[kind]["item"]
+		var needed := yard.plans.filter(func(p: Yard.Plan) -> bool: return p.kind == kind and p.lacks() > 0).size()
+		if needed > int(yard.stock[item]) + count_of("make_" + item):
+			order("make_" + item)
 
 
 # --- the rack ---
