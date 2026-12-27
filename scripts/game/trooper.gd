@@ -14,6 +14,8 @@ const RESTED := 0.7
 const APART := 0.7
 const LAUNCHER_SEES := 32.0
 ## Seconds without getting on before something in the way is torn down, and before he gives up and runs home.
+## So many times he looks for another way before somebody helps him.
+const HELP_AFTER := 3
 const PATIENCE := 3.5
 const DESPAIR := 40.0
 
@@ -42,6 +44,7 @@ var _goal := Vector3.INF
 var _bout := 0
 var _march := 0.0
 var _stuck := 0.0
+var _helped := {}
 var _lost := 0.0
 var _nearest := 1000.0
 ## Where he was when he last got on properly.
@@ -220,6 +223,10 @@ static func _flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0, v.z)
 
 
+func is_stuck() -> bool:
+	return _stuck > 0.6 or not _helped.is_empty()
+
+
 func _walk(delta: float, to: Vector3) -> void:
 	if _way.is_empty() or _goal.distance_to(to) > 0.5:
 		_goal = to
@@ -239,9 +246,25 @@ func _walk(delta: float, to: Vector3) -> void:
 	_stuck += delta
 	if _stuck > PATIENCE:
 		_stuck = 0.0
+		if body.side > 0:
+			_helped = help_on(body, _way, _helped)
 		_way.clear()
 		if body.side < 0:
 			_tear_down()
+
+
+## Whoever has got nowhere for a while is helped to the next point of his way that has room: {"at", "times"}.
+static func help_on(man: PlayerSoldier, way: PackedVector3Array, before: Dictionary) -> Dictionary:
+	if before.is_empty() or _flat(before["at"] - man.position).length() > 0.8:
+		return {"at": man.position, "times": 1}
+	if int(before["times"]) < HELP_AFTER:
+		return {"at": man.position, "times": int(before["times"]) + 1}
+	for point in way.slice(0, 6):
+		var place := Vector3(point.x, man.field.floor_at(point.x, point.z, man.position.y, PlayerSoldier.CLIMB), point.z)
+		if _flat(place - man.position).length() > 0.3 and man.field.has_room(place):
+			man.pull_to(place)
+			break
+	return {}
 
 
 ## Bags or wire that close the whole way are pulled apart.

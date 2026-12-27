@@ -146,10 +146,23 @@ func step(delta: float, move: Vector3, aim: Vector3, trigger: bool) -> void:
 	_pose(aims)
 
 
+## Where he gets out of a wall, or INF.
+var _out := Vector3.INF
+
+
 func _walk_on(delta: float, move: Vector3) -> void:
 	walking = move.length() > 0.1
 	var way := move.limit_length() * (speed if cargo == "" else ROLLING_SPEED if cargo == "fuel" else LADEN_SPEED) * delta
 	var climbing := false
+	if walking and _no_room(position):
+		# in a wall or over an edge, however he got there: out again by the shortest way
+		if _out == Vector3.INF or _out.distance_to(position) > 3.0:
+			_out = field.nearest_room(position)
+		if _out != Vector3.INF:
+			position = position.move_toward(_out, SPEED * 0.5 * delta)
+			_walk += delta * 1.75
+			return
+	_out = Vector3.INF
 	if walking:
 		for one: Vector3 in [way, Vector3(way.x, 0, 0), Vector3(0, 0, way.z)]:
 			if one.length() < 0.0001:
@@ -184,8 +197,20 @@ func _walk_on(delta: float, move: Vector3) -> void:
 		position.y = maxf(low, position.y - maxf(_fall, 1.5) * delta)
 
 
+## Asked for the height at which he will stand there: a step up needs room above it, and a step down is a way out under a low door.
 func _no_room(at: Vector3) -> bool:
-	return field.blocked(at.x, at.z, position.y) or field.is_deep(at.x, at.z)
+	if field.is_deep(at.x, at.z):
+		return true
+	var feet := clampf(field.floor_at(at.x, at.z, position.y), position.y - Battlefield.STEP, position.y + Battlefield.STEP)
+	return field.blocked(at.x, at.z, feet)
+
+
+## Helps somebody who is stuck to another place.
+func pull_to(place: Vector3) -> void:
+	position = place
+	_fall = 0.0
+	_out = Vector3.INF
+	field.effects.burst("dust", place + Vector3.UP * 0.3, Vector3.UP, Color("c9b89a"))
 
 
 # --- trenches ---

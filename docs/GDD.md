@@ -185,6 +185,8 @@ Wygląd według referencji autora: `beach_overview.jpg`, `beach_view.jpg`, `land
   obsługi i dwóch strzelców. Ginie dopiero razem z bunkrem. Cekaemów najwyżej 6 (tyle co małych bunkrów). Działa też przy moście.
 - **Ciężkie czołgi wroga** (życzenie autora): pierwszy po 7 minutach, potem co trzecia barka z czołgiem, z czasem ponad połowa,
   naraz najwyżej 3. Wytrzymują 8 pocisków z działa polowego (średni 3). Na razie tylko na plaży.
+- Bunkier rysuje się w stronę ostrzału (czerwone pole), wejście ma z tyłu (zielona strzałka). Rozbiórka zwraca złom za to,
+  co jeszcze stoi. Odblokowanie ludzi: samo po kilku nieudanych próbach dojścia, ręcznie z menu pauzy (życzenie autora).
 - Czołg zaklinowany na zaporach miażdży je po dwóch sekundach i jedzie dalej.
 - Szturm się nie kończy, więc wszystko dzieje się w jego trakcie: zbieracze dalej zbierają (chyba że wróg jest o krok),
   strzelcy wracają z lazaretu, a gdy stoi kanciapa, brygadziści co 40 sekund łatają umocnienia.

@@ -123,7 +123,7 @@ func up() -> void:
 		# a tap is enough: a gun points away from the one who plans, a building has its door towards him
 		var away := _flat(_from - planner_at) * (-1.0 if kind in Yard.HOUSES else 1.0)
 		if kind in Yard.SLITS:  # and a bunker shoots to where the enemy comes from
-			away = Vector3.BACK
+			away = Vector3.FORWARD
 		_stretch(_from + (away.normalized() if away.length() > 0.5 else Vector3.FORWARD) * GUN_ARM)
 	_drag = ""
 	_new = null
@@ -140,7 +140,8 @@ func _settle(ghost: Ghost) -> void:
 		return
 	var at := ghost.a
 	var arm := ghost.b - ghost.a
-	var yaw := atan2(-arm.x, -arm.z)
+	var back := PI if ghost.kind in Yard.SLITS else 0.0  # its door is behind it
+	var yaw := atan2(-arm.x, -arm.z) + back
 	var turns := [yaw, snappedf(yaw, PI * 0.5)]
 	var far := SETTLE
 	if ghost.kind == "factory":  # so large that one has to be less particular
@@ -152,7 +153,7 @@ func _settle(ghost: Ghost) -> void:
 				var place := at + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 16.0) * 0.5 * ring
 				if yard.fits(ghost.kind, place, turn):
 					ghost.a = place
-					ghost.b = place + Vector3.FORWARD.rotated(Vector3.UP, turn) * GUN_ARM
+					ghost.b = place + Vector3.FORWARD.rotated(Vector3.UP, turn + back) * GUN_ARM
 					_show(ghost)
 					return
 
@@ -171,10 +172,13 @@ func _stretch(at: Vector3) -> void:
 		add_child(ghost.node)
 		ghost.label = Yard.make_sign(ghost.node, Vector3.ZERO)
 		ghost.ahead = Yard.make_sign(ghost.node, Vector3.ZERO)
-		ghost.ahead.text = tr("PLAN_DOOR" if kind in Yard.HOUSES else "PLAN_FRONT")
-		ghost.ahead.modulate = Color("ffd15a")
+		ghost.ahead.text = tr("PLAN_SLIT" if kind in Yard.SLITS else "PLAN_DOOR" if kind in Yard.HOUSES else "PLAN_FRONT")
+		ghost.ahead.modulate = Color("ff7a5c") if kind in Yard.SLITS else Color("ffd15a")
 		ghost.behind = Yard.make_sign(ghost.node, Vector3.ZERO)
-		ghost.behind.text = tr("PLAN_SLIT" if kind in Yard.SLITS else "PLAN_BACK")
+		ghost.behind.text = tr("PLAN_DOOR" if kind in Yard.SLITS else "PLAN_BACK")
+		if kind in Yard.SLITS:
+			ghost.ahead.font_size = roundi(ghost.ahead.font_size * 1.35)
+			ghost.behind.modulate = Color("9be08a")
 		ghosts.append(ghost)
 		_new = ghost
 		_choose(ghost)
@@ -289,7 +293,11 @@ func undo() -> void:
 
 
 func turn_round() -> void:
-	if chosen:
+	if chosen and Yard.is_spot(chosen.kind):  # a quarter of a turn
+		chosen.b = chosen.a + (chosen.b - chosen.a).rotated(Vector3.UP, -PI * 0.5)
+		_show(chosen)
+		changed.emit()
+	elif chosen:
 		chosen.side = -chosen.side
 		_show(chosen)
 
@@ -361,10 +369,10 @@ func _show(ghost: Ghost) -> void:
 		words += "\n%s: %d" % [tr(Yard.NAMES[data["item"]]), all.size() * int(data["need"])]
 	ghost.label.text = words
 	ghost.label.position = Vector3(middle.x, yard.field.terrain.height_at(middle.x, middle.z) + 1.7, middle.z)
-	if ghost.kind in Yard.HOUSES:  # above the door
+	if ghost.kind in Yard.HOUSES and not ghost.kind in Yard.SLITS:  # above the door
 		ghost.label.position += front(ghost) * Vector3(data["half"]).z + Vector3.UP * 1.2
 	ghost.label.visible = ghost == chosen
-	for sign: Array in [[ghost.ahead, Vector3(data["half"]).z + 3.5 if spot else 3.1], [ghost.behind, -Vector3(data["half"]).z - 1.6 if ghost.kind in Yard.SLITS else -1.5]]:
+	for sign: Array in [[ghost.ahead, Vector3(data["half"]).z + (5.6 if ghost.kind in Yard.SLITS else 3.5) if spot else 3.1], [ghost.behind, -Vector3(data["half"]).z - 3.3 if ghost.kind in Yard.SLITS else -1.5]]:
 		var at := middle + front(ghost) * float(sign[1])
 		(sign[0] as Label3D).position = Vector3(at.x, yard.field.terrain.height_at(at.x, at.z) + 0.3, at.z)
 		(sign[0] as Label3D).visible = ghost == chosen and (ghost.kind == "trench" or spot and sign[0] == ghost.ahead or ghost.kind in Yard.SLITS)

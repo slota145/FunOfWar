@@ -48,6 +48,7 @@ TOUCH_LEAVE,Wysiądź,Get out
 FRAMES,%d kl./s,%d fps
 PAUSE_TITLE,Przerwa na kawę,Coffee break
 PAUSE_RESUME,Do roboty!,Back to work!
+PAUSE_UNSTICK,Odblokuj mnie i ludzi,Free me and my people
 PAUSE_AGAIN,Od nowa,Start again
 PAUSE_MENU,Menu główne,Main menu
 MENU_BATTLE_TEST,Test wielkich bitew,Big battle test
@@ -74,6 +75,12 @@ HINT_GHOST,Enter: zatwierdź   |   Ciągnij za środek: przesuń   |   Z: cofnij
 PLAN_LONG,%.1f m,%.1f m
 PROMPT_USE,F: %s,F: %s
 PROMPT_HOLD,Trzymaj F: %s,Hold F: %s
+TOUCH_DEMOLISH,Rozbierz,Take down
+BUNKER_SURE,"Rozebrać ten bunkier? Dotknij „Rozbierz” jeszcze raz, a odzyskasz złom.","Take this bunker down? Tap ""Take down"" once more and you get the scrap back."
+BUNKER_GONE,"Po bunkrze! Złom leży na miejscu, można stawiać od nowa.","The bunker is gone! Its scrap lies there for the next one."
+UNSTICK_DONE,Uff! Stoisz znowu na wolności.,Phew! You are free again.
+UNSTICK_ALL,Uff! Ty i zablokowani ludzie jesteście znowu na wolności.,Phew! You and those who were stuck are free again.
+UNSTICK_NOT_NOW,Najpierw wysiądź na zewnątrz.,Get out first.
 TOUCH_REMOVE,Usuń plan,Remove
 PLAN_SANDBAGS,Worki,Sandbags
 PLAN_WIRE,Zasieki,Wire
@@ -337,4 +344,5 @@ HINT_BUNKER,"Betonowy bunkier na trzech strzelców. Wstawisz do niego cekaem: wy
 HINT_GUN_BUNKER,"Bunkier na działo: postaw, a potem przetocz działo do środka przez wrota.","Gun bunker: build it, then roll a gun inside through the gates."
 RAISED_BUNKER,"Bunkier stoi! Strzelcy, do szczeliny!","The bunker is up! Riflemen, to the slit!"
 RAISED_GUN_BUNKER,Bunkier gotowy! Przetocz do niego działo.,The bunker is ready! Roll a gun into it.
-PLAN_SLIT,STRZAŁ W TĘ STRONĘ,FIRES THIS WAY
+PLAN_SLIT,STRZELA TUTAJ,FIRES HERE
+HINT_DRAW_BUNKER,"Dotknij, gdzie ma stanąć. Czerwone pole to ostrzał: przeciągnij palcem w stronę wroga albo użyj strzałki obrotu.","Tap where it should stand. The red area is its field of fire: drag towards the enemy or use the turn button."

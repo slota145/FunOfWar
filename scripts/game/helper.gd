@@ -39,6 +39,7 @@ var _fetching: Yard.Plan
 var _client: Node3D
 var _rest := 0.0
 var _stuck := 0.0
+var _helped := {}
 ## Seconds for which he squeezes past somebody who stands in the way.
 var _squeeze := 0.0
 var _tries := 0
@@ -569,6 +570,10 @@ func fill_drums(delta: float) -> void:
 # --- walking ---
 
 ## Follows the way to a place; false once he gives up.
+func is_stuck() -> bool:
+	return _stuck > 0.4 or not _helped.is_empty()
+
+
 func _walk(delta: float, to: Vector3) -> bool:
 	if _way.is_empty():
 		_way = ways.find(body.position, to)
@@ -591,6 +596,7 @@ func _walk(delta: float, to: Vector3) -> bool:
 		_stuck = 0.0
 		_nearest = 1000.0
 		_tries += 1
+		_helped = Trooper.help_on(body, _way, _helped)
 		_way.clear()
 		return _tries < 4
 	return true

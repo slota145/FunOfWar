@@ -538,6 +538,8 @@ static func pieces(kind: String, a: Vector3, b: Vector3, side: float) -> Array[D
 	var way := Vector3(b.x - a.x, 0, b.z - a.z)
 	var usual: float = Vector3(PLANS[kind]["half"]).x * 2.0
 	if is_spot(kind):  # it stands at a and its front points to b
+		if kind in SLITS:  # the door of a bunker is behind it
+			way = -way
 		return [{"at": a, "yaw": atan2(-way.x, -way.z), "long": usual}]
 	var count := maxi(1, ceili(way.length() / usual - 0.25))
 	var ahead := front_of(a, b, side)
@@ -618,6 +620,29 @@ func add_plan(kind: String, at: Vector3, yaw: float, long := 0.0) -> Plan:
 	return plan
 
 
+## Takes a bunker down again. What it cost lies there for the next one, as far as it still stood.
+func demolish(house: VoxelBuilding) -> void:
+	for one: FieldGun in guns:
+		if one is GunNest and (one as GunNest).house == house:
+			field.remove_solid(one.solid)  # then it falls apart by itself
+			drop("mg", house.to_global(Vector3(0, 0, 0.4)))
+	for plan: Plan in plans.duplicate():
+		if plan.kind == "nest" and Machine.flat_far(plan.at, house.position) < 1.5:
+			remove_plan(plan)
+	dugouts.halls = dugouts.halls.filter(func(hall: Dictionary) -> bool: return hall["house"] != house)
+	houses.erase(house)
+	field.buildings.erase(house)
+	var count := roundi(int(PLANS[house.kind]["need"]) * house.integrity())
+	for i in count:
+		drop("scrap", house.position + Vector3(0.7 + 0.6 * (i % 3), 0, 0).rotated(Vector3.UP, TAU * i / count), i * 1.3)
+	field.effects.burst("smoke", house.position + Vector3.UP, Vector3.UP, Color(0.75, 0.70, 0.62, 0.8))
+	Sounds.at(field, "wall_collapse", house.position, -6.0)
+	house.hide()
+	house.queue_free()
+	built += 1
+	changed.emit()
+
+
 ## Gives up a plan; what was brought stays on the ground.
 func remove_plan(plan: Plan) -> void:
 	for i in plan.got:
@@ -657,7 +682,10 @@ static func make_ghost(kind: String) -> Node3D:
 	holder.add_child(body)
 	if kind in HOUSES:
 		body.add_child(VoxelBuilding.picture(kind))
-		_ghost_arrow(holder, Vector3(PLANS[kind]["half"]).z + 1.2)
+		if kind in SLITS:
+			_ghost_fire(holder, Vector3(PLANS[kind]["half"]).z)
+		else:
+			_ghost_arrow(holder, Vector3(PLANS[kind]["half"]).z + 1.2)
 	elif kind in MACHINES:
 		body.add_child(MachineRig.new(kind))
 	elif kind in Factory.MAKES:
@@ -697,6 +725,33 @@ static func _ghost_pit(holder: Node3D, body: Node3D, kind: String) -> void:
 	if int(Dugout.PITS[kind]["front"]) > 0:
 		_ghost_box(holder, Vector3(half.x * 2.0 + 1.4, 0.3, 0.6), Vector3(0, 0.15, -half.z - 0.4)).material_override = soil
 	_ghost_arrow(holder, half.z + 1.0)
+
+
+## The field of fire before the slit of a bunker, in red, with a large arrow, and a green path at its door.
+static func _ghost_fire(holder: Node3D, half_z: float) -> void:
+	var fan := PackedVector3Array()
+	for i in 8:
+		for k in [i, i + 1]:
+			fan.append(Vector3(0, 0.12, half_z) + Vector3(0, 0, 5.0).rotated(Vector3.UP, lerpf(-0.75, 0.75, k / 8.0)))
+		fan.append(Vector3(0, 0.12, half_z))
+	var arrow := PackedVector3Array()
+	for p: Vector2 in [Vector2(0, 5.0), Vector2(1.1, 3.4), Vector2(-1.1, 3.4), Vector2(-0.4, 3.4), Vector2(0.4, 3.4), Vector2(0.4, 0.5),
+			Vector2(-0.4, 3.4), Vector2(0.4, 0.5), Vector2(-0.4, 0.5)]:
+		arrow.append(Vector3(p.x, 0.5, half_z + p.y))
+	var path := PackedVector3Array()
+	for p: Vector2 in [Vector2(0, 0.2), Vector2(0.7, 1.1), Vector2(-0.7, 1.1), Vector2(-0.3, 1.1), Vector2(0.3, 1.1), Vector2(0.3, 2.0),
+			Vector2(-0.3, 1.1), Vector2(0.3, 2.0), Vector2(-0.3, 2.0)]:
+		path.append(Vector3(p.x, 0.5, -half_z - p.y))
+	for one: Array in [["Fan", fan, Color(1.0, 0.30, 0.16, 0.30)], ["Arrow", arrow, Color(1.0, 0.36, 0.18, 0.95)], ["Door", path, Color(0.55, 0.95, 0.45, 0.95)]]:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = one[1]
+		var node := MeshInstance3D.new()
+		node.name = one[0]
+		node.mesh = ArrayMesh.new()
+		(node.mesh as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		node.material_override = ghost_look(one[2], true)
+		holder.add_child(node)
 
 
 ## A golden arrow towards the enemy that begins so many metres from the middle.

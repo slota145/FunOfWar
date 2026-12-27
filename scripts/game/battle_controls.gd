@@ -237,6 +237,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				pressed.emit("order_0")
 			KEY_J:
 				pressed.emit("order_1")
+			KEY_U:
+				pressed.emit("unstick")
 			KEY_T:
 				pressed.emit("squads")
 

@@ -5,8 +5,13 @@ extends RefCounted
 const CELL := 0.5
 ## How much room to leave beside obstacles, in metres.
 const ROOM := 0.34
+const EDGE := 0.26
 ## Seconds for which the picture of the obstacles is good enough.
 const FRESH := 1.5
+
+## In voxels: what one can step on, and how much of a body is above that.
+const LOW := 5
+const TALL := 11
 
 var field: Battlefield
 ## Room beside obstacles; machines need more of it than people and do not mind each other.
@@ -34,7 +39,9 @@ func _init(on: Battlefield) -> void:
 		for x in side:
 			for y in side:
 				var at := _point(Vector2i(x, y))
-				if field.is_deep(at.x, at.z):
+				# a body needs some room beside the edge, too
+				if [Vector2.ZERO, Vector2(EDGE, 0), Vector2(-EDGE, 0), Vector2(0, EDGE), Vector2(0, -EDGE)].any(func(off: Vector2) -> bool:
+						return field.is_deep(at.x + off.x, at.z + off.y)):
 					_closed[Vector2i(x, y)] = 1
 					_grid.set_point_solid(Vector2i(x, y))
 
@@ -49,6 +56,37 @@ func find(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if not out.is_empty():
 		out.remove_at(0)
 	return out
+
+
+## Whether somebody who stands here can walk to a place (or nearly there).
+func leads(from: Vector3, to: Vector3) -> bool:
+	_refresh()
+	if _grid.is_point_solid(_cell(from)):
+		return false
+	var path := _grid.get_id_path(_cell(from), _free_near(_cell(to)), false)
+	return not path.is_empty()
+
+
+## The nearest place under the open sky from which one can walk to [param to], or INF.
+func way_out(at: Vector3, to: Vector3) -> Vector3:
+	_refresh()
+	var middle := _cell(at)
+	for far in range(1, 30):
+		var best := Vector3.INF
+		for x in range(-far, far + 1):
+			for y in range(-far, far + 1):
+				var cell := middle + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) != far or not _grid.is_in_boundsv(cell) or _grid.is_point_solid(cell):
+					continue
+				var place := _point(cell)
+				place.y = field.terrain.height_at(place.x, place.z)
+				if field.roof_over(place) or not field.has_room(place) or best != Vector3.INF and best.distance_to(at) < place.distance_to(at):
+					continue
+				if leads(place, to):
+					best = place
+		if best != Vector3.INF:
+			return best
+	return Vector3.INF
 
 
 ## Looks at everything again at the next question.
@@ -121,6 +159,9 @@ func _refresh() -> void:
 			_release(solid)
 			_hold(solid, stands, _cells_of(solid))
 	for thing: Variant in _held.keys():
+		if not is_instance_valid(thing):
+			_release(thing)
+			continue
 		if not there.has(thing) and not (thing is Battlefield.Solid and field.woods.has(thing)):
 			_release(thing)
 
@@ -172,8 +213,14 @@ func _look_at(building: VoxelBuilding) -> Array[Vector2i]:
 	var low := Vector3(origin)
 	for z in grid.size.z:
 		for x in grid.size.x:
-			for y: int in [7, 11, 15]:
-				if y < grid.size.y and grid.value(x, y, z):
+			# the same question as in Battlefield.blocked: he steps on what is low, and then his head needs room
+			var feet := 0
+			for y in range(mini(LOW, grid.size.y) - 1, -1, -1):
+				if grid.value(x, y, z):
+					feet = y + 1
+					break
+			for y in range(feet + LOW, mini(feet + LOW + TALL, grid.size.y)):
+				if grid.value(x, y, z):
 					found[_cell(building.to_global((Vector3(x + 0.5, y, z + 0.5) - low) * VoxelModel.VOXEL))] = true
 					break
 	var out: Array[Vector2i] = []

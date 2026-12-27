@@ -16,6 +16,9 @@ func run() -> void:
 	_check_bunkers()
 	_check_gun_bunker()
 	_check_nest_inside()
+	_check_front()
+	_check_demolish()
+	_check_unstick()
 	_check_landing()
 	_check_sinking()
 	_check_ferry()
@@ -111,6 +114,68 @@ func _check_gun_bunker() -> void:
 	var hit: Dictionary = _battle.field.cast(muzzle, Vector3(-18, 0.0, -62))
 	check(hit.is_empty() or (hit["position"] as Vector3).z < -40.0, "and shoots out of it (%s)" % hit.get("position", "free"))
 	_battle.gun.place(_battle._on_ground(BeachMap.CLIFF_GUN), 0.0)
+
+
+## Where one drags to is where a bunker shoots; a tap points it to the sea, and the button turns it.
+func _check_front() -> void:
+	var planner: Node3D = _battle.planner
+	var at := Vector3(-24, 0, -10)
+	planner.planner_at = Vector3(-24, 0, 0)
+	planner.open("bunker")
+	planner.down(at, 1.0)
+	planner.up()
+	check(planner.front(planner.chosen).z < -0.9, "a tap: it shoots to the sea")
+	_battle._refresh_hud()
+	check(_battle.controls.can_turn, "it can be turned")
+	planner.turn_round()
+	check(absf(planner.front(planner.chosen).x) > 0.9, "by a quarter")
+	planner.undo()
+	planner.down(at, 1.0)
+	planner.move(at + Vector3(0, 0, -4))
+	planner.up()
+	check(planner.ghosts.size() == 1 and planner.accept() == 1, "dragged to the enemy it fits")
+	planner.close()
+	var plan: RefCounted = _battle.yard.plans.filter(func(p: RefCounted) -> bool: return p.kind == "bunker")[0]
+	var slit: Vector3 = Vector3(0, 0, 1).rotated(Vector3.UP, plan.yaw)
+	check(slit.z < -0.9, "and its slit looks there (%s)" % slit)
+	load("res://tools/bridge_sim.gd")._finish_plans(_battle)
+
+
+func _check_demolish() -> void:
+	var yard: Node3D = _battle.yard
+	var house: Node3D = yard.houses[-1]
+	var place := house.position
+	var yaw := house.rotation.y
+	var man: Node3D = _battle.soldier
+	man.position = _battle._on_ground(house.position + Vector3(0, 0, 3.2))
+	_battle._on_pressed("build")
+	_battle._refresh_hud()
+	check(house.kind == "bunker" and _battle.hud.can_remove and _battle.hud.remove_text == "TOUCH_DEMOLISH", "a bunker near by can be taken down")
+	_battle._on_pressed("remove")
+	check(house in yard.houses, "one press is not enough")
+	var lying: int = yard.loose.size()
+	_battle._on_pressed("remove")
+	_battle._on_pressed("cancel")
+	check(not house in yard.houses and not house in _battle.field.buildings, "the second one does it")
+	check(yard.loose.size() == lying + 12, "and all of its scrap lies there (%d)" % (yard.loose.size() - lying))
+	check(yard.fits("bunker", place, yaw), "there is room for another one")
+	_play(1.0)
+
+
+func _check_unstick() -> void:
+	var man: Node3D = _battle.soldier
+	var house: Node3D = _battle.yard.houses.filter(func(h: Node3D) -> bool: return h.kind == "bunker")[0]
+	man.position = house.to_global(Vector3(-1.9, 0, 0))
+	check(not _battle.field.has_room(man.position), "in the middle of a wall")
+	for i in 60:
+		man.step(DT, Vector3.FORWARD, man.position + Vector3.FORWARD, false)
+	check(_battle.field.has_room(man.position), "one gets out by walking")
+	man.position = house.to_global(Vector3(0, 0, -0.5))
+	var helper: Node3D = _battle.helpers[0].body
+	helper.position = house.to_global(Vector3(1.9, 0, 0))
+	_battle._on_pressed("unstick")
+	for one: Node3D in [man, helper]:
+		check(_battle.field.has_room(one.position) and _battle.field.roof_over(one.position) == null and _battle._ways.leads(one.position, _battle.HQ), "the button sets one down in the open (%s)" % one.position)
 
 
 ## A machine gun jumps into the bunker, helpers put it up there, two people serve it at the slit, and it falls with the bunker.

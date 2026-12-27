@@ -176,6 +176,14 @@ func _keep_clear(at: Vector3) -> bool:
 
 
 ## The same for bunkers, which may stand anywhere else.
+func _safe_place() -> Vector3:
+	return HQ + Vector3(0, 0, 5)
+
+
+func _is_stuck(man: PlayerSoldier) -> bool:
+	return super(man) or (squad + _fighters).any(func(t: Trooper) -> bool: return t.body == man and t.is_stuck())
+
+
 func _closes_way(at: Vector3) -> bool:
 	return absf(at.x - _road(at.z)) < 2.3 or _flat_far(at, HQ) < 7.0 or _flat_far(at, BED) < 2.6
 

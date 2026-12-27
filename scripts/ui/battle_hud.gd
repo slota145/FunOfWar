@@ -48,6 +48,8 @@ var rack := {}
 ## Order -> [how many are ready, how many are ordered].
 var made := {}
 var can_remove := false
+## What the card for it says: a plan is given up, a bunker is taken down.
+var remove_text := "TOUCH_REMOVE"
 ## {"wave" or "clock", "hq", "health": 0 to 1, "men", "tanks"} or {} where nobody attacks.
 var battle := {}
 var can_start := false
@@ -105,7 +107,7 @@ func refresh() -> void:
 		if not people.any(func(p: Dictionary) -> bool: return p["number"] == chosen):
 			chosen = -1
 	var now := hash([squads.map(func(s: Dictionary) -> Array: return [s["name"], s["face"], s["order"], s["count"]]), people, stock, room, closed, free, hands, rack, made,
-		can_remove, battle, can_start, news, mode, keys, small_map.paper != null, insets, card, chosen, tab, _held, _page, _strip_page, size, TranslationServer.get_locale()])
+		can_remove, remove_text, battle, can_start, news, mode, keys, small_map.paper != null, insets, card, chosen, tab, _held, _page, _strip_page, size, TranslationServer.get_locale()])
 	if now != _seen:
 		_seen = now
 		_lay_out()
@@ -570,7 +572,7 @@ func _draw_kind(r: Rect2, down: bool, kind: String) -> void:
 	var picture := UiKit.icon(one)
 	var k := minf(minf(r.size.x - 34.0, 150.0) / picture.get_width(), 98.0 / picture.get_height())
 	UiKit.put(self, one, Vector2(middle, r.position.y + 93), k * maxf(picture.get_width(), picture.get_height()), faint)
-	UiKit.write(self, tr("TOUCH_REMOVE" if kind == "remove" else "PLAN_" + kind.to_upper()), Vector2(middle, r.position.y + 24), 22, r.size.x - 40,
+	UiKit.write(self, tr(remove_text if kind == "remove" else "PLAN_" + kind.to_upper()), Vector2(middle, r.position.y + 24), 22, r.size.x - 40,
 		UiKit.CREAM * faint)
 	var low := Rect2(r.position + Vector2(8, r.size.y - 43), Vector2(r.size.x - 16, 35))
 	if kind != "remove":

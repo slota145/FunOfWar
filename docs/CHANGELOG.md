@@ -2,6 +2,13 @@
 
 ## Poprawki do 0.1.0
 
+- **Widać, gdzie bunkier ma przód!** Przy stawianiu czerwone pole i wielka strzałka pokazują, gdzie będzie strzelał, a zielona strzałka
+  prowadzi do wejścia. Przeciągasz teraz palcem w stronę wroga, a nie w stronę drzwi. Okrągły przycisk obraca o ćwierć obrotu
+  bunkry, budynki, działa i okopy na sprzęt.
+- **Bunkier można rozebrać.** Stań obok, otwórz „Buduj” i dotknij dwa razy „Rozbierz”. Złom wraca, cekaem też.
+- **Koniec z blokowaniem się!** Żołnierze nie klinują się już pod oknami bunkrów, w środku, na krawędziach klifów
+  ani w progu magazynu. Kto mimo wszystko utknie, sam wyjdzie ze ściany albo po chwili zostanie wyciągnięty.
+- **„Odblokuj mnie i ludzi”** w menu pauzy (na komputerze także klawisz U): stawia Ciebie i zablokowanych na wolnym powietrzu.
 - **Cekaem w bunkrze!** Wybierz „Stanowisko cekaemu” i dotknij bunkra ze złotym krążkiem, a karabin sam wskoczy do szczeliny.
   Obsługują go dwie osoby na stojąco, obok zostaje miejsce dla dwóch strzelców, a Ty możesz stanąć za nim osobiście.
   Rozbije go dopiero zawalenie bunkra. Cekaemów można mieć teraz sześć zamiast trzech.

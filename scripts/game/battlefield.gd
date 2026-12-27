@@ -197,6 +197,22 @@ func blocked(x: float, z: float, feet: float) -> bool:
 	return false
 
 
+## Whether somebody can stand here.
+func has_room(at: Vector3) -> bool:
+	return not blocked(at.x, at.z, at.y) and not is_deep(at.x, at.z) and push_out(at, PlayerSoldier.RADIUS).distance_to(at) < 0.02
+
+
+## The nearest place with room for somebody who has got into a wall or over an edge; INF if there is none near.
+func nearest_room(at: Vector3) -> Vector3:
+	for ring in range(1, 13):
+		for i in 12:
+			var place := at + Vector3(ring * 0.2, 0, 0).rotated(Vector3.UP, TAU * i / 12.0)
+			place.y = floor_at(place.x, place.z, at.y)
+			if absf(place.y - at.y) < 1.0 and has_room(place):
+				return place
+	return Vector3.INF
+
+
 ## The building above the head of someone standing here, or null.
 func roof_over(at: Vector3) -> VoxelBuilding:
 	for building in buildings:

@@ -53,6 +53,9 @@ var _sun: DirectionalLight3D
 var _hidden: VoxelBuilding
 var _doors_in := 0.0
 var _ways: PathMap
+## The bunker that comes down if the player asks for it once more before this time.
+var _doomed: VoxelBuilding
+var _doomed_until := 0.0
 var _lorry: Lorry
 ## Barracks and huts whose people are still on their way.
 var _awaited: Array[VoxelBuilding] = []
@@ -121,6 +124,15 @@ func _ready() -> void:
 	controls.drawn.connect(_on_drawn)
 	%Resume.pressed.connect(_set_paused.bind(false))
 	%Again.pressed.connect(_leave_for.bind(scene_file_path))
+	var unstick: Button = %Again.duplicate(0)
+	unstick.unique_name_in_owner = false
+	unstick.name = "Unstick"
+	unstick.text = "PAUSE_UNSTICK"
+	%Again.add_sibling(unstick)
+	%Again.get_parent().move_child(unstick, %Again.get_index())
+	unstick.pressed.connect(func() -> void:
+		_set_paused(false)
+		_unstick())
 	%Options.pressed.connect(_open_options)
 	%AtOnce.set_pressed_no_signal(Game.build_at_once)
 	%AtOnce.toggled.connect(func(on: bool) -> void: Game.build_at_once = on)
@@ -513,6 +525,19 @@ func _on_pressed(what: String) -> void:
 			var old := _plan_near()
 			if old and controls.mode == "choose":
 				yard.remove_line(old)
+			elif controls.mode == "choose" and _bunker_near():
+				var bunker := _bunker_near()
+				if bunker == _doomed and field.now < _doomed_until:
+					_doomed = null
+					yard.demolish(bunker)
+					_ways.forget()
+					_tell("BUNKER_GONE")
+				else:  # not by accident
+					_doomed = bunker
+					_doomed_until = field.now + 6.0
+					_tell("BUNKER_SURE")
+		"unstick":
+			_unstick()
 		"to_0", "to_1":
 			_send_to(foremen()[int(what.right(1))])
 		"order_0", "order_1":
@@ -766,6 +791,49 @@ func _plan_near() -> Yard.Plan:
 	return null
 
 
+func _bunker_near() -> VoxelBuilding:
+	for house in yard.houses:
+		if house.kind in Yard.SLITS and Machine.flat_far(house.position, soldier.position) < Vector3(Yard.PLANS[house.kind]["half"]).z + 2.5:
+			return house
+	return null
+
+
+# --- for those who are stuck ---
+
+## A place in the open from which everything can be reached.
+func _safe_place() -> Vector3:
+	return helpers[0].home
+
+
+## Whether one of ours has got caught somewhere.
+func _is_stuck(man: PlayerSoldier) -> bool:
+	if not field.has_room(man.position) or not _ways.leads(man.position, _safe_place()):
+		return true
+	return helpers.any(func(h: Helper) -> bool: return h.body == man and h.is_stuck())
+
+
+## The player is set down in the open in any case, the others if they are caught.
+func _unstick() -> void:
+	if soldier.down or _boarding or tank or machine:
+		_tell("UNSTICK_NOT_NOW")
+		return
+	if manned:
+		_leave_gun()
+	_ways.forget()
+	var count := 0
+	for man: PlayerSoldier in field.people.duplicate():
+		if man.side < 0 or man.down or guns.any(func(g: FieldGun) -> bool: return man in g.crew) or man != soldier and not _is_stuck(man):
+			continue
+		var place := _ways.way_out(man.position, _safe_place())
+		if place != Vector3.INF:
+			man.pull_to(place)
+			count += 1
+	for helper in helpers:
+		helper._way.clear()
+	Sounds.at(field, "voice_yes", soldier.position, -6.0)
+	_tell("UNSTICK_DONE" if count < 2 else "UNSTICK_ALL")
+
+
 ## Nobody climbs into a tank with his arms full.
 func soldier_drops() -> void:
 	if soldier.cargo != "":
@@ -874,7 +942,7 @@ func _refresh_hud() -> void:
 	controls.can_use = not is_free() or _near_gun != null or _near != null or _near_machine != null or not _offer.is_empty()
 	controls.use_text = "TOUCH_LEAVE" if tank or machine else "TOUCH_LEAVE_GUN" if manned else "TOUCH_MAN_GUN" if _near_gun else str(_offer.get("text", "TOUCH_ENTER"))
 	controls.has_ghosts = not planner.ghosts.is_empty()
-	controls.can_turn = planner.chosen != null and planner.chosen.kind == "trench"
+	controls.can_turn = planner.chosen != null and (planner.chosen.kind == "trench" or Yard.is_spot(planner.chosen.kind))
 	controls.has_tools = is_free()
 	var crane := machine as Crane
 	var grabs := crane != null and yard.big.is_in_place(crane)
@@ -920,8 +988,10 @@ func _refresh_hud() -> void:
 		hint = "%s (%s: %d)" % [tr("HINT_" + _kind_drawn.to_upper()), tr(Yard.NAMES[data["item"]]), data["need"]]
 		if planner.chosen and not planner.chosen.good:
 			hint = tr("HINT_BAD_HOUSE")
+		elif controls.touch and _kind_drawn in Yard.SLITS and not controls.has_ghosts:
+			hint = "HINT_DRAW_BUNKER"  # first of all, which side is the front
 		if not controls.touch:
-			hint += "\n" + tr("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_HOUSE")
+			hint += "\n" + tr("HINT_GHOST" if controls.has_ghosts else "HINT_DRAW_BUNKER" if _kind_drawn in Yard.SLITS else "HINT_DRAW_HOUSE")
 	_hint.visible = _hint.visible and controls.mode != "map"
 	_hint.text = tr(hint)
 	_refresh_panels()
@@ -935,7 +1005,9 @@ func _refresh_panels() -> void:
 	hud.keys = not controls.touch
 	hud.stock = yard.stock.duplicate()
 	hud.room = yard.room()
-	hud.can_remove = controls.mode == "choose" and _plan_near() != null
+	var plan_here := _plan_near() != null
+	hud.can_remove = controls.mode == "choose" and (plan_here or _bunker_near() != null)
+	hud.remove_text = "TOUCH_REMOVE" if plan_here else "TOUCH_DEMOLISH"
 	hud.squads.clear()
 	for foreman in foremen():
 		var people: Array[Dictionary] = []

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of the beach and of the landing, for checking the look without a phone.
-## Run: xvfb-run godot --path . --resolution 1280x720 -s res://tools/beach_shot.gd -- <folder> [pl|en] [land|landing|bunkers|heavy]
+## Run: xvfb-run godot --path . --resolution 1280x720 -s res://tools/beach_shot.gd -- <folder> [pl|en] [land|landing|bunkers|heavy|front]
 
 const DT := 1.0 / 30.0
 
@@ -38,9 +38,37 @@ func _run() -> void:
 		await _bunkers()
 	if what in ["", "landing"]:
 		await _landing()
+	if what in ["", "front"]:
+		await _front()
 	if what in ["", "heavy"]:
 		await _heavy()
 	quit()
+
+
+## Which side of a bunker is the front, how it is turned and taken down, and the pause.
+func _front() -> void:
+	_battle.camera.current = true
+	_put(Vector3(-20, 0, -4))
+	for kind: String in ["bunker", "gun_bunker"]:
+		_battle._set_mode("draw", kind)
+		_battle.planner.down(Vector3(-24, 0, -9), 1.0)
+		_battle.planner.up()
+		await _shot("1_" + kind, 0.5)
+		if kind == "bunker":
+			_battle._set_mode("play")
+	_battle.planner.turn_round()
+	await _shot("2_turned", 0.3)
+	_battle._set_mode("play")
+	load("res://tools/bridge_sim.gd")._finish_house(_battle, "bunker", Vector3(-24, 0, -9), PI)
+	_put(Vector3(-24, 0, -5.8))
+	_battle._on_pressed("build")
+	_battle.hud.press("tab:1")
+	_battle._on_pressed("remove")
+	await _shot("3_take_down", 0.3)
+	_battle._on_pressed("cancel")
+	_battle._set_paused(true)
+	await _shot("4_pause", 0.0)
+	_battle._set_paused(false)
 
 
 ## A machine gun in a bunker and a heavy tank of theirs.
