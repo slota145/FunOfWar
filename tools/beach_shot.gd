@@ -1,6 +1,6 @@
 extends SceneTree
 ## Pictures of the beach and of the landing, for checking the look without a phone.
-## Run: xvfb-run godot --path . --resolution 1280x720 -s res://tools/beach_shot.gd -- <folder> [pl|en] [land|landing|bunkers]
+## Run: xvfb-run godot --path . --resolution 1280x720 -s res://tools/beach_shot.gd -- <folder> [pl|en] [land|landing|bunkers|heavy]
 
 const DT := 1.0 / 30.0
 
@@ -38,7 +38,57 @@ func _run() -> void:
 		await _bunkers()
 	if what in ["", "landing"]:
 		await _landing()
+	if what in ["", "heavy"]:
+		await _heavy()
 	quit()
+
+
+## A machine gun in a bunker and a heavy tank of theirs.
+func _heavy() -> void:
+	await load("res://tools/beach_sim.gd").new().prepare(_battle, PackedStringArray(["bunkers"]))
+	_battle.camera.current = true
+	_put(Vector3(-10, 0, -5.0))
+	_battle._on_pressed("build")
+	_battle._set_mode("draw", "nest")
+	await _shot("1_marks", 0.5)
+	_battle.planner.down(Vector3(-10.5, 0, -10.0), 1.0)
+	_battle.planner.up()
+	await _shot("2_drawn", 0.3)
+	_battle._on_pressed("cancel")
+	_battle._set_mode("play")
+	await load("res://tools/beach_sim.gd").new().prepare(_battle, PackedStringArray(["nests"]))
+	_play(20.0)
+	_battle.start_wave()
+	_battle.held = 481.0
+	_battle._next_ferry = 0.0
+	_play(1.0)
+	var boat: Node3D = _battle.boats.filter(func(b: Node3D) -> bool: return b.tank != null)[0]
+	_play(15.0)
+	_battle.hq = 1e6
+	_look(boat.position + Vector3(5, 5, 9), boat.position + Vector3(0, 1, 0), 50)
+	await _shot("3_ferry", 0.1)
+	_look(Vector3(-10.5, 5.0, -10.3), Vector3(-10.5, 4.4, -20), 80)
+	await _shot("4_slit", 0.1)
+	var house: Node3D = _battle.yard.houses.filter(func(h: Node3D) -> bool: return h.kind == "bunker")[0]
+	_look(house.to_global(Vector3(1.25, 2.1, -1.1)), house.to_global(Vector3(-0.3, 1.1, 1.2)), 80)
+	await _shot("5_crew", 0.1)
+	_look(house.to_global(Vector3(3.5, 1.8, 6)), house.to_global(Vector3(0, 1.4, 1.2)), 45)
+	await _shot("6_outside", 0.1)
+	var t := 0.0
+	while _battle.enemy_tanks.is_empty() and t < 40.0:
+		_play(0.5)
+		t += 0.5
+	_play(6.0)
+	var tank: Node3D = _battle.enemy_tanks[0]
+	_look(tank.position + Vector3(5, 3, 8), tank.position + Vector3(0, 1.4, 0), 55)
+	await _shot("7_heavy", 0.1)
+	var nest: Node3D = _battle.guns.filter(func(g: Node3D) -> bool: return g is GunNest)[0]
+	_battle.soldier.position = nest.door()
+	_battle.camera.current = true
+	_battle._man_gun(nest)
+	for view in 3:
+		await _shot("8_manned_%d" % view, 1.0)
+		_battle._on_pressed("view")
 
 
 func _land() -> void:

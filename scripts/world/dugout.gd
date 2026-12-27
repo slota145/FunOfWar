@@ -24,7 +24,7 @@ const SEEN := 75.0
 var field: Battlefield
 ## Finished ones: {"kind", "at", "yaw", "half", "node"}.
 var pits: Array[Dictionary] = []
-## Bunkers for guns, which pull a gun in like a pit does: {"kind", "at", "yaw", "house"}.
+## Bunkers with room for a gun or a machine gun, which pull it in like a pit does: {"kind", "at", "yaw", "house", "takes"}.
 var halls: Array[Dictionary] = []
 
 
@@ -101,12 +101,26 @@ func pit_for(kind: String, at: Vector3) -> Dictionary:
 			nearest = away
 			best = pit
 	nearest = PULL * 1.3
-	for hall in halls if kind == "gun" else []:
+	for hall in halls_for(kind):
 		var away := Machine.flat_far(hall["at"], at)
-		if away < nearest and is_instance_valid(hall["house"]) and (hall["house"] as VoxelBuilding).integrity() > Yard.RUIN:
+		if away < nearest:
 			nearest = away
 			best = hall
 	return best
+
+
+## Bunkers that stand and have room for this kind of thing.
+func halls_for(kind: String) -> Array[Dictionary]:
+	return halls.filter(func(hall: Dictionary) -> bool:
+		return hall["takes"] == kind and is_instance_valid(hall["house"]) and (hall["house"] as VoxelBuilding).integrity() > Yard.RUIN)
+
+
+## The bunker in which a thing at this place stands, or {}.
+func hall_at(kind: String, at: Vector3) -> Dictionary:
+	for hall in halls_for(kind):
+		if Machine.flat_far(hall["at"], at) < 0.3:
+			return hall
+	return {}
 
 
 ## Whether a point lies in a pit that is no place for this kind.

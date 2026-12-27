@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays the defence of the beach without a picture and without the player, to balance it.
-## Run: godot --headless --path . -s res://tools/beach_sim.gd -- <seed> [forts] [people] [arms] [bunkers] [armour] [idle] [until600]
+## Run: godot --headless --path . -s res://tools/beach_sim.gd -- <seed> [forts] [people] [arms] [bunkers] [armour] [nests] [late] [idle] [until600]
 ## "forts": bags, trenches and wire. "people": two barracks. "arms": an armoury and guns for all. "bunkers": two for riflemen
 ## and one with a second gun. "armour": a medium tank. "idle": the helpers do nothing useful. "until600": at most so many seconds.
 
@@ -33,6 +33,8 @@ func _run() -> void:
 			last = float(arg.trim_prefix("until"))
 	await prepare(battle, args)
 	battle.start_wave()
+	if args.has("late"):  # as if it had held so long already
+		battle.held = 410.0
 	var clock := Time.get_ticks_msec()
 	var slowest := 0.0
 	var most := 0
@@ -82,9 +84,22 @@ func prepare(battle: Control, words: PackedStringArray) -> void:
 		yard.add_line("wire", Vector3(2.6, 0, -18), Vector3(7, 0, -18), 1.0)
 		_sim._finish_plans(battle)
 	if words.has("bunkers"):
-		for at: Vector3 in [Vector3(-10.5, 0, -10.0), Vector3(-5.4, 0, -5.0)]:
+		for at: Vector3 in [Vector3(-6, 0, -14), Vector3(5.5, 0, -14)]:
+			if not yard.fits("bunker", at, PI):
+				print("no room for a bunker at ", at)
 			_sim._finish_house(battle, "bunker", at, PI)
 		_sim._finish_house(battle, "gun_bunker", Vector3(-22, 0, -10.0), PI)
+		for man: Node3D in battle.field.people:  # nobody is walled in
+			for house: Node3D in yard.houses:
+				if battle._flat_far(man.position, house.position) < 4.5:
+					man.position = battle._on_ground(Vector3(man.position.x * 0.5 + 3.0, 0, 12.0))
+	if words.has("nests"):  # machine guns in the bunkers
+		for house: Node3D in yard.houses.filter(func(h: Node3D) -> bool: return h.kind == "bunker"):
+			var hall: Dictionary = yard.dugouts.pit_for("nest", house.position)
+			var plan: RefCounted = yard.add_plan("nest", hall["at"], hall["yaw"])
+			plan.got = 1
+			plan.strokes = 10
+			yard._show(plan)
 	if words.has("people"):
 		for at: Vector3 in [Vector3(4, 0, 22), Vector3(19, 0, 18)]:
 			for i in 4:

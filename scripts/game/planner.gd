@@ -328,9 +328,12 @@ func _check(ghost: Ghost) -> void:
 
 func _look(ghost: Ghost) -> StandardMaterial3D:
 	var name := "bad" if not ghost.good else ("chosen" if ghost == chosen else "good")
+	var inside := ghost.kind in ["gun", "nest"] and not yard.dugouts.hall_at(ghost.kind, ghost.a).is_empty()  # seen through the roof
+	var tint := name
+	name += "_inside" if inside else ""
 	if not _looks.has(name):
 		_looks[name] = Yard.ghost_look({"bad": Color(1.0, 0.35, 0.25, 0.45), "chosen": Color(0.65, 1.0, 0.65, 0.5),
-			"good": Color(0.75, 0.92, 1.0, 0.36)}[name])
+			"good": Color(0.75, 0.92, 1.0, 0.36)}[tint], inside)
 	return _looks[name]
 
 
@@ -378,6 +381,11 @@ func _show_marks() -> void:
 		for ghost in ghosts:
 			if ghost.kind == kind and not (ghost == chosen and _drag != ""):
 				spots.append_array([ghost.a, ghost.b])
+	elif kind in ["gun", "nest"]:  # bunkers that wait for one
+		for hall in yard.dugouts.halls_for(kind):
+			var at: Vector3 = hall["at"]
+			if (kind == "gun" or not yard.has_nest(at)) and not (chosen and _flat(chosen.a).distance_to(_flat(at)) < 0.3):
+				spots.append(at)
 	# joined ends need no invitation
 	var free := PackedVector3Array()
 	for i in spots.size():
@@ -389,5 +397,5 @@ func _show_marks() -> void:
 	spots = free
 	_marks.multimesh.instance_count = spots.size()
 	for i in spots.size():
-		var ground := yard.field.terrain.height_at(spots[i].x, spots[i].z)
+		var ground := maxf(yard.field.terrain.height_at(spots[i].x, spots[i].z), spots[i].y)
 		_marks.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(spots[i].x, ground + 0.08, spots[i].z)))

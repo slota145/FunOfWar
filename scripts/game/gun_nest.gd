@@ -1,7 +1,8 @@
 class_name GunNest
 extends FieldGun
 ## A heavy machine gun behind a ring of sandbags: one man fires, the other one feeds the belt. The player can take over.
-## It is found, taken and left like the field gun, but it never moves.
+## It is found, taken and left like the field gun, but it never moves. In a bunker it stands on a block at the slit instead,
+## its people stand too, and it lasts as long as the bunker.
 
 const NEST_TURN := 1.5
 const BURST := 9
@@ -15,10 +16,17 @@ const BAGS := 3.5
 const HEAD := Vector3(0, 1.20, -0.28)
 const NEST_PLACES: Array[Vector3] = [Vector3(-0.05, 0, 0.42), Vector3(0.55, 0, 0.12)]
 const KNEEL := -0.36
+## The same in a bunker: high enough for the slit.
+const HEAD_INSIDE := Vector3(0, 1.38, -0.28)
+const TRIPOD := 0.52
 
 ## Its sandbags are gone, and so is it.
 signal lost(nest: GunNest)
 
+## The bunker in which it stands, or null.
+var house: VoxelBuilding
+var _head := HEAD
+var _low := KNEEL
 var _left := 0
 var _wait := 0.0
 var _stray := Vector3.ZERO
@@ -27,7 +35,7 @@ var _enemy: PlayerSoldier
 
 func _build() -> void:
 	SoldierRig.load_model("sandbags_nest", self)
-	SoldierRig.load_model("medium_machine_gun_tripod", self).position = Vector3(0, 0.68, -0.28)
+	SoldierRig.load_model("medium_machine_gun_tripod", self).position = HEAD - Vector3(0, TRIPOD, 0)
 	_barrel = SoldierRig.load_model("medium_machine_gun", self)
 	_barrel.position = HEAD
 	_shell = Node3D.new()
@@ -35,16 +43,46 @@ func _build() -> void:
 	add_child(_load_of_air)
 
 
+## The block of concrete under it in a bunker, with a board and two boxes of belts.
+static func block() -> Node3D:
+	var s := LowPoly.new()
+	var top := HEAD_INSIDE.y - TRIPOD
+	s.box(Vector3(0, top * 0.5 - 0.03, -0.28), Vector3(0.62, top - 0.06, 0.62), Color("8d8b82"), Basis.IDENTITY, 0.88)
+	s.box(Vector3(0, top - 0.03, -0.28), Vector3(0.74, 0.06, 0.72), Color("7a5f3e"))
+	for x: float in [0.42, 0.66]:
+		s.box(Vector3(x, 0.13, -0.36), Vector3(0.17, 0.26, 0.36), Color("56603a"))
+		s.box(Vector3(x, 0.275, -0.36), Vector3(0.05, 0.03, 0.16), Color("3a3f2a"))
+	var holder := Node3D.new()
+	s.attach(holder)
+	return holder
+
+
+func _move_in() -> void:
+	var bags := get_child(0)
+	remove_child(bags)
+	bags.free()
+	var stand := block()
+	add_child(stand)
+	move_child(stand, 0)
+	_head = HEAD_INSIDE
+	_low = 0.0
+	(get_child(1) as Node3D).position = _head - Vector3(0, TRIPOD, 0)
+	_barrel.position = _head
+
+
 func place(at: Vector3, yaw: float) -> void:
 	_yaw = yaw
+	if house:
+		_move_in()
 	# the bags stay where they are while the gun turns, so they are a thing of their own
 	var bags: Node3D = get_child(0)
 	remove_child(bags)
 	position = at
 	rotation.y = yaw
 	field.add_child(self)
-	solid = field.add_solid("prop", bags, at, yaw, Vector3(1.2, 0.5, 1.1))
-	solid.strength = BAGS
+	solid = field.add_solid("prop", bags, at, yaw, Vector3(0.18, 0.4, 0.18) if house else Vector3(1.2, 0.5, 1.1))
+	if house == null:
+		solid.strength = BAGS
 	solid.set_meta("nest", true)
 
 
@@ -97,6 +135,8 @@ func step(delta: float) -> void:
 	_t += delta
 	_since += delta
 	_wait -= delta
+	if house and house.integrity() <= Yard.RUIN and solid in field.solids:
+		field.remove_solid(solid)
 	if not solid in field.solids:
 		_fall_apart()
 		return
@@ -110,7 +150,7 @@ func step(delta: float) -> void:
 		crew[1] = null
 	if crew[0]:
 		_serve(delta)
-	_barrel.position = HEAD + Vector3(0, 0, 0.035 if _since < 0.05 else 0.0)
+	_barrel.position = _head + Vector3(0, 0, 0.035 if _since < 0.05 else 0.0)
 	_barrel.rotation.x = _pitch
 	_pose_crew()
 
@@ -127,7 +167,7 @@ func _serve(delta: float) -> void:
 	if _aim == Vector3.INF:
 		_left = 0
 		return
-	var from := global_position + Vector3(0, HEAD.y, 0)
+	var from := global_position + Vector3(0, _head.y, 0)
 	var way := _aim + (Vector3.ZERO if player else _stray) - from
 	var wanted := atan2(-way.x, -way.z)
 	rotation.y = rotate_toward(rotation.y, wanted, NEST_TURN * delta * (2.0 if player else 1.0))
@@ -162,7 +202,7 @@ func _fire() -> void:
 
 
 func _find_man() -> PlayerSoldier:
-	var from := global_position + Vector3(0, HEAD.y + 0.05, 0)
+	var from := global_position + Vector3(0, _head.y + 0.05, 0)
 	var near: Array[PlayerSoldier] = []
 	for one in field.people:
 		if one.side != side and not one.down and one.position.distance_squared_to(position) < SEES * SEES:
@@ -213,8 +253,8 @@ func _pose_crew() -> void:
 		var at := spot(i)
 		man.position = Vector3(at.x, field.floor_at(at.x, at.z, position.y), at.z)
 		man.rotation.y = rotation.y + (0.0 if i == 0 else 0.9)
-		man.lift = KNEEL
-		man.rig.position.y = KNEEL
+		man.lift = _low
+		man.rig.position.y = _low
 		if i == 0:
 			var shake := 0.012 * sin(_t * 90.0) if _since < 0.12 else 0.0
 			var left := man.rig.global_transform.affine_inverse() * (_barrel.global_transform * Vector3(-0.05, -0.02, 0.40 + shake))

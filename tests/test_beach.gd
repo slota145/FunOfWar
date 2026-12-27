@@ -15,9 +15,11 @@ func run() -> void:
 	_check_quiet()
 	_check_bunkers()
 	_check_gun_bunker()
+	_check_nest_inside()
 	_check_landing()
 	_check_sinking()
 	_check_ferry()
+	_check_heavy()
 	_check_shooting_at_boats()
 	_check_pace()
 	await _check_loss()
@@ -111,6 +113,59 @@ func _check_gun_bunker() -> void:
 	_battle.gun.place(_battle._on_ground(BeachMap.CLIFF_GUN), 0.0)
 
 
+## A machine gun jumps into the bunker, helpers put it up there, two people serve it at the slit, and it falls with the bunker.
+func _check_nest_inside() -> void:
+	var yard: Node3D = _battle.yard
+	var house: Node3D = yard.houses.filter(func(h: Node3D) -> bool: return h.kind == "bunker")[0]
+	load("res://tools/bridge_sim.gd")._finish_house(_battle, "armoury", Vector3(-20, 0, 20), 0.0)
+	var planner: Node3D = _battle.planner
+	planner.open("nest")
+	check(planner._marks.multimesh.instance_count == 1, "a golden mark in the empty bunker")
+	planner.down(house.position + Vector3(0.6, 0, 0.9), 1.0)
+	planner.up()
+	check(planner.accept() == 1, "a tap on the bunker is enough")
+	planner.close()
+	var place: Vector3 = house.to_global(Yard.NEST_HALL)
+	var plan: RefCounted = yard.plans.filter(func(p: RefCounted) -> bool: return p.kind == "nest")[0]
+	check(plan.kind == "nest" and Vector2(plan.at.x - place.x, plan.at.z - place.z).length() < 0.01, "the plan is at the slit")
+	check(not yard.fits("nest", place, 0.0), "there is room for one only")
+	yard.give("mg", 1)
+	var t := 0.0
+	while plan in yard.plans and t < 150.0:
+		_play(1.0)
+		t += 1.0
+	check(not plan in yard.plans, "a helper carries it in and puts it up (%.0f s)" % t)
+	var nest: Node3D = _battle.guns[-1]
+	check(nest is GunNest and nest.house == house, "it belongs to the bunker")
+	_battle._give_posts()
+	check(_battle.squad.all(func(m: RefCounted) -> bool: return Vector2(m.post.x - place.x, m.post.z - place.z).length() > 0.5), "no rifleman stands in its way")
+	_play(20.0)
+	check(nest.crew[0] != null and nest.crew[1] != null, "two people serve it")
+	check(nest.crew[0] != null and nest.crew[0].position.y > house.position.y - 0.1 and nest.crew[0].lift == 0.0, "standing inside")
+	var foe: Node3D = _battle.enemy_man(_battle.field)
+	_battle.field.add_child(foe)
+	_battle.field.people.append(foe)
+	for x in range(-4, 5):  # some bags stand before the slit
+		foe.position = _battle._on_ground(house.to_global(Vector3(x, 0, 5)))
+		if nest._find_man() == foe:
+			break
+	for i in 90:
+		nest.step(DT)
+	check(nest.shots > 0 and (nest._enemy == foe or foe.down), "it shoots through the slit (%d)" % nest.shots)
+	var shot: Vector3 = nest.muzzle().origin
+	var hit: Dictionary = _battle.field.cast(shot, foe.position + Vector3(0, 1, 0), nest.solid.node)
+	check(hit.is_empty() or hit["position"].distance_to(foe.position) < 1.5, "and the concrete is not in the way %s" % hit)
+	_battle.field.people.erase(foe)
+	foe.queue_free()
+	nest.solid.strength = -1.0
+	_battle.field.explode(nest.position, VoxelBuilding.SHELL, 1.2, {}, -1)
+	check(nest.solid in _battle.field.solids, "a shell does not break it")
+	house._full_count *= 4  # as if most of it were gone
+	_play(0.2)
+	check(not nest in _battle.guns and yard.dugouts.halls_for("nest").is_empty(), "it falls with its bunker")
+	house._full_count /= 4
+
+
 func _begin() -> void:
 	_battle.start_wave()
 	_battle._next_boat = 1e9
@@ -181,6 +236,34 @@ func _check_ferry() -> void:
 	tank.hurt(100.0)
 	_play(1.0)
 	check(tank.wrecked, "until it is hit")
+
+
+func _check_heavy() -> void:
+	var held: float = _battle.held
+	check(_battle._kind_of_tank() == "enemy_medium_tank", "no heavy tanks at the beginning")
+	_battle.held = _battle.HEAVY_FIRST + 1.0
+	var boat: Node3D = _battle.send_boat("tank_ferry")
+	check(boat.tank.kind == "enemy_heavy_tank", "whoever holds so long gets a heavy one")
+	var t := 0.0
+	var heavies := func() -> Array: return _battle.enemy_tanks.filter(func(o: Node3D) -> bool: return o.kind == "enemy_heavy_tank")
+	while heavies.call().is_empty() and t < 60.0:
+		_play(0.5)
+		t += 0.5
+	var tank: Node3D = heavies.call()[0]
+	check(tank.position.z > -45.0, "it rolls onto the beach, too (%.0f s)" % t)
+	for i in 24:
+		if tank.position.z < -4.0:
+			_play(5.0)
+	check(tank.position.z > -4.0, "and gets through the gap (%s)" % tank.position)
+	var shells := 0
+	while not tank.wrecked and shells < 20:
+		tank.hurt(1.1)
+		shells += 1
+	check(shells >= 7 and shells <= 9, "it takes %d shells of a field gun" % shells)
+	_battle.held = 1e4
+	var kinds: Array = range(60).map(func(_i: int) -> String: return _battle._kind_of_tank())
+	check("enemy_medium_tank" in kinds and "enemy_heavy_tank" in kinds, "later both kinds come")
+	_battle.held = held
 
 
 func _check_shooting_at_boats() -> void:

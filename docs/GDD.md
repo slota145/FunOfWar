@@ -181,6 +181,11 @@ Wygląd według referencji autora: `beach_overview.jpg`, `beach_view.jpg`, `land
 - Barkę zatapiają dwa trafienia z działa, barkę z czołgiem trzy. Załoga odpływa cała i obrażona, a morze wyrzuca na brzeg trochę złomu.
 - Bunkier (12 złomu, najwyżej 6): trzech strzelców za szczeliną. Bunkier na działo (20 złomu, najwyżej 4): działo wskakuje
   do środka jak do okopu, obok dwóch strzelców. Wybuchy na zewnątrz prawie nie szkodzą ludziom w środku. Działają też przy moście.
+- **Cekaem w bunkrze** (życzenie autora): stanowisko cekaemu postawione na małym bunkrze wskakuje do szczeliny. Dwie osoby
+  obsługi i dwóch strzelców. Ginie dopiero razem z bunkrem. Cekaemów najwyżej 6 (tyle co małych bunkrów). Działa też przy moście.
+- **Ciężkie czołgi wroga** (życzenie autora): pierwszy po 7 minutach, potem co trzecia barka z czołgiem, z czasem ponad połowa,
+  naraz najwyżej 3. Wytrzymują 8 pocisków z działa polowego (średni 3). Na razie tylko na plaży.
+- Czołg zaklinowany na zaporach miażdży je po dwóch sekundach i jedzie dalej.
 - Szturm się nie kończy, więc wszystko dzieje się w jego trakcie: zbieracze dalej zbierają (chyba że wróg jest o krok),
   strzelcy wracają z lazaretu, a gdy stoi kanciapa, brygadziści co 40 sekund łatają umocnienia.
 - Trudność, gdy gracz stoi bezczynnie (`tools/beach_sim.gd`): goła plaża wytrzymuje około 3 minut, okopy i dwa baraki około 5,

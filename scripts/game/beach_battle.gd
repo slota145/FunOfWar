@@ -16,6 +16,12 @@ const FERRY_FIRST := 200.0
 const FERRY_PAUSE := 80.0
 const FERRY_LEAST := 17.0
 const FERRY_HALVES := 260.0
+## Whoever holds so long gets heavy tanks, too: the first one for sure, then so large a share of the ferries, up to the most.
+const HEAVY_FIRST := 420.0
+const HEAVY_SHARE := 0.3
+const HEAVY_MOST := 0.6
+const HEAVY_GROWS := 600.0
+const HEAVY_AT_ONCE := 3
 ## Boats keep so far from each other, and how far they land from the middle.
 const LANE := 6.0
 const LANES := 6
@@ -38,6 +44,9 @@ var sunk := 0
 var held := 0.0
 var _next_boat := 0.0
 var _next_ferry := FERRY_FIRST
+var _heavies := 0
+## Until then nothing less important is said.
+var _warned := 0.0
 var _mend_in := MEND_EVERY
 ## Wrecks -> when they began to smoke.
 var _smoking := {}
@@ -284,7 +293,7 @@ func send_boat(kind: String) -> LandingCraft:
 	var boat := LandingCraft.new(field, kind, Vector3(x, 0, line - 1.6), BeachMap.SEA)
 	field.add_child(boat)
 	if kind == "tank_ferry":
-		boat.take_tank(_enemy_tank())
+		boat.take_tank(_enemy_tank(_kind_of_tank()))
 	else:
 		var men: Array[PlayerSoldier] = []
 		for i in men_at(held):
@@ -296,6 +305,21 @@ func send_boat(kind: String) -> LandingCraft:
 	boat.gone.connect(func(b: LandingCraft) -> void: boats.erase(b))
 	boats.append(boat)
 	return boat
+
+
+func _kind_of_tank() -> String:
+	var here := enemy_tanks.filter(func(t: Tank) -> bool: return not t.wrecked and t.kind == "enemy_heavy_tank").size() \
+			+ boats.filter(func(b: LandingCraft) -> bool: return b.tank != null and b.tank.kind == "enemy_heavy_tank").size()
+	if held < HEAVY_FIRST or here >= HEAVY_AT_ONCE or _heavies > 0 and randf() > heavy_share_at(held):
+		return "enemy_medium_tank"
+	_heavies += 1
+	_warned = held + 6.0
+	_say("HEAVY_COMES_FIRST" if _heavies == 1 else "HEAVY_COMES", 7.0)
+	return "enemy_heavy_tank"
+
+
+static func heavy_share_at(time: float) -> float:
+	return clampf(HEAVY_SHARE + (HEAVY_MOST - HEAVY_SHARE) * (time - HEAVY_FIRST) / HEAVY_GROWS, 0.0, HEAVY_MOST)
 
 
 ## Most go through the gap; those who land far from it climb the slides of sand to the cliffs and come from behind.
@@ -336,7 +360,14 @@ func _tank_way(from: Vector3) -> Array[Vector3]:
 	return out
 
 
+## A tank that has got caught on the barriers presses them flat, and then looks for its way again.
 func _look_for_way(one: Tank) -> void:
+	var room: Vector3 = one.solid.half + Vector3(0.9, 0, 0.9)
+	for thing in field.solids_near(one.position, 6.0):
+		var own := one.solid.to_own(thing.at)
+		if thing.half.is_equal_approx(BeachScenery.HEDGEHOG) and not thing.fallen and absf(own.x) < room.x and absf(own.z) < room.z:
+			field.knock_down(thing, one.position)
+			Sounds.at(field, "ricochet", thing.at, -4.0)
 	_tank_minds[one]["way"] = _tank_way(one.position)
 
 
@@ -351,7 +382,8 @@ func _on_sunk(boat: LandingCraft) -> void:
 	var line := BeachMap.SHORE - (map as BeachMap).shore(boat.position.x, BeachMap.SHORE)
 	for i in count:
 		yard.drop("scrap", Vector3(boat.position.x + (i - count * 0.5) * 0.9, 0, line + 1.8 + 0.5 * (i % 2)), i * 1.3)
-	_say("FERRY_SUNK" if boat.kind == "tank_ferry" else "BOAT_SUNK", 4.0)
+	if held > _warned:
+		_say("FERRY_SUNK" if boat.kind == "tank_ferry" else "BOAT_SUNK", 4.0)
 
 
 func enemies_left() -> int:

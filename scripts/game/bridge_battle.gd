@@ -7,9 +7,13 @@ extends PlayScreen
 const CROWD := 50
 ## What a beaten wave gives back to the headquarters, and scrap left by a wrecked tank.
 const HQ_MENDED := 25.0
+## Theirs: craters of the shells that one takes, and seconds between its shots.
+const ENEMY_ARMOUR := {"enemy_medium_tank": {"health": 3.2, "reload": 6.5}, "enemy_heavy_tank": {"health": 8.5, "reload": 9.0}}
 const WRECK_SCRAP := {"medium_tank": 5, "heavy_tank": 9}
 ## So many riflemen stay with their rifles; for more guns people are taken from the helpers.
 const RIFLES_LEFT := 4
+## A rifleman from farther away is not waited for: a helper goes to the gun, too, if there is one to spare.
+const COMES_FROM := 9.0
 const RIFLEMEN := 6
 const HQ := BridgeMap.HQ
 const HOSPITAL := BridgeMap.HOSPITAL
@@ -190,7 +194,7 @@ func _on_armed(one: FieldGun) -> void:
 	if one is GunNest:
 		(one as GunNest).lost.connect(func(_nest: GunNest) -> void: _built_seen = -1)
 	_built_seen = -1
-	_say("NEST_READY" if one is GunNest else "MORTAR_READY", 6.0)
+	_say("NEST_INSIDE" if one is GunNest and (one as GunNest).house else "NEST_READY" if one is GunNest else "MORTAR_READY", 6.0)
 
 
 func _on_made(thing: Node3D) -> void:
@@ -383,6 +387,8 @@ func _cover() -> Array[Vector3]:
 	for house in yard.houses:
 		if house.kind in Yard.SLITS and house.integrity() > Yard.RUIN:
 			for own: Vector3 in Yard.SLITS[house.kind]:
+				if own == Yard.NEST_HALL and yard.has_nest(house.to_global(own)):
+					continue
 				found.append({"at": house.to_global(own), "worth": 10.0})
 	for solid in field.solids:
 		if solid.strength <= 0.0 or solid.has_meta("nest"):
@@ -622,11 +628,11 @@ func _send_out(man: PlayerSoldier, stages: Array[Vector3]) -> void:
 	enemies.append(head)
 
 
-func _enemy_tank() -> Tank:
-	var one := Tank.new(field, "enemy_medium_tank")
+func _enemy_tank(kind := "enemy_medium_tank") -> Tank:
+	var one := Tank.new(field, kind)
 	one.side = -1
-	one.health = 3.2
-	one.set_reload(6.5)
+	one.health = ENEMY_ARMOUR[kind]["health"]
+	one.set_reload(ENEMY_ARMOUR[kind]["reload"])
 	return one
 
 
@@ -639,7 +645,7 @@ func _send_tank(one: Tank, way: Array[Vector3]) -> void:
 		if manned or tank:
 			knocked_by_player += 1
 		_say("TANK_DOWN", 4.0))
-	_tank_minds[one] = {"way": way, "look": 0.0, "aim": Vector3.INF, "stuck": 0.0}
+	_tank_minds[one] = {"way": way, "look": 0.0, "aim": Vector3.INF, "stuck": 0.0, "yaw": 0.0}
 
 
 func _arrive_tank() -> void:
@@ -672,7 +678,10 @@ func _lead_tank(one: Tank, delta: float) -> void:
 		var off := (-one.basis.z).signed_angle_to(to, Vector3.UP)
 		steer = clampf(-off * 2.0, -1.0, 1.0)
 		throttle = clampf(1.2 - absf(off), 0.0, 1.0) * (0.16 if aim != Vector3.INF else 0.34)
-		mind["stuck"] = float(mind["stuck"]) + delta if absf(one.speed) < 0.1 and throttle > 0.1 else 0.0
+		# neither driving nor turning
+		var turned := absf(angle_difference(float(mind["yaw"]), one.rotation.y))
+		mind["yaw"] = one.rotation.y
+		mind["stuck"] = float(mind["stuck"]) + delta if absf(one.speed) < 0.1 and turned < 0.0005 else maxf(0.0, float(mind["stuck"]) - delta)
 		if float(mind["stuck"]) > 2.0:
 			mind["stuck"] = 0.0
 			_clear_way(one)
@@ -867,6 +876,8 @@ func _man_the_gun(at_gun: FieldGun) -> void:
 			nearest = far
 			best = one
 	var nest: FieldGun = at_gun if at_gun.is_light() else null
+	if nest == null and best and nearest > COMES_FROM and phase == "assault":  # he is far away, or busy shooting
+		_call_helper(at_gun, place)
 	if nest and phase == "assault" and _spare_helpers() > 1:  # somebody has to carry the ammunition
 		for i in _fighters.size():
 			var helper := helpers[i]

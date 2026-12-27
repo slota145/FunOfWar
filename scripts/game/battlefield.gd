@@ -386,7 +386,7 @@ func _process(delta: float) -> void:
 	for flying: Dictionary in _shells.duplicate():
 		var node: Node3D = flying["node"]
 		var step: Vector3 = flying["way"] * float(flying["speed"]) * delta
-		var hit := cast(node.position, node.position + step, flying["from"], false, flying["over"])
+		var hit := cast(node.position, node.position + step, flying["from"] if is_instance_valid(flying["from"]) else null, false, flying["over"])
 		if int(flying["side"]) != 0:
 			var man := person_on(node.position, hit.get("position", node.position + step), flying["side"])
 			if man:

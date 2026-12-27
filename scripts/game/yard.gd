@@ -76,7 +76,7 @@ const PLANS := {
 		"half": Vector3(1.4, 1.3, 2.4)},
 	# a machine gun behind bags: somebody carries the gun there from the armoury
 	"nest": {"name": "PLAN_NEST", "item": "mg", "need": 1, "strokes": 10, "toil": "pat", "model": "sandbags_nest", "solid": "",
-		"half": Vector3(1.3, 0.5, 1.2), "most": 3},
+		"half": Vector3(1.3, 0.5, 1.2), "most": 6},
 	# carried there from the armoury, too
 	"mortar": {"name": "PLAN_MORTAR", "item": "mortar", "need": 1, "strokes": 6, "toil": "hammer", "model": "mortar_stand", "solid": "",
 		"half": Vector3(0.75, 0.4, 0.8), "most": 3},
@@ -95,6 +95,8 @@ const HOUSES: Array[String] = ["barracks", "storehouse", "workshop", "foreman_hu
 const SLITS := {"bunker": [Vector3(0, 0, 0.95), Vector3(-1.15, 0, 0.95), Vector3(1.15, 0, 0.95)], "gun_bunker": [Vector3(-1.85, 0, 1.75), Vector3(1.85, 0, 1.75)]}
 ## The place of the gun in the large one.
 const GUN_HALL := Vector3(0, 0, 0.8)
+## And a machine gun in a small one: it takes the place of the rifleman in the middle.
+const NEST_HALL := Vector3(0, 0, 0.95)
 ## Guns that are pushed to their places.
 const GUNS: Array[String] = ["gun", "heavy_gun"]
 ## Guns that somebody carries to their places.
@@ -482,6 +484,8 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 		return false
 	if kind == "factory" and (plant == null or not plant.has_way_out(at, yaw)):
 		return false
+	if not dugouts.hall_at(kind, at).is_empty() and kind == "nest":
+		return not has_nest(at)
 	var middle := field.terrain.height_at(at.x, at.z)
 	var slope := MACHINE_SLOPE if kind in MACHINES else HOUSE_SLOPE if house else GUN_SLOPE
 	var wide := Vector2(half.x, half.z).length()
@@ -515,6 +519,12 @@ func fits(kind: String, at: Vector3, yaw: float, long := 0.0) -> bool:
 				if not (kind == "trench" and plan.kind == kind) and plan.far(p) < 0.05:
 					return false
 	return true
+
+
+## Whether a machine gun stands or is planned in the bunker with this place.
+func has_nest(at: Vector3) -> bool:
+	return guns.any(func(g: FieldGun) -> bool: return g is GunNest and Machine.flat_far(g.position, at) < 0.3) \
+			or plans.any(func(p: Plan) -> bool: return p.kind == "nest" and Machine.flat_far(p.at, at) < 0.3)
 
 
 ## A direction across the way from [param a] to [param b].
@@ -569,6 +579,9 @@ func add_plan(kind: String, at: Vector3, yaw: float, long := 0.0) -> Plan:
 	if long > 0.0:
 		plan.half.x = long * 0.5
 	plan.at = Vector3(at.x, field.terrain.height_at(at.x, at.z), at.z)
+	var hall := dugouts.hall_at(kind, at) if kind == "nest" else {}
+	if not hall.is_empty():
+		plan.at.y = (hall["at"] as Vector3).y
 	plan.yaw = yaw
 	plan.node = Node3D.new()
 	add_child(plan.node)
@@ -591,7 +604,11 @@ func add_plan(kind: String, at: Vector3, yaw: float, long := 0.0) -> Plan:
 		plan.node.add_child(plan.frame)
 		plan.frame.call("mount", 0.0)
 	if plan.data()["model"] != "":
-		plan.model = SoldierRig.load_model(plan.data()["model"], plan.node)
+		if hall.is_empty():
+			plan.model = SoldierRig.load_model(plan.data()["model"], plan.node)
+		else:
+			plan.model = GunNest.block()
+			plan.node.add_child(plan.model)
 		plan.model.scale.x = plan.half.x / Vector3(plan.data()["half"]).x
 	plan.label = make_sign(plan.node, Vector3(0, 3.4 if plan.is_large() else 1.5, 0))
 	plans.append(plan)
@@ -906,7 +923,9 @@ func _finish(plan: Plan) -> void:
 		field.effects.burst("smoke", plan.at + Vector3.UP, Vector3.UP, Color(0.75, 0.70, 0.62, 0.7))
 		_refresh()
 		if plan.kind == "gun_bunker":
-			dugouts.halls.append({"kind": "gun_bunker", "at": house.to_global(GUN_HALL), "yaw": wrapf(plan.yaw + PI, -PI, PI), "house": house})
+			dugouts.halls.append({"kind": "gun_bunker", "at": house.to_global(GUN_HALL), "yaw": wrapf(plan.yaw + PI, -PI, PI), "house": house, "takes": "gun"})
+		elif plan.kind == "bunker":
+			dugouts.halls.append({"kind": "bunker", "at": house.to_global(NEST_HALL), "yaw": wrapf(plan.yaw + PI, -PI, PI), "house": house, "takes": "nest"})
 		if plan.kind == "armoury" and arms:
 			arms.open(house)
 		if plan.kind == "factory" and plant:
@@ -936,9 +955,13 @@ func _tidy(plan: Plan) -> void:
 
 func _place_nest(plan: Plan) -> void:
 	var nest := GunNest.new(field)
+	var hall := dugouts.hall_at("nest", plan.at)
+	if not hall.is_empty():
+		nest.house = hall["house"]
 	nest.place(plan.at, plan.yaw)
 	guns.append(nest)
-	works.append({"kind": plan.kind, "at": plan.at, "yaw": plan.yaw, "long": 0.0, "solid": nest.solid})
+	if nest.house == null:
+		works.append({"kind": plan.kind, "at": plan.at, "yaw": plan.yaw, "long": 0.0, "solid": nest.solid})
 	nest.lost.connect(func(one: GunNest) -> void: guns.erase(one))
 	armed.emit(nest)
 

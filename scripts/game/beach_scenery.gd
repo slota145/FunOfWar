@@ -3,6 +3,8 @@ extends BridgeScenery
 ## Fills the coast (docs/references/beach_view.jpg): the sea with ships on the horizon, rocks, barriers on the sand,
 ## the lighthouse, and behind the cliffs the same kind of country as at the bridge.
 
+## Half of the size of a barrier; tanks press them flat.
+const HEDGEHOG := Vector3(0.55, 0.5, 0.55)
 ## Distance from the shore -> a row of points of the water.
 const ROWS: Array[float] = [-3.0, -1.6, -0.6, 0.4, 1.4, 2.6, 4.0, 6.0, 9.0, 13.0, 18.0, 25.0, 34.0, 46.0, 62.0, 85.0, 120.0, 170.0, 250.0, 390.0]
 const SHIPS: Array[Vector3] = [Vector3(-96, 0, -196), Vector3(-44, 0, -238), Vector3(6, 0, -190), Vector3(52, 0, -226), Vector3(104, 0, -186), Vector3(-150, 0, -172),
@@ -70,7 +72,7 @@ func _add_beach() -> void:
 			continue
 		var at := Vector2(x + _rng.randf_range(-1.2, 1.2), -33.0 + _rng.randf_range(-1.6, 1.2) + (1.6 if posmod(x, 10) else 0.0))
 		if _rng.randf() < 0.86:
-			_thing("hedgehog", at.x, at.y, _rng.randf() * TAU, Vector3(0.55, 0.5, 0.55))
+			_thing("hedgehog", at.x, at.y, _rng.randf() * TAU, HEDGEHOG)
 	for x in range(-74, 75, 4):
 		if _rng.randf() < 0.55:
 			var z := -36.4 + _rng.randf_range(-0.8, 0.8)

@@ -2,6 +2,14 @@
 
 ## Poprawki do 0.1.0
 
+- **Cekaem w bunkrze!** Wybierz „Stanowisko cekaemu” i dotknij bunkra ze złotym krążkiem, a karabin sam wskoczy do szczeliny.
+  Obsługują go dwie osoby na stojąco, obok zostaje miejsce dla dwóch strzelców, a Ty możesz stanąć za nim osobiście.
+  Rozbije go dopiero zawalenie bunkra. Cekaemów można mieć teraz sześć zamiast trzech.
+- **Ciężkie czołgi wroga** na plaży! Pierwszy przypływa po siedmiu minutach szturmu, potem kolejne. Znoszą ponad dwa razy więcej
+  trafień niż średnie i mocniej biją, ale ich barka tonie tak samo łatwo jak każda inna.
+- **Czołgi wroga nie grzęzną już na plaży.** Dotąd część z nich klinowała się na zaporach przy samej wodzie. Teraz je omijają
+  albo miażdżą, więc szturm jest trochę groźniejszy.
+- **Działo rzadziej stoi bez obsługi:** gdy strzelec ma do niego daleko, biegnie też pomocnik.
 - **Obrona plaży!** Nowy przycisk w menu i nowa mapa: klify, latarnia morska, piasek i morze z flotą na horyzoncie. Szykujesz się,
   ile chcesz, a po gwizdku barki płyną bez końca i coraz gęściej. Zegar liczy, jak długo wytrzyma sztab, a menu pamięta rekord.
 - **Barki desantowe:** dopływają, opuszczają rampę i wybiega z nich piechota, a później zjeżdżają też czołgi. Działa i czołgi mogą

@@ -312,6 +312,9 @@ BEACH_WELCOME,"Szykuj plażę na inwazję! Zaczną, gdy dasz znać. A potem już
 BEACH_COMES,"Barki na horyzoncie! Działa je zatopią, zanim dobiją do brzegu.",Boats on the horizon! Guns can sink them before they land.
 BEACH_MENDS,Brygadziści łatają umocnienia.,The foremen are patching up the defences.
 BOAT_SUNK,Barka na dnie! Załoga wraca do domu wpław.,That boat is done for! The crew is swimming home.
+NEST_INSIDE,Cekaem w bunkrze! Załoga zaraz zajmie miejsca przy szczelinie.,The machine gun is in the bunker! Its crew will soon be at the slit.
+HEAVY_COMES_FIRST,"Uwaga, płynie ciężki czołg! Barka się nie zmieniła: topcie ją, póki może.","Look out, a heavy tank is coming! Its boat is as weak as ever: sink it while you can."
+HEAVY_COMES,Kolejny ciężki czołg na barce! Ktoś tam nie zna umiaru.,Another heavy tank on a ferry! Somebody over there knows no limits.
 FERRY_SUNK,Barka z czołgiem zatopiona! Czołgi nie pływają.,The tank ferry is sunk! Tanks can't swim.
 BEACH_SCORE,"Plaża utrzymana przez: %s
 Zatopione barki: %d
@@ -330,7 +333,7 @@ SWIM_4,Wracam na statek. Obrażony!,Back to the ship. Offended!
 SWIM_5,Zimna! Zimna! Zimna!,Cold! Cold! Cold!
 PLAN_BUNKER,Bunkier,Bunker
 PLAN_GUN_BUNKER,Bunkier na działo,Gun bunker
-HINT_BUNKER,Betonowy bunkier: trzech strzelców za szczeliną. Pociski prawie im nie szkodzą.,Concrete bunker: three riflemen behind the slit. Shells hardly hurt them.
+HINT_BUNKER,"Betonowy bunkier na trzech strzelców. Wstawisz do niego cekaem: wybierz „Stanowisko cekaemu” i dotknij bunkra.","Concrete bunker for three riflemen. To put a machine gun in it, choose ""Machine gun nest"" and tap the bunker."
 HINT_GUN_BUNKER,"Bunkier na działo: postaw, a potem przetocz działo do środka przez wrota.","Gun bunker: build it, then roll a gun inside through the gates."
 RAISED_BUNKER,"Bunkier stoi! Strzelcy, do szczeliny!","The bunker is up! Riflemen, to the slit!"
 RAISED_GUN_BUNKER,Bunkier gotowy! Przetocz do niego działo.,The bunker is ready! Roll a gun into it.
